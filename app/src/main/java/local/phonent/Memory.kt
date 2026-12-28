@@ -5,6 +5,9 @@ import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Writes beside the file first, so an interruption never leaves half a file. */
+internal fun File.swap(text: String) { val next = File("$path.new"); next.writeText(text); check(next.renameTo(this)) }
+
 /** What the person told Phonent about themselves. Kept only on the phone. */
 object Memory {
     /** Key, question shown in the profile, and how the model reads it. */
@@ -19,7 +22,7 @@ object Memory {
     fun set(c: Context, values: Map<String, String>) = prefs(c).edit().apply { values.forEach { (k, v) -> putString(k, v.trim()) } }.apply()
 
     @Synchronized fun facts(c: Context): List<String> = if (file(c).exists()) JSONArray(file(c).readText()).let { a -> List(a.length()) { a.getString(it) } } else emptyList()
-    @Synchronized private fun save(c: Context, facts: List<String>) = file(c).writeText(JSONArray(facts).toString())
+    @Synchronized private fun save(c: Context, facts: List<String>) = file(c).swap(JSONArray(facts).toString())
     /** Newest first, without repeats. */
     fun add(c: Context, fact: String) = save(c, (listOf(fact.trim()) + facts(c).filterNot { it.equals(fact.trim(), true) }).take(40))
     fun remove(c: Context, fact: String) = save(c, facts(c) - fact)
@@ -33,18 +36,18 @@ object Memory {
     fun forModel(c: Context): String {
         val lines = fields.mapNotNull { (key, _, label) -> get(c, key).takeIf { it.isNotBlank() }?.let { "- $label: ${it.take(200)}" } } + facts(c).take(12).map { "- ${it.take(140)}" }
         return if (lines.isEmpty()) "" else "\n\nFacts about the user, told by the user. \"I\", \"me\" and \"my\" in their messages mean this person, never you:\n" + lines.joinToString("\n") +
-            "\nUse a fact only when the request needs it. Do not mention these facts otherwise."
+            "\nUse a fact only when the request needs it; do not mention these facts otherwise. Before saying whether they can eat, take or do something, check it against their allergies, diet and health above, and warn them."
     }
 }
 
 /** Saved conversations, one file each. */
 class Chat(val id: Long, var title: String, val lines: MutableList<Line>) {
-    /** Kinds: me, it, done, app, web. */
-    class Line(val kind: String, var text: String)
+    /** Kinds: me, it, done, app, web, file. */
+    class Line(val kind: String, var text: String, var thought: String = "", var mark: String = "")
 
     fun save(c: Context) {
         if (lines.isEmpty()) return
-        file(c, id).writeText(JSONObject().put("title", title).put("lines", JSONArray(lines.map { JSONArray(listOf(it.kind, it.text)) })).toString())
+        file(c, id).swap(JSONObject().put("title", title).put("lines", JSONArray(lines.map { JSONArray(listOf(it.kind, it.text, it.thought.take(4000), it.mark)) })).toString())
     }
 
     /** The last exchanges, in the form the model remembers them. */
@@ -66,7 +69,7 @@ class Chat(val id: Long, var title: String, val lines: MutableList<Line>) {
             runCatching {
                 val o = JSONObject(f.readText())
                 val a = o.getJSONArray("lines")
-                Chat(f.nameWithoutExtension.toLong(), o.getString("title"), MutableList(a.length()) { a.getJSONArray(it).run { Line(getString(0), getString(1)) } })
+                Chat(f.nameWithoutExtension.toLong(), o.getString("title"), MutableList(a.length()) { a.getJSONArray(it).run { Line(getString(0), getString(1), optString(2), optString(3)) } })
             }.getOrNull()
         }
     }

@@ -18,23 +18,27 @@ import org.json.JSONObject
 
 /** Reminders that arrive as a notification at the right time, also after a restart. */
 object Reminders {
-    data class Item(val id: Int, val text: String, val at: Long)
+    data class Item(val id: Int, val text: String, val at: Long, val person: String = "", val number: String = "")
     private fun file(c: Context) = File(c.filesDir, "reminders.json")
 
     @Synchronized fun all(c: Context): List<Item> = if (!file(c).exists()) emptyList() else JSONArray(file(c).readText()).let { a ->
-        List(a.length()) { a.getJSONObject(it).run { Item(getInt("id"), getString("text"), getLong("at")) } }
+        List(a.length()) { a.getJSONObject(it).run { Item(getInt("id"), getString("text"), getLong("at"), optString("person"), optString("number")) } }
     }.sortedBy { it.at }
     @Synchronized private fun save(c: Context, items: List<Item>) =
-        file(c).writeText(JSONArray(items.map { JSONObject().put("id", it.id).put("text", it.text).put("at", it.at) }).toString())
+        file(c).swap(JSONArray(items.map { JSONObject().put("id", it.id).put("text", it.text).put("at", it.at).put("person", it.person).put("number", it.number) }).toString())
 
-    fun add(c: Context, text: String, at: Long): Item {
+    /** With a person, it is a WhatsApp message that waits for a yes when its time comes. */
+    @Synchronized fun add(c: Context, text: String, at: Long, person: String = "", number: String = ""): Item {
         require(at > System.currentTimeMillis()) { "That time has already passed" }
-        val item = Item((System.currentTimeMillis() / 100 % Int.MAX_VALUE).toInt(), text.trim().replaceFirstChar { it.uppercase() }, at)
+        val taken = all(c).map { it.id }
+        var id = (System.currentTimeMillis() / 100 % Int.MAX_VALUE).toInt()
+        while (id in taken) id++
+        val item = Item(id, if (person.isEmpty()) text.trim().replaceFirstChar { it.uppercase() } else text, at, person, number)
         save(c, all(c) + item)
         schedule(c, item)
         return item
     }
-    fun cancel(c: Context, id: Int) {
+    @Synchronized fun cancel(c: Context, id: Int) {
         c.getSystemService(AlarmManager::class.java).cancel(intent(c, "ring", id))
         save(c, all(c).filterNot { it.id == id })
     }
@@ -49,13 +53,20 @@ object Reminders {
         val item = all(c).firstOrNull { it.id == id } ?: return
         val manager = c.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("reminders", "Reminders", NotificationManager.IMPORTANCE_HIGH))
-        val open = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(c, id, Intent(c, MainActivity::class.java).setAction("seen").putExtra("id", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        if (item.person.isNotEmpty()) {
+            val send = PendingIntent.getActivity(c, id, Intent(c, MainActivity::class.java).setAction("send").putExtra("id", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            return manager.notify(id, Notification.Builder(c, "reminders").setSmallIcon(R.drawable.i_chat).setContentTitle("Send to ${item.person} on WhatsApp?").setContentText(item.text)
+                .setStyle(Notification.BigTextStyle().bigText(item.text)).setContentIntent(send).setAutoCancel(true)
+                .addAction(Notification.Action.Builder(null, "Review and send", send).build())
+                .addAction(Notification.Action.Builder(null, "Don't send", intent(c, "done", id)).build()).build())
+        }
         manager.notify(id, Notification.Builder(c, "reminders").setSmallIcon(R.drawable.i_bell).setContentTitle(item.text).setContentText("You asked me to remind you")
             .setCategory(Notification.CATEGORY_REMINDER).setContentIntent(open).setAutoCancel(true).setDeleteIntent(intent(c, "done", id))
             .addAction(Notification.Action.Builder(null, "Done", intent(c, "done", id)).build())
             .addAction(Notification.Action.Builder(null, "In 10 minutes", intent(c, "later", id)).build()).build())
     }
-    fun snooze(c: Context, id: Int) {
+    @Synchronized fun snooze(c: Context, id: Int) {
         val item = all(c).firstOrNull { it.id == id }?.copy(at = System.currentTimeMillis() + 600_000) ?: return
         save(c, all(c).filterNot { it.id == id } + item)
         schedule(c, item)

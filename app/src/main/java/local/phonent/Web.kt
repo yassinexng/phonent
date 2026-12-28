@@ -23,6 +23,7 @@ object Web {
     class Found(val text: String, val sources: String)
 
     private val pool = Executors.newFixedThreadPool(4)
+    private val extracts = Executors.newFixedThreadPool(4)
     private fun prefs(c: Context) = c.getSharedPreferences("web", 0)
     fun mode(c: Context) = Mode.entries[prefs(c).getInt("mode", 0)]
     fun mode(c: Context, m: Mode) = prefs(c).edit().putInt("mode", m.ordinal).apply()
@@ -31,9 +32,9 @@ object Web {
     fun online(c: Context) = network(c)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
     fun free(c: Context) = network(c)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
 
-    fun search(query: String, kind: String, place: String): Found {
+    fun search(query: String, kind: String, place: String, home: String = ""): Found {
         if (kind == "weather") return weather(place.ifBlank { Regex("\\b(?:in|at|à|a)\\s+(.+)", RegexOption.IGNORE_CASE).find(query)?.groupValues?.get(1) ?: query }
-            .replace(Regex("(?i)\\b(weather|météo|forecast|today|tomorrow|tonight|now|this week|demain|aujourd'hui)\\b"), "").trim())
+            .replace(Regex("(?i)\\b(weather|météo|forecast|today|tomorrow|tonight|now|this week|demain|aujourd'hui)\\b"), "").trim().ifEmpty { home })
         val language = Locale.getDefault().language
         val news = pool.submit<String> { news(query, if (kind == "news") 8 else 4) }
         val facts = if (kind == "news") null else pool.submit<String> { facts(query, "en").ifEmpty { if (language == "en") "" else facts(query, language) } }
@@ -62,7 +63,7 @@ object Web {
         val site = "https://$language.wikipedia.org/w"
         val pages = JSONObject(get("$site/rest.php/v1/search/page?limit=3&q=${Uri.encode(query)}")).getJSONArray("pages")
         return (0 until minOf(3, pages.length())).map { pages.getJSONObject(it) }.map { page ->
-            pool.submit<String> {
+            extracts.submit<String> {
                 val text = JSONObject(get("$site/api.php?action=query&prop=extracts&explaintext=1&exchars=1200&format=json&formatversion=2&pageids=${page.getInt("id")}"))
                     .getJSONObject("query").getJSONArray("pages").getJSONObject(0).optString("extract")
                 "- ${page.getString("title")}: ${plain(page.optString("excerpt"))} … ${text.replace(Regex("\\s+"), " ")}"

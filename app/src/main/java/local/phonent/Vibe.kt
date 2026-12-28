@@ -51,7 +51,7 @@ object Vibe {
         val named = files.firstOrNull { word.isNotEmpty() && word.replace(' ', '-') in it.substringAfter('-') }
         val group = files.filter { it.startsWith(if ("light" in word || "bright" in word) "light" else if ("dark" in word) "dark" else if (light(c)) "light" else "dark") }
         val file = named ?: group[(group.indexOf(current(c)) + 1) % group.size]
-        val place = when { "lock" in screen.lowercase() -> LOCK; "home" in screen.lowercase() -> HOME; else -> HOME or LOCK }
+        val place = when { "lock" in screen.lowercase() && "home" in screen.lowercase() -> HOME or LOCK; "lock" in screen.lowercase() -> LOCK; "home" in screen.lowercase() -> HOME; else -> HOME or LOCK }
         apply(c, file, place)
         return title(file) + when (place) { LOCK -> " on the lock screen"; HOME -> " on the home screen"; else -> " on both screens" }
     }

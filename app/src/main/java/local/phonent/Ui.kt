@@ -34,9 +34,11 @@ open class Ui(val a: Activity, val look: Look) {
     fun column(vararg views: View) = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; views.forEach { addView(it) } }
     fun row(vararg views: View) = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; views.forEach { addView(it) } }
     fun size(w: Int, h: Int = -2, weight: Float = 0f, start: Int = 0, top: Int = 0, end: Int = 0, bottom: Int = 0) =
-        LinearLayout.LayoutParams(if (w > 0) dp(w) else w, if (h > 0) dp(h) else h, weight).apply { setMargins(dp(start), dp(top), dp(end), dp(bottom)) }
+        LinearLayout.LayoutParams(if (w > 0) dp(w) else w, if (h > 0) dp(h) else h, weight).apply { marginStart = dp(start); topMargin = dp(top); marginEnd = dp(end); bottomMargin = dp(bottom) }
 
-    fun text(s: CharSequence, size: Float = 16f, color: Int = look.text, bold: Boolean = false) = TextView(a).apply {
+    /** Interface text, in the chosen language. Use `plain` for what people wrote. */
+    fun text(s: String, size: Float = 16f, color: Int = look.text, bold: Boolean = false) = plain(Words.say(s), size, color, bold)
+    fun plain(s: CharSequence, size: Float = 16f, color: Int = look.text, bold: Boolean = false) = TextView(a).apply {
         text = s; textSize = size; setTextColor(color); typeface = if (bold) strong else regular
         setLineSpacing(0f, 1.15f)
     }
@@ -71,12 +73,12 @@ open class Ui(val a: Activity, val look: Look) {
         imageTintList = ColorStateList.valueOf(if (main) look.onAccent else look.text)
         scaleType = ImageView.ScaleType.CENTER
         if (!plain) background = ripple(glass(size / 2, if (main) Glass.Kind.SOLID else Glass.Kind.PANE))
-        contentDescription = says
+        contentDescription = Words.say(says)
         layoutParams = size(size, size)
     }, action)
 
     fun field(value: String, hint: String, lines: Int = 1) = EditText(a).apply {
-        setText(value); this.hint = hint
+        setText(value); this.hint = Words.say(hint)
         textSize = 16f; typeface = regular
         setTextColor(look.text); setHintTextColor(look.soft)
         background = glass(16)

@@ -15,7 +15,7 @@ android {
         // The test copy lives beside the real app and never touches its data.
         debug { applicationIdSuffix = ".test" }
         release {
-            // Personal build, installed over adb only.
+            // Signed with the local debug key; keep that key, or updates will not install.
             signingConfig = signingConfigs.getByName("debug")
         }
     }

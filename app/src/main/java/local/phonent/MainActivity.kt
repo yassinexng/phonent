@@ -8,7 +8,6 @@ import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.net.Uri
 import android.os.Bundle
-import android.provider.Settings
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -25,6 +24,8 @@ class MainActivity : Activity(), Brain.Listener {
     private lateinit var stage: FrameLayout
     private val trail = ArrayDeque<() -> View>()
     private var talk: ChatScreen? = null
+    /** The chat the running answer belongs to, also while another page is open. */
+    var asked: ChatScreen? = null
     private var voice: VoiceSheet? = null
     private var visible = false
     private var later: (() -> Unit)? = null
@@ -32,15 +33,20 @@ class MainActivity : Activity(), Brain.Listener {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        shot = state?.getString("shot")?.let { java.io.File(it) }
+        Words.load(this)
         val look = Look(this)
         ui = Ui(this, look)
         window.setBackgroundDrawable(Backdrop(look))
         window.setDecorFitsSystemWindows(false)
         val bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
         stage = FrameLayout(this).apply {
+            layoutDirection = if (Words.rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             setOnApplyWindowInsetsListener { v, i ->
                 val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout())
-                v.setPadding(b.left, b.top, b.right, b.bottom)
+                // On wide screens the page stays a comfortable width, in the middle.
+                val spare = ((windowManager.currentWindowMetrics.bounds.width() - b.left - b.right - ui.dp(WIDE)) / 2).coerceAtLeast(0)
+                v.setPadding(b.left + spare, b.top, b.right + spare, b.bottom)
                 WindowInsets.CONSUMED
             }
         }
@@ -48,13 +54,22 @@ class MainActivity : Activity(), Brain.Listener {
         window.insetsController?.setSystemBarsAppearance(if (look.light) bars else 0, bars)
         if (Look.prefs(this).getBoolean("welcomed", false)) {
             home()
-            if (reopen == "looks") { reopen = null; open { Screens.looks(this) } }
+            when (reopen.also { reopen = null }) { "looks" -> open { Screens.looks(this) }; "settings" -> open { Settings.page(this) } }
             receive(intent)
         } else open { Welcome.page(this, 0) }
     }
 
+    override fun onConfigurationChanged(new: android.content.res.Configuration) {
+        super.onConfigurationChanged(new)
+        stage.requestApplyInsets()
+        // Chats and forms keep what was typed; other pages are laid out again for the new shape.
+        if (talk == null && voice == null && trail.size == 1) stage.post { refresh() }
+    }
+
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); receive(i) }
-    override fun onStart() { super.onStart(); visible = true; brain.stayAwake(); brain.warm(); }
+    override fun onStart() { super.onStart(); visible = true; brain.stayAwake(); brain.warm(); if (!brain.busy) launch() }
+    override fun onDestroy() { if (brain.busy && asked != null) brain.stop(); super.onDestroy() }
+    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putString("shot", shot?.path) }
     override fun onStop() { super.onStop(); visible = false; voice?.close(); if (!brain.busy) brain.restIn(60_000) }
 
     // Moving around
@@ -73,6 +88,7 @@ class MainActivity : Activity(), Brain.Listener {
     }
 
     private fun show(v: View, forward: Boolean) {
+        (v.parent as? android.view.ViewGroup)?.let { v.animate().cancel(); it.removeView(v) }
         val old = stage.getChildAt(stage.childCount - 1)
         val slide = ui.dp(28).toFloat() * if (forward) 1 else -1
         stage.addView(v)
@@ -86,15 +102,15 @@ class MainActivity : Activity(), Brain.Listener {
     }
 
     fun hideKeyboard() { window.insetsController?.hide(WindowInsets.Type.ime()) }
-    fun restyle() { reopen = "looks"; recreate() }
+    fun restyle(page: String = "looks") { reopen = page; recreate() }
 
     // Conversations
 
     fun chat(chat: Chat = Chat.new(), say: String? = null, draft: String? = null, file: Uri? = null) {
         trail.clear(); trail.addLast { Screens.home(this) }
-        val screen = ChatScreen(this, chat)
+        val screen = asked?.takeIf { brain.busy && it.chat.id == chat.id } ?: ChatScreen(this, chat)
         talk = screen
-        brain.recall(chat.recent())
+        if (!brain.busy) brain.recall(chat.recent())
         open { screen.view }
         file?.let(screen::hold)
         draft?.let(screen::draft)
@@ -103,10 +119,24 @@ class MainActivity : Activity(), Brain.Listener {
 
     /** Something shared from another app. It is only filled in; the person still sends it. */
     private fun receive(i: Intent) {
+        if (i.action == "seen") { i.action = null; return Reminders.cancel(this, i.getIntExtra("id", 0)) }
+        if (i.action == "send") {
+            i.action = null
+            val item = Reminders.all(this).firstOrNull { it.id == i.getIntExtra("id", 0) } ?: return
+            return ui.sheet("Send to ${item.person}?", item.text, "Send message" to { deliver(item) }, "Don't send" to { Reminders.cancel(this, item.id) }).let {}
+        }
         if (i.action != Intent.ACTION_SEND) return
         val file = i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)?.takeIf { it.scheme == "content" }
         chat(draft = i.getStringExtra(Intent.EXTRA_TEXT), file = file)
         i.action = null
+    }
+
+    /** A planned message whose time has come and that was just approved. */
+    private fun deliver(item: Reminders.Item) {
+        val app = Sender.app(this) ?: return toast("WhatsApp is not installed")
+        Reminders.cancel(this, item.id)
+        if (Sender.ready) Sender.expect(item.person, item.text) { ok -> runOnUiThread { toast(if (ok) "Sent to ${item.person}" else "Not sent. Tap Send in WhatsApp") } }
+        go(Sender.chat(app, People.Person(item.person, item.number), item.text))
     }
 
     fun speak() {
@@ -125,45 +155,69 @@ class MainActivity : Activity(), Brain.Listener {
 
     override fun onRequestPermissionsResult(request: Int, names: Array<String>, results: IntArray) {
         val yes = results.any { it == PackageManager.PERMISSION_GRANTED }
+        if (request == 5) { contacts?.invoke(yes); contacts = null }
         val next = later
         if (request == MIC) { later = null; if (yes) next?.invoke() else toast("Allow the microphone in the app's settings to speak") }
     }
 
     fun pickFile() = startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-        .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*", "audio/*")), 1)
+        .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "application/pdf", "text/*", "application/json", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.presentationml.presentation")), 1)
+    fun pickMedia() = startActivityForResult(Intent(android.provider.MediaStore.ACTION_PICK_IMAGES), 1)
+    private var shot: java.io.File? = null
+    fun takePhoto() {
+        val f = Shared.fresh(this, "Photo.jpg").also { shot = it }
+        val at = Shared.uri(this, f.name)
+        val i = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT, at).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        i.clipData = android.content.ClipData.newRawUri("", at)
+        try { startActivityForResult(i, 4) } catch (e: Exception) { toast("No camera app is available") }
+    }
     fun allowMedia() = requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO), 2)
 
     @Deprecated("Enough for one picker")
-    override fun onActivityResult(request: Int, result: Int, data: Intent?) { if (result == RESULT_OK) data?.data?.let { talk?.hold(it) } }
+    override fun onActivityResult(request: Int, result: Int, data: Intent?) {
+        if (request == 4) { shot?.let { if (result == RESULT_OK && it.length() > 0) (talk ?: run { chat(); talk!! }).hold(Shared.uri(this, it.name)) else it.delete() }; shot = null }
+        else if (result == RESULT_OK) data?.data?.let { (talk ?: run { chat(); talk!! }).hold(it) }
+    }
 
-    fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+    fun toast(s: String) = Toast.makeText(this, Words.say(s), Toast.LENGTH_LONG).show()
     fun go(i: Intent) { try { startActivity(i) } catch (e: Exception) { toast("No app can open that") } }
 
     // News from the agent
 
-    private fun tell(what: ChatScreen.() -> Unit) = runOnUiThread { talk?.what() }
+    private fun tell(what: ChatScreen.() -> Unit) = runOnUiThread { asked?.what() }
     override fun status(text: String) = tell { status(text) }
     override fun reply(text: String) = tell { reply(text) }
     override fun action(text: String) = tell { note("done", text) }
     override fun appReady(id: String) = tell { note("app", id) }
+    override fun thinking(text: String) = tell { thinking(text) }
+    private var contacts: ((Boolean) -> Unit)? = null
+    override fun needContacts(answer: (Boolean) -> Unit) = runOnUiThread { contacts = answer; requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 5) }
+    override fun unsay() = tell { unsay() }
+    override fun step(text: String) = tell { step(text) }
+    override fun fileReady(name: String) = tell { note("file", name) }
+    override fun confirm(question: String, yes: String, answer: (Boolean) -> Unit) = tell { confirm(question, yes, answer) }
     override fun webDone(query: String) = tell { note("web", query) }
     override fun heard(text: String) = tell { note("me", text) }
     override fun askWeb(query: String, answer: (Boolean) -> Unit) = tell { askWeb(query, answer) }
+    override fun choose(people: List<People.Person>, answer: (People.Person?) -> Unit) = tell { choose(people, answer) }
+    override fun sendSwitch() = tell { sendSwitch() }
     override fun askSend(person: People.Person, text: String, answer: (Boolean) -> Unit) = tell { askSend(person, text, answer) }
     override fun offline() = tell {
         reply("I need the web for this, but the phone is offline. Turn on Wi-Fi and ask me again.")
-        choices("Turn on Wi-Fi" to { go(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)) })
+        choices("Turn on Wi-Fi" to { go(Intent(android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY)) })
     }
+    /** Opens what the agent prepared, now or when the person is back. */
+    private fun launch() { val ready = brain.tools.opens.toList(); brain.tools.opens.clear(); ready.forEach(::go) }
     override fun finished() = runOnUiThread {
-        talk?.finished()
+        asked?.finished()
+        if (talk !== asked) talk?.face()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val opens = brain.tools.opens.toList()
-        brain.tools.opens.clear()
-        if (visible) opens.forEach(::go) else brain.restIn(60_000)
+        if (visible) launch() else brain.restIn(60_000)
     }
 
     companion object {
         private const val MIC = 3
+        const val WIDE = 760
         private var reopen: String? = null
     }
 }

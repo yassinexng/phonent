@@ -35,6 +35,7 @@ class Voice {
         }.also { it.start() }
     }
 
+    fun cancel() { recording = false }
     fun stop(): List<ByteArray> {
         recording = false
         thread?.join(1500)

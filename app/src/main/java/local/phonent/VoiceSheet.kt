@@ -90,7 +90,7 @@ class VoiceSheet(private val main: MainActivity, private val onClose: () -> Unit
         if (!open) return
         open = false
         listen?.stop(); listen = null
-        recorder?.stop(); recorder = null
+        recorder?.cancel(); recorder = null
         onClose()
         panel.animate().translationY(ui.dp(120).toFloat()).setDuration(160)
         view.animate().alpha(0f).setDuration(160).withEndAction { (view.parent as? FrameLayout)?.removeView(view) }

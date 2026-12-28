@@ -20,8 +20,10 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
+    <!-- Plain http is needed for servers on the home network. The code refuses it for any other address. -->
     <application
         android:allowBackup="false"
+        android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher"
         android:label="Phonent"
         android:theme="@style/Theme.Ink">
@@ -29,7 +31,7 @@
         <uses-native-library android:name="libOpenCL.so" android:required="false" />
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|uiMode"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
@@ -44,6 +46,7 @@
                 <data android:mimeType="video/*" />
                 <data android:mimeType="audio/*" />
                 <data android:mimeType="text/plain" />
+                <data android:mimeType="application/pdf" />
             </intent-filter>
         </activity>
         <activity
@@ -52,6 +55,7 @@
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
             android:documentLaunchMode="intoExisting"
             android:exported="false" />
+        <provider android:name=".Shared" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true" />
         <receiver android:name=".ClockWidget" android:exported="false" android:label="Phonent Clock">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_clock" />

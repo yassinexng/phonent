@@ -41,7 +41,7 @@ class Tools(private val c: Context) {
         override fun execute(paramsJsonString: String) = "{}" // The agent loop runs tools itself.
     }
 
-    val specs: List<OpenApiTool> = listOf(
+    private val specs = listOf(
         Spec("open_app", "Open an app installed on the phone.", mapOf("name" to "string|App name")),
         Spec("set_alarm", "Set an alarm at a clock time.", mapOf("time" to "string|24-hour time as HH:MM, for example 06:45", "label" to "string|Label"), setOf("label")),
         Spec("set_timer", "Start a countdown timer.", mapOf("minutes" to "number|Length in minutes, for example 5 or 0.5", "label" to "string|Label"), setOf("label")),
@@ -50,7 +50,8 @@ class Tools(private val c: Context) {
         Spec("media", "Control the music or video that is playing.", mapOf("action" to "string|play_pause, next or previous")),
         Spec("add_event", "Prepare a calendar event.", mapOf("title" to "string|Title", "start" to "string|Start as YYYY-MM-DDTHH:MM", "minutes" to "integer|Length in minutes"), setOf("minutes")),
         Spec("write_message", "Draft an SMS or a text to share. Only when asked to write or text someone a message; never for tasks or WhatsApp.", mapOf("text" to "string|Message text", "phone" to "string|Phone number or contact name, if given"), setOf("phone")),
-        Spec("send_whatsapp", "Send a WhatsApp message to a contact. The user confirms it on screen.", mapOf("person" to "string|Contact name exactly as the user said it", "text" to "string|The message exactly as the user worded it, unchanged")),
+        Spec("send_whatsapp", "Send a WhatsApp message to a contact. The user confirms it on screen.", mapOf("person" to "string|Contact name exactly as the user said it", "text" to "string|The message exactly as the user worded it, unchanged", "time" to "string|Only if it should be sent later: YYYY-MM-DDTHH:MM"), setOf("time")),
+        Spec("write_email", "Draft an email. The user sends it from their mail app.", mapOf("to" to "string|Email address or contact name, if given", "subject" to "string|Subject", "body" to "string|The complete email text"), setOf("to")),
         Spec("dial", "Call a phone number or a contact.", mapOf("phone" to "string|Phone number or contact name")),
         Spec("web_search", "Look up live information online: weather, news, prices, results, or facts you are not sure of. Never for sums or things you know well.",
             mapOf("query" to "string|Short search words, in English if possible", "kind" to "string|weather, news or facts", "place" to "string|City, for weather"), setOf("place")),
@@ -67,10 +68,29 @@ class Tools(private val c: Context) {
         Spec("clear_done_tasks", "Remove the ticked tasks from the pad.", emptyMap()),
         Spec("look_at_latest", "See or hear the newest photo, video or sound file on the phone, to answer a question about it.", mapOf("kind" to "string|image, video or audio")),
         Spec("set_wallpaper", "Change the phone's wallpaper.", mapOf("wallpaper" to "string|dark, light, next, or a wallpaper name such as ${Vibe.all(c).joinToString { Vibe.title(it) }}", "screen" to "string|home, lock or both"), setOf("screen")),
+        Spec("create_document", "Make a PDF, Word document, slides or a poster image as a file. Never ask for more details first; fill them in sensibly.", mapOf("kind" to "string|pdf, docx, pptx or image", "title" to "string|Title", "content" to "string|A brief of at most 20 words: topic, audience, special wishes. Never the text itself")),
+        Spec("run_code", "Run JavaScript to compute something long or exact, or when the user asks to run code. No internet or files.", mapOf("code" to "string|JavaScript that prints its result with console.log")),
         Spec("create_app", "Build a new small app, game or tool that the person asked for.", mapOf("name" to "string|Short app name", "description" to "string|Everything the app must do, in detail")),
         Spec("change_app", "Change an app that you built before.", mapOf("name" to "string|App name", "change" to "string|What to change")),
         Spec("open_my_app", "Open an app that you built before.", mapOf("name" to "string|App name")),
     )
+
+    private class Lent(val t: Mcp.Tool) : OpenApiTool {
+        override fun getToolDescriptionJsonString() = JSONObject().put("name", t.id).put("description", t.about.take(200)).put("parameters", t.schema).toString()
+        override fun execute(paramsJsonString: String) = "{}"
+    }
+    /** The tools that are switched on, with at most `lent` from MCP servers. */
+    fun specs(lent: Int): List<OpenApiTool> = specs.filter { (it.name != "create_document" || Options.on(c, Options.documents)) && (it.name != "run_code" || Options.on(c, Options.code)) } + runCatching { Mcp.tools(c) }.getOrDefault(emptyList()).take(lent).map(::Lent)
+    fun has(name: String) = specs.any { it.name == name }
+    fun json() = JSONArray(specs(40).map { JSONObject().put("type", "function").put("function", JSONObject(it.getToolDescriptionJsonString())) })
+
+    /** A time that has passed means the next time it comes round. */
+    fun at(time: String): Long {
+        val now = LocalDateTime.now()
+        var t = LocalDateTime.parse(time.take(16))
+        if (t < now) t = if (t.toLocalDate() == now.toLocalDate()) t.plusDays(1) else t.plusYears(1)
+        return t.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
 
     fun run(name: String, args: JSONObject): String = try {
         when (name) {
@@ -122,6 +142,11 @@ class Tools(private val c: Context) {
                 else Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, args.getString("text")), null)
                 "Draft ready. The person still has to send it"
             }
+            "write_email" -> {
+                val to = args.optString("to").let { if ('@' in it || it.isBlank()) it else People.email(c, it) ?: "" }
+                opens += Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + Uri.encode(to))).putExtra(Intent.EXTRA_SUBJECT, args.optString("subject")).putExtra(Intent.EXTRA_TEXT, args.getString("body"))
+                "Email ready. Check it and tap Send in your mail app"
+            }
             "dial" -> open(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number(args.getString("phone")), null)), "Number ready. The person still has to tap Call")
             "find_place" -> open(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(args.getString("place")))), "Opening the map")
             "open_settings" -> open(Intent(when (args.getString("page").lowercase()) {
@@ -145,7 +170,7 @@ class Tools(private val c: Context) {
             "set_reminder" -> {
                 val wait = Regex("[0-9]+([.,][0-9]+)?").find(args.optString("in_minutes"))?.value?.replace(',', '.')?.toDouble() ?: 0.0
                 val at = if (wait > 0) System.currentTimeMillis() + (wait * 60_000).toLong()
-                    else LocalDateTime.parse(args.getString("time").take(16)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    else at(args.getString("time"))
                 Reminders.add(c, args.getString("text"), at).let { "I'll remind you ${Reminders.say(it.at)}: ${it.text}" }
             }
             "cancel_reminder" -> Reminders.all(c).let { all -> all.firstOrNull { it.text.contains(args.getString("text"), true) } ?: all.singleOrNull() }
@@ -166,7 +191,7 @@ class Tools(private val c: Context) {
     }
 
     /** What to tell the model after a bad call, so it can correct itself. */
-    fun hint(name: String) = specs.firstOrNull { (it as Spec).name == name }?.let { " Call $name again with: " + (it as Spec).params.entries.joinToString { p -> "${p.key} (${p.value.substringAfter('|')})" } } ?: ""
+    fun hint(name: String) = specs.firstOrNull { it.name == name }?.let { " Call $name again with: " + it.params.entries.joinToString { p -> "${p.key} (${p.value.substringAfter('|')})" } } ?: ""
 
     /** A number stays as it is; a name is looked up. */
     private fun number(who: String): String {

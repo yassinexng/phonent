@@ -54,7 +54,13 @@ object Tasks {
     fun choose(c: Context, tab: Int) { prefs(c).edit().putInt("tab", tab).commit(); TasksWidget.refresh(c) }
     fun match(name: String) = lists.firstOrNull { it.equals(name.trim(), true) } ?: lists[0]
     fun add(c: Context, list: String, text: String) = save(c, all(c) + Task(list, text.trim(), false))
-    fun set(c: Context, task: Task, done: Boolean) = save(c, all(c).map { if (it.list == task.list && it.text == task.text) it.copy(done = done) else it })
+    @Synchronized fun set(c: Context, task: Task, done: Boolean) {
+        val tasks = all(c).toMutableList()
+        val i = tasks.indexOf(task.copy(done = !done))
+        if (i < 0) return
+        tasks[i] = tasks[i].copy(done = done)
+        save(c, tasks)
+    }
     fun clearDone(c: Context) = save(c, all(c).filterNot { it.done })
 }
 
@@ -94,7 +100,7 @@ class ClockWidget : AppWidgetProvider() {
         fun refresh(c: Context) = c.push(ClockWidget::class.java) {
             val s = Stats(c)
             RemoteViews(c.packageName, R.layout.w_clock).apply {
-                dress(c, false, listOf(R.id.date, R.id.time, R.id.suffix, R.id.pill1, R.id.pill2))
+                dress(c, true, listOf(R.id.date, R.id.time, R.id.suffix, R.id.pill1, R.id.pill2))
                 for (pill in listOf(R.id.pill1, R.id.pill2)) setInt(pill, "setBackgroundResource", if (Vibe.light(c)) R.drawable.bg_card_light else R.drawable.bg_pill)
                 setTextViewText(R.id.pill1, "${s.level}%" + (if (s.charging) " · Charging" else " · ${s.temp}°C"))
                 setTextViewText(R.id.pill2, "${s.uptime}  ·  Android ${Build.VERSION.RELEASE}")
@@ -180,17 +186,22 @@ class MusicWidget : AppWidgetProvider() {
                 tint = cover?.takeUnless { Vibe.light(c) }?.let { lean(accent, it) } ?: accent
             }
             RemoteViews(c.packageName, R.layout.w_music).apply {
+                val allowed = c.getSystemService(android.app.NotificationManager::class.java).isNotificationListenerAccessGranted(android.content.ComponentName(c, PlayerService::class.java))
                 dress(c, true, listOf(R.id.track), listOf(R.id.album))
+                if (!allowed) setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 10, Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), PendingIntent.FLAG_IMMUTABLE))
+                else setOnClickPendingIntent(R.id.root, c.tap("none"))
                 for (b in listOf(R.id.prev, R.id.next)) setInt(b, "setColorFilter", Vibe.text(c))
-                setTextViewText(R.id.track, info?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "Nothing playing")
-                setTextViewText(R.id.artist, info?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: "Play something to see it here")
+                setTextViewText(R.id.track, info?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: if (allowed) "Nothing playing" else "Allow music access")
+                setTextViewText(R.id.artist, info?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: if (allowed) "Play something to see it here" else "Tap here, then turn on Phonent")
                 setTextViewText(R.id.album, info?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: "")
                 if (cover != null) setImageViewBitmap(R.id.cover, cover) else setImageViewResource(R.id.cover, R.drawable.ic_note)
                 setTextColor(R.id.artist, tint)
                 val state = player?.playbackState
                 val playing = state?.state == PlaybackState.STATE_PLAYING
                 val length = info?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0
-                val at = (state?.position ?: 0) + if (playing) SystemClock.elapsedRealtime() - state!!.lastPositionUpdateTime else 0
+                val at = state?.run {
+                    if (playing && position >= 0 && lastPositionUpdateTime > 0) position + ((SystemClock.elapsedRealtime() - lastPositionUpdateTime) * playbackSpeed.toDouble()).toLong() else position
+                } ?: 0L
                 setProgressBar(R.id.bar, 1000, if (length > 0) (at * 1000 / length).toInt().coerceIn(0, 1000) else 0, false)
                 setColorStateList(R.id.bar, "setProgressTintList", ColorStateList.valueOf(tint))
                 setImageViewResource(R.id.play, if (playing) R.drawable.ic_pause else R.drawable.ic_play)
@@ -202,6 +213,7 @@ class MusicWidget : AppWidgetProvider() {
 
         /** Moves the accent a little towards the cover's main colour, as the desktop does. */
         private fun lean(accent: Int, art: Bitmap): Int {
+            if (art.config == Bitmap.Config.HARDWARE) return accent
             val small = Bitmap.createScaledBitmap(art, 12, 12, true)
             val hsv = FloatArray(3)
             var x = 0.0; var y = 0.0; var weight = 0.0

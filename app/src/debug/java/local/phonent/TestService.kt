@@ -46,7 +46,7 @@ class TestService : Service() {
         thread {
             val out = File(dir, "results.jsonl").apply { delete() }
             val brain = Brain.get(app)
-            brain.modelFile = File("/data/local/tmp/phonent/model.litertlm")
+            brain.testModel = File("/data/local/tmp/phonent/model.litertlm")
             val tests = JSONArray(File(dir, "tests.json").readText())
             for (n in 0 until tests.length()) {
                 val t = tests.getJSONObject(n)
@@ -66,6 +66,9 @@ class TestService : Service() {
                     override fun heard(text: String) { r.put("heard", text) }
                     override fun askWeb(query: String, answer: (Boolean) -> Unit) { r.put("asked", query); answer(true) }
                     override fun askSend(person: People.Person, text: String, answer: (Boolean) -> Unit) { r.put("asked", "${person.name}: $text"); answer(false) }
+                    override fun step(text: String) { r.put("steps", r.optString("steps") + text + " | ") }
+                    override fun fileReady(name: String) { r.put("file", name) }
+                    override fun confirm(question: String, yes: String, answer: (Boolean) -> Unit) { r.put("asked", question); answer(true) }
                     override fun webDone(query: String) {}
                     override fun offline() { r.put("reply", "offline") }
                     override fun finished() = end.countDown()
