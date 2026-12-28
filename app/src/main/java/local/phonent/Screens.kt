@@ -44,7 +44,10 @@ object Screens {
             body.addView(row(heading("Pick up where you left off").apply { layoutParams = size(0, weight = 1f) }, tap(text("See all", 14f, look.soft, true).apply { gravity = Gravity.CENTER; minHeight = dp(48); minWidth = dp(64) }) { m.open { chats(m) } }), size(-1, top = 20))
             body.addView(HorizontalScrollView(m).apply {
                 isHorizontalScrollBarEnabled = false
-                addView(row().apply { gravity = Gravity.TOP; chats.take(8).forEach { c -> addView(chatCard(m, c), size(188, 132, end = 10)) } })
+                // Whole cards only: as many as fit side by side.
+                val room = minOf(m.resources.configuration.screenWidthDp, MainActivity.WIDE) - 32
+                val wide = if (room >= 560) (room - 30) / 4 else (room - 10) / 2
+                addView(row().apply { gravity = Gravity.TOP; chats.take(8).forEach { c -> addView(chatCard(m, c), size(wide, 132, end = 10)) } })
             }, size(-1, top = 4))
         }
         enter(body)
@@ -82,7 +85,7 @@ object Screens {
         val shown = (cards.take(4) + empty).take(4)
         return column().apply {
             val across = if (m.resources.configuration.screenWidthDp >= 600) 4 else 2
-            shown.chunked(across).forEachIndexed { r, pair -> addView(row().apply { pair.forEachIndexed { i, c ->
+            shown.chunked(across).forEachIndexed { r, pair -> addView(row().apply { gravity = Gravity.TOP; pair.forEachIndexed { i, c ->
                 addView(tap(card(icon(c.icon), View(m).apply { layoutParams = size(1, 0, 1f) }, text(c.label, 13f, look.soft), text(c.text, 16f, bold = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setLineSpacing(0f, 1.05f) },
                     tint = look.tints[r * 2 + i], radius = 26), c.open), size(0, 136, 1f, start = if (i == 0) 0 else 5, end = if (i == across - 1) 0 else 5, bottom = 10))
             } }) }

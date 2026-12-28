@@ -72,8 +72,8 @@ class Glass(look: Look, private val radius: Float, private val density: Float, k
     }
     private val rim = when {
         kind == Kind.RING -> intArrayOf(look.accent, look.accent, look.accent)
-        look.light -> intArrayOf(Color.WHITE, see(Color.BLACK, .08f), see(Color.BLACK, .10f))
-        else -> intArrayOf(see(Color.WHITE, .42f), see(Color.WHITE, .07f), see(Color.WHITE, .18f))
+        look.light -> intArrayOf(see(Color.BLACK, .12f), see(Color.BLACK, .15f), see(Color.BLACK, .18f))
+        else -> intArrayOf(see(Color.WHITE, .42f), see(Color.WHITE, .28f), see(Color.WHITE, .34f))
     }
     override fun onBoundsChange(b: Rect) {
         val half = edge.strokeWidth / 2
