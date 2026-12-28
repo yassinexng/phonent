@@ -24,9 +24,9 @@ The language model runs on the phone by default. Chats, memories and your profil
 
 Tested on one phone so far.
 
-- Checked on the phone: alarms, reminders, tasks, music, memory, web answers, questions about a photo, a video and speech in four recordings, PDF files with preview, building small apps, chat search, answer again, improve and reactions.
-- Checked only on a computer: the API client, MCP servers, spending limits, Word and slide files.
-- Not checked yet: planned WhatsApp messages from start to end, tablets, landscape and the translated interface on screen.
+- Checked on the phone: alarms, reminders, tasks, music, memory, web answers, questions about a photo, a video and speech in four recordings, PDF files with preview, building small apps, chat search, answer again, improve, reactions, themes, the French interface, an API connection with a daily spending limit, and an MCP server (both against a small test server).
+- Checked only on a computer: Word and slide files.
+- Not checked yet: planned WhatsApp messages from start to end, pressing Send in WhatsApp by itself, picking a model file from another folder, the Arabic and Spanish interface, tablets and landscape.
 
 A 2.5 GB model makes mistakes. Read what it writes before you rely on it. The first answer after a pause takes about 4 seconds longer while the model loads.
 
