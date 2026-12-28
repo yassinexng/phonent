@@ -1,0 +1,91 @@
+package local.phonent
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.text.Html
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
+import org.json.JSONObject
+
+/** Looks things up in open sources: Open-Meteo, Google News and Wikipedia. Only the search words leave the phone. */
+object Web {
+    enum class Mode(val label: String, val about: String) {
+        ASK("Web: ask", "Ask me before every search"),
+        ON("Web: on", "Search by itself on Wi-Fi, ask on mobile data"),
+        OFF("Web: off", "Never go online"),
+    }
+    class Found(val text: String, val sources: String)
+
+    private val pool = Executors.newFixedThreadPool(4)
+    private fun prefs(c: Context) = c.getSharedPreferences("web", 0)
+    fun mode(c: Context) = Mode.entries[prefs(c).getInt("mode", 0)]
+    fun mode(c: Context, m: Mode) = prefs(c).edit().putInt("mode", m.ordinal).apply()
+
+    private fun network(c: Context) = c.getSystemService(ConnectivityManager::class.java).run { getNetworkCapabilities(activeNetwork) }
+    fun online(c: Context) = network(c)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    fun free(c: Context) = network(c)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+
+    fun search(query: String, kind: String, place: String): Found {
+        if (kind == "weather") return weather(place.ifBlank { Regex("\\b(?:in|at|à|a)\\s+(.+)", RegexOption.IGNORE_CASE).find(query)?.groupValues?.get(1) ?: query }
+            .replace(Regex("(?i)\\b(weather|météo|forecast|today|tomorrow|tonight|now|this week|demain|aujourd'hui)\\b"), "").trim())
+        val language = Locale.getDefault().language
+        val news = pool.submit<String> { news(query, if (kind == "news") 8 else 4) }
+        val facts = if (kind == "news") null else pool.submit<String> { facts(query, "en").ifEmpty { if (language == "en") "" else facts(query, language) } }
+        val found = listOf("Wikipedia" to facts.result(), "Google News" to news.result()).filter { it.second.isNotBlank() }
+        check(found.isNotEmpty()) { "nothing was found" }
+        return Found(found.joinToString("\n\n") { "${it.first}:\n${it.second}" }, found.joinToString { it.first })
+    }
+
+    private fun Future<String>?.result() = runCatching { this?.get(8, TimeUnit.SECONDS) }.getOrNull() ?: ""
+
+    private fun get(url: String): String = (URL(url).openConnection() as HttpURLConnection).run {
+        connectTimeout = 4000
+        readTimeout = 5000
+        setRequestProperty("User-Agent", "Phonent/1.0 (Android)")
+        try { inputStream.bufferedReader().use { it.readText() } } finally { disconnect() }
+    }
+    private fun plain(html: String) = Html.fromHtml(html, 0).toString().replace(Regex("\\s+"), " ").trim()
+
+    private fun news(query: String, count: Int): String {
+        val xml = get("https://news.google.com/rss/search?q=${Uri.encode(query)}&hl=${Locale.getDefault().toLanguageTag()}")
+        return Regex("<item>.*?<title>(.*?)</title>.*?<pubDate>(.*?)</pubDate>", RegexOption.DOT_MATCHES_ALL).findAll(xml).take(count)
+            .joinToString("\n") { "- ${plain(it.groupValues[1])} (${it.groupValues[2].take(16)})" }
+    }
+
+    private fun facts(query: String, language: String): String {
+        val site = "https://$language.wikipedia.org/w"
+        val pages = JSONObject(get("$site/rest.php/v1/search/page?limit=3&q=${Uri.encode(query)}")).getJSONArray("pages")
+        return (0 until minOf(3, pages.length())).map { pages.getJSONObject(it) }.map { page ->
+            pool.submit<String> {
+                val text = JSONObject(get("$site/api.php?action=query&prop=extracts&explaintext=1&exchars=1200&format=json&formatversion=2&pageids=${page.getInt("id")}"))
+                    .getJSONObject("query").getJSONArray("pages").getJSONObject(0).optString("extract")
+                "- ${page.getString("title")}: ${plain(page.optString("excerpt"))} … ${text.replace(Regex("\\s+"), " ")}"
+            }
+        }.joinToString("\n") { it.result() }.trim()
+    }
+
+    private fun weather(place: String): Found {
+        val spot = JSONObject(get("https://geocoding-api.open-meteo.com/v1/search?count=1&name=${Uri.encode(place)}"))
+            .optJSONArray("results")?.optJSONObject(0) ?: error("I don't know a place called $place")
+        val w = JSONObject(get("https://api.open-meteo.com/v1/forecast?latitude=${spot.getDouble("latitude")}&longitude=${spot.getDouble("longitude")}" +
+            "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=4&timezone=auto"))
+        val now = w.getJSONObject("current")
+        val days = w.getJSONObject("daily")
+        fun day(key: String, i: Int) = days.getJSONArray(key).get(i)
+        return Found("Weather in ${spot.getString("name")}, ${spot.optString("country")}. Now: ${now.get("temperature_2m")}°C, feels like ${now.get("apparent_temperature")}°C, " +
+            "${sky(now.getInt("weather_code"))}, wind ${now.get("wind_speed_10m")} km/h.\n" + (0..3).joinToString("\n") {
+                "${day("time", it)}: ${sky(day("weather_code", it) as Int)}, ${day("temperature_2m_min", it)} to ${day("temperature_2m_max", it)}°C, rain chance ${day("precipitation_probability_max", it)}%"
+            }, "Open-Meteo")
+    }
+
+    private fun sky(code: Int) = when (code) {
+        0 -> "clear"; 1, 2 -> "partly cloudy"; 3 -> "cloudy"; 45, 48 -> "fog"
+        in 51..57 -> "drizzle"; in 61..67, in 80..82 -> "rain"; in 71..77, 85, 86 -> "snow"; else -> "thunderstorm"
+    }
+}

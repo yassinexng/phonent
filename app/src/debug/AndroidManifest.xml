@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
+    <application android:label="Phonent test" tools:replace="android:label">
+        <!-- Only adb holds DUMP, so no app can start the tests. -->
+        <service android:name=".TestService" android:exported="true" android:foregroundServiceType="specialUse" android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

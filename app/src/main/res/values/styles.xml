@@ -1,0 +1,16 @@
+<resources>
+    <color name="ink_dark">#141414</color>
+    <style name="Theme.Ink" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/ink_dark</item>
+        <item name="android:colorBackground">@color/ink_dark</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:fontFamily">@font/inter</item>
+    </style>
+    <style name="Theme.Ink.App" parent="Theme.Ink" />
+    <style name="Theme.Ink.Dialog" parent="android:Theme.DeviceDefault.Dialog.NoActionBar">
+        <item name="android:windowBackground">@drawable/bg_card</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+    </style>
+</resources>

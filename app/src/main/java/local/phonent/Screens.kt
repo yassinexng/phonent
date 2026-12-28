@@ -1,0 +1,315 @@
+package local.phonent
+
+import android.app.DatePickerDialog
+import android.graphics.BitmapFactory
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.View
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.Executors
+
+/** Every page apart from the conversation. */
+object Screens {
+    private val work = Executors.newFixedThreadPool(3)
+
+    /** Title bar with a back arrow, then the content. */
+    private fun page(m: MainActivity, title: String, content: LinearLayout) = m.ui.run {
+        column().apply {
+            setPadding(dp(16), dp(8), dp(16), 0)
+            addView(row(round(R.drawable.i_back, "Back", plain = true) { m.hideKeyboard(); m.goBack() }, text(title, 20f, bold = true).apply { layoutParams = size(0, weight = 1f, start = 8) }))
+            addView(scroll(content.apply { setPadding(0, dp(12), 0, dp(24)) }), size(-1, 0, 1f))
+            enter(content)
+        }
+    }
+
+    // Home
+
+    fun home(m: MainActivity): View = m.ui.run {
+        val name = Memory.get(m, "name").substringBefore(' ')
+        val body = column().apply { setPadding(0, dp(8), 0, dp(24)) }
+        body.addView(row(text(if (name.isEmpty()) "Hi there" else "Hi, $name", 30f, bold = true).apply { layoutParams = size(0, weight = 1f); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, avatar(m, 48) { m.open { profile(m) } }))
+        body.addView(grid(m), size(-1, top = 20))
+        val chats = Chat.list(m)
+        if (chats.isEmpty()) {
+            body.addView(heading("Try this"), size(-1, top = 28, bottom = 12))
+            for ((s, i) in listOf("Turn on the flashlight" to R.drawable.i_star, "Remind me to stretch in 20 minutes" to R.drawable.i_bell, "Make me a water tracker app" to R.drawable.i_apps))
+                body.addView(tap(row(icon(i), text(s).apply { layoutParams = size(0, weight = 1f, start = 12) }).apply { background = ripple(glass(20)); setPadding(dp(16), dp(16), dp(16), dp(16)) }) { m.chat(say = s) }, size(-1, bottom = 8))
+        } else {
+            body.addView(row(heading("Pick up where you left off").apply { layoutParams = size(0, weight = 1f) }, tap(text("See all", 14f, look.soft, true).apply { gravity = Gravity.CENTER; minHeight = dp(48); minWidth = dp(64) }) { m.open { chats(m) } }), size(-1, top = 20))
+            body.addView(HorizontalScrollView(m).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(row().apply { gravity = Gravity.TOP; chats.take(8).forEach { c -> addView(chatCard(m, c), size(188, 132, end = 10)) } })
+            }, size(-1, top = 4))
+        }
+        enter(body)
+        FrameLayout(m).apply {
+            addView(scroll(body).apply { setPadding(dp(16), 0, dp(16), dp(96)) }, FrameLayout.LayoutParams(-1, -1))
+            addView(bar(m), FrameLayout.LayoutParams(-1, dp(72), Gravity.BOTTOM).apply { setMargins(dp(16), 0, dp(16), dp(12)) })
+            Guide.once(m, this, "home", "The four cards are what I remember for you. Tap + to type, or the microphone to talk.")
+        }
+    }
+
+    private fun Ui.avatar(m: MainActivity, s: Int, action: () -> Unit) = Memory.get(m, "name").let { n ->
+        if (n.isEmpty()) round(R.drawable.i_person, "Profile", s) { action() }
+        else tap(text(n.take(1).uppercase(), s * .42f, look.onAccent, true).apply { gravity = Gravity.CENTER; background = ripple(glass(s / 2, Glass.Kind.SOLID)); layoutParams = size(s, s); contentDescription = "Profile" }, action)
+    }
+
+    private fun Ui.bar(m: MainActivity) = FrameLayout(m).apply {
+        background = glass(36, Glass.Kind.SHEET)
+        addView(row(
+            round(R.drawable.i_chat, "All chats", 56, plain = true) { m.open { chats(m) } }.apply { layoutParams = size(0, 56, 1f) },
+            round(R.drawable.i_add, "New chat", 56, main = true) { m.chat() },
+            round(R.drawable.i_mic, "Speak", 56, plain = true) { m.speak() }.apply { layoutParams = size(0, 56, 1f) },
+        ), FrameLayout.LayoutParams(-1, -1))
+    }
+
+    /** Four things worth seeing: the next reminder, then what the person asked to remember, then the profile. */
+    private fun Ui.grid(m: MainActivity): View {
+        class Card(val icon: Int, val label: String, val text: String, val open: () -> Unit)
+        val cards = mutableListOf<Card>()
+        Reminders.all(m).firstOrNull { it.at > System.currentTimeMillis() }?.let { r -> cards += Card(R.drawable.i_bell, Reminders.say(r.at), r.text) { m.open { reminders(m) } } }
+        Memory.facts(m).forEach { f -> cards += Card(R.drawable.i_star, "Remember", f) { m.open { memories(m) } } }
+        for ((key, label) in listOf("job" to "You do", "city" to "You live in", "birthday" to "Birthday", "about" to "About you"))
+            Memory.get(m, key).takeIf { it.isNotEmpty() }?.let { v -> cards += Card(R.drawable.i_person, label, v) { m.open { personal(m) } } }
+        val empty = listOf(Card(R.drawable.i_star, "Remember", "Tell me something to keep") { m.chat(draft = "Remember that ") }, Card(R.drawable.i_bell, "Remind", "Set a reminder") { m.chat(draft = "Remind me to ") },
+            Card(R.drawable.i_person, "Profile", "Tell me about you") { m.open { personal(m) } }, Card(R.drawable.i_apps, "Build", "Make a small app") { m.chat(draft = "Make me an app that ") })
+        val shown = (cards.take(4) + empty).take(4)
+        return column().apply {
+            shown.chunked(2).forEachIndexed { r, pair -> addView(row().apply { pair.forEachIndexed { i, c ->
+                addView(tap(card(icon(c.icon), View(m).apply { layoutParams = size(1, 0, 1f) }, text(c.label, 13f, look.soft), text(c.text, 16f, bold = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setLineSpacing(0f, 1.05f) },
+                    tint = look.tints[r * 2 + i], radius = 26), c.open), size(0, 136, 1f, start = if (i == 0) 0 else 5, end = if (i == 0) 5 else 0, bottom = 10))
+            } }) }
+        }
+    }
+
+    private fun Ui.chatCard(m: MainActivity, c: Chat) = tap(card(
+        text(c.title.ifEmpty { "Chat" }, 16f, bold = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END },
+        text(c.lines.lastOrNull { it.kind == "it" || it.kind == "done" }?.text.orEmpty(), 14f, look.soft).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; layoutParams = size(-1, top = 6) },
+    )) { m.chat(c) }
+
+    fun chats(m: MainActivity): View = m.ui.run {
+        val list = column()
+        val all = Chat.list(m)
+        if (all.isEmpty()) list.addView(text("Your conversations will appear here.", color = look.soft))
+        all.forEach { c -> list.addView(chatCard(m, c).apply { setOnLongClickListener { remove(m, c); true } }, size(-1, bottom = 8)) }
+        if (all.isNotEmpty()) list.addView(text("Hold a conversation to delete it.", 14f, look.soft), size(-1, top = 8))
+        page(m, "Conversations", list)
+    }
+    private fun Ui.remove(m: MainActivity, c: Chat) = sheet("Delete this conversation?", c.title, "Delete" to { Chat.delete(m, c.id); m.refresh() }, "Keep it" to {})
+
+    // Profile
+
+    fun profile(m: MainActivity): View = m.ui.run {
+        val name = Memory.get(m, "name")
+        val list = column(row(avatar(m, 64) { m.open { personal(m) } }, column(text(name.ifEmpty { "Your profile" }, 20f, bold = true), text(Memory.get(m, "job").ifEmpty { "Tell me about you" }, 14f, look.soft)).apply { layoutParams = size(0, weight = 1f, start = 16) }))
+        fun group(vararg items: View) = list.addView(rounded(column(*items).apply { background = glass(24) }, 24), size(-1, top = 16))
+        group(
+            item(R.drawable.i_person, "Personal data") { m.open { personal(m) } },
+            item(R.drawable.i_star, "What I remember", Memory.facts(m).size.toString()) { m.open { memories(m) } },
+            item(R.drawable.i_bell, "Reminders", Reminders.all(m).size.toString()) { m.open { reminders(m) } },
+        )
+        group(
+            item(R.drawable.i_theme, "App theme", Look.themes[look.theme].first) { m.open { looks(m) } },
+            item(R.drawable.i_image, "Wallpapers") { m.open { wallpapers(m) } },
+            item(R.drawable.i_apps, "My apps", MiniApps.list(m).size.toString()) { m.open { apps(m) } },
+        )
+        group(
+            item(R.drawable.i_search, "Web search", Web.mode(m).label) { sheet("Web search", "Only the search words leave your phone.", *Web.Mode.entries.map { w -> (if (w == Web.mode(m)) "✓  " else "") + w.about to { Web.mode(m, w); m.refresh() } }.toTypedArray()) },
+            item(R.drawable.i_chat, "WhatsApp sending", if (Sender.ready) "On" else "Off") { m.go(Sender.settings()) },
+            item(R.drawable.i_info, "Show the guide again") { Look.prefs(m).edit().remove("welcomed").remove("seen").apply(); m.recreate() },
+        )
+        page(m, "Profile", list)
+    }
+
+    fun personal(m: MainActivity): View = m.ui.run {
+        val inputs = mutableMapOf<String, EditText>()
+        val form = column()
+        for ((key, label, _) in Memory.fields) {
+            form.addView(text(label, 14f, look.soft), size(-1, bottom = 6))
+            val f = field(Memory.get(m, key), "", if (key == "about") 5 else 1)
+            f.contentDescription = label
+            if (key == "birthday") { f.isFocusable = false; f.setOnClickListener {
+                val d = runCatching { LocalDate.parse(f.text, DAY) }.getOrDefault(LocalDate.of(2000, 1, 1))
+                DatePickerDialog(m, { _, y, mo, da -> f.setText(LocalDate.of(y, mo + 1, da).format(DAY)) }, d.year, d.monthValue - 1, d.dayOfMonth).show()
+            } }
+            inputs[key] = f
+            form.addView(f, size(-1, bottom = 16))
+        }
+        form.addView(button("Save", true) {
+            Memory.set(m, inputs.mapValues { it.value.text.toString() })
+            m.brain.relearn()
+            m.toast("Saved. I'll keep it in mind")
+            m.goBack()
+        }, size(-1, top = 4))
+        form.addView(text("This stays on your phone.", 14f, look.soft).apply { gravity = Gravity.CENTER }, size(-1, top = 12))
+        page(m, "Personal data", form)
+    }
+    private val DAY = DateTimeFormatter.ofPattern("d MMMM yyyy")
+
+    fun memories(m: MainActivity): View = m.ui.run {
+        val list = column(text("Say “remember that…” in a chat, or add it here. Tap one to change it.", 16f, look.soft), button("Add something", true) { ask("What should I remember?", "", "My sister's birthday is in May") { if (it.isNotEmpty()) { Memory.add(m, it); m.brain.relearn(); m.refresh() } } }.apply { layoutParams = size(-1, top = 16, bottom = 16) })
+        Memory.facts(m).forEach { f -> list.addView(tap(card(text(f), radius = 20)) {
+            sheet("Memory", f, "Change" to { ask("Change this", f, "") { Memory.replace(m, f, it); m.brain.relearn(); m.refresh() } }, "Forget it" to { Memory.remove(m, f); m.brain.relearn(); m.refresh() })
+        }, size(-1, bottom = 8)) }
+        page(m, "What I remember", list)
+    }
+
+    fun reminders(m: MainActivity): View = m.ui.run {
+        val list = column()
+        if (!m.allowed(android.Manifest.permission.POST_NOTIFICATIONS)) list.addView(button("Allow notifications", true) { m.allowNotifications() }, size(-1, bottom = 16))
+        val all = Reminders.all(m)
+        if (all.isEmpty()) list.addView(text("No reminders yet. Try “remind me to call home at 6”.", color = look.soft))
+        all.forEach { r -> list.addView(tap(card(text(r.text, bold = true), text(Reminders.say(r.at), 14f, look.soft), radius = 20)) { sheet(r.text, Reminders.say(r.at), "Delete this reminder" to { Reminders.cancel(m, r.id); m.refresh() }, "Keep it" to {}) }, size(-1, bottom = 8)) }
+        page(m, "Reminders", list)
+    }
+
+    fun apps(m: MainActivity): View = m.ui.run {
+        val list = column()
+        val all = MiniApps.list(m)
+        if (all.isEmpty()) list.addView(text("Apps you ask me to build will appear here.", color = look.soft))
+        all.forEach { id -> list.addView(rounded(column(item(R.drawable.i_apps, MiniApps.title(id)) {
+            sheet(MiniApps.title(id), null, "Open" to { m.startActivity(MiniApps.intent(m, id)) }, "Add to home screen" to { MiniApps.pin(m, id) }, "Change it" to { m.chat(draft = "Change my ${MiniApps.title(id)} app: ") }, "Delete" to { MiniApps.delete(m, id); m.refresh() })
+        }).apply { background = glass(20) }, 20), size(-1, bottom = 8)) }
+        list.addView(button("Build a new one", true) { m.chat(draft = "Make me an app that ") }, size(-1, top = 12))
+        page(m, "My apps", list)
+    }
+
+    // Themes and wallpapers
+
+    fun looks(m: MainActivity): View = m.ui.run {
+        val p = Look.prefs(m)
+        val list = column(row(button("Dark", !look.light) { p.edit().putBoolean("light", false).apply(); m.restyle() }.apply { layoutParams = size(0, weight = 1f, end = 4) }, button("Light", look.light) { p.edit().putBoolean("light", true).apply(); m.restyle() }.apply { layoutParams = size(0, weight = 1f, start = 4) }))
+        Look.themes.forEachIndexed { i, (name, hue) ->
+            val h = hue ?: 0f
+            val dot = View(m).apply { background = Glass(look, 16 * density, density, Glass.Kind.PANE, Tone.HSLToColor(floatArrayOf(h, if (i == 0 || hue == null) 0f else .55f, .62f))) }
+            list.addView(tap(row().apply {
+                addView(dot, size(32, 32))
+                addView(text(name, bold = i == look.theme), size(0, weight = 1f, start = 16))
+                if (i == look.theme) addView(text("✓", 18f, look.accent, true))
+                background = ripple(glass(20, if (i == look.theme) Glass.Kind.PANE else Glass.Kind.PANE)); setPadding(dp(16), dp(14), dp(16), dp(14))
+            }) { p.edit().putInt("theme", i).apply(); m.restyle() }, size(-1, top = 8))
+        }
+        list.addView(text("This changes only the app. Your wallpaper stays as it is.", 14f, look.soft), size(-1, top = 16))
+        page(m, "App theme", list)
+    }
+
+    fun wallpapers(m: MainActivity): View = m.ui.run {
+        val list = column()
+        val width = (m.resources.displayMetrics.widthPixels - dp(32) - dp(16)) / 3
+        for ((mood, title) in listOf("dark" to "Dark", "light" to "Light")) {
+            list.addView(heading(title), size(-1, top = if (mood == "dark") 0 else 16, bottom = 12))
+            Vibe.all(m).filter { it.startsWith(mood) }.chunked(3).forEach { three -> list.addView(row().apply { three.forEachIndexed { i, f ->
+                addView(tap(picture(m, f, width, 18)) { m.open { preview(m, f) } }, LinearLayout.LayoutParams(width, width * 16 / 9).apply { marginEnd = if (i < 2) dp(8) else 0; bottomMargin = dp(8) })
+            } }) }
+        }
+        page(m, "Wallpapers", list)
+    }
+
+    private fun Ui.picture(m: MainActivity, file: String, width: Int, radius: Int) = rounded(ImageView(m).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        background = glass(radius)
+        contentDescription = Vibe.title(file)
+        work.execute {
+            val b = m.assets.open("vibes/$file").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = Integer.highestOneBit((1080 / width).coerceAtLeast(1)) }) }
+            m.runOnUiThread { alpha = 0f; setImageBitmap(b); animate().alpha(1f).setDuration(200) }
+        }
+    }, radius)
+
+    /** Shows the picture as a lock screen and as a home screen before anything is changed. */
+    private fun preview(m: MainActivity, file: String): View = m.ui.run {
+        val w = (m.resources.displayMetrics.widthPixels - dp(44)) / 2
+        val white = 0xFFFFFFFF.toInt()
+        fun phone(name: String, over: View) = column(FrameLayout(m).apply {
+            addView(picture(m, file, w, 26), FrameLayout.LayoutParams(-1, -1))
+            addView(over, FrameLayout.LayoutParams(-1, -1))
+        }.apply { layoutParams = LinearLayout.LayoutParams(w, w * 2) }, text(name, 14f, look.soft).apply { gravity = Gravity.CENTER; layoutParams = size(-1, top = 8) })
+        val clock = java.time.LocalTime.now().format(DateTimeFormatter.ofPattern("HH\nmm"))
+        val lock = column(text(clock, 46f, white, true).apply { gravity = Gravity.CENTER; setLineSpacing(0f, .92f) }, text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, d MMM")), 12f, white).apply { gravity = Gravity.CENTER }).apply { setPadding(0, dp(48), 0, 0) }
+        fun icons(n: Int) = row().apply { repeat(n) { addView(View(m).apply { background = Glass(look, 9 * density, density, Glass.Kind.PANE, white) }, LinearLayout.LayoutParams(0, dp(28), 1f).apply { setMargins(dp(5), dp(6), dp(5), dp(6)) }) } }
+        val home = column(text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, d MMM")), 13f, white, true), icons(4), icons(4), icons(4), View(m).apply { layoutParams = size(1, 0, 1f) }, icons(4)).apply { setPadding(dp(12), dp(32), dp(12), dp(16)) }
+        val body = column(row(phone("Lock screen", lock), phone("Home screen", home).apply { layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(12) } }))
+        fun set(name: String, screens: Int, main: Boolean = false) = body.addView(button(name, main) {
+            work.execute { val ok = runCatching { Vibe.apply(m.applicationContext, file, screens) }.isSuccess; m.runOnUiThread { m.toast(if (ok) "Wallpaper changed" else "That didn't work. Try another one") } }
+        }, size(-1, top = 8))
+        body.addView(View(m), size(1, 12))
+        set("Set on both", Vibe.HOME or Vibe.LOCK, true)
+        set("Home screen only", Vibe.HOME)
+        set("Lock screen only", Vibe.LOCK)
+        body.addView(button("3D motion") { sheet("3D motion", "This opens Pixel's own wallpaper screen with this picture. Tap the effects button there, choose the 3D effect, then set it.", "Open it" to {
+            work.execute { runCatching { m.startActivity(Vibe.nativeScreen(m, file)) }.onFailure { m.runOnUiThread { m.toast("This phone doesn't offer it") } } }
+        }, "Not now" to {}) }, size(-1, top = 8))
+        page(m, Vibe.title(file), body)
+    }
+}
+
+/** Short tips, each shown once. */
+object Guide {
+    fun once(m: MainActivity, on: FrameLayout, key: String, words: String) {
+        val p = Look.prefs(m)
+        val seen = p.getStringSet("seen", emptySet())!!
+        if (key in seen) return
+        val ui = m.ui
+        lateinit var tip: View
+        tip = ui.row(ui.text(words).apply { layoutParams = ui.size(0, weight = 1f, end = 12) }, ui.button("Got it", true) {
+            p.edit().putStringSet("seen", p.getStringSet("seen", emptySet())!! + key).apply()
+            tip.animate().alpha(0f).translationY(ui.dp(20).toFloat()).setDuration(160).withEndAction { on.removeView(tip) }
+        }).apply { background = ui.glass(24, Glass.Kind.SHEET); setPadding(ui.dp(16), ui.dp(12), ui.dp(12), ui.dp(12)); isClickable = true }
+        on.addView(tip, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(ui.dp(16), 0, ui.dp(16), ui.dp(100)) })
+        tip.alpha = 0f; tip.translationY = ui.dp(24).toFloat()
+        tip.animate().alpha(1f).translationY(0f).setStartDelay(500).setDuration(240)
+    }
+}
+
+/** The introduction, on the first launch only. */
+object Welcome {
+    private class Page(val icon: Int, val title: String, val words: String, val examples: List<String>)
+    private val pages = listOf(
+        Page(R.drawable.i_chat, "Meet Phonent", "An assistant that lives on your phone, not in the cloud. Tell it what to do and it does it.", listOf("“Set an alarm for 7”", "“Open Spotify and turn the volume down”")),
+        Page(R.drawable.i_mic, "Type, talk or show", "Speak and watch your words appear. Attach a photo, a video or a sound and ask about it.", listOf("“What does this receipt add up to?”", "“Summarise this voice note”")),
+        Page(R.drawable.i_star, "It remembers", "Tell it things worth keeping, or ask for a reminder. They wait on your home page.", listOf("“Remember that my locker is 214”", "“Remind me to call home at 6”")),
+        Page(R.drawable.i_apps, "It builds", "Describe a small app or game, and it writes one that works without internet.", listOf("“Make me a water tracker”", "“Build a tic tac toe game”")),
+        Page(R.drawable.i_info, "You stay in charge", "Your chats stay here. It asks before it searches the web or sends a message, and you can change that.", emptyList()),
+    )
+
+    fun page(m: MainActivity, n: Int): View = m.ui.run {
+        if (n == pages.size) return@run you(m)
+        val p = pages[n]
+        val art = FrameLayout(m).apply {
+            addView(View(m).apply { background = glass(80, tint = look.tints[n % 4]) }, FrameLayout.LayoutParams(dp(160), dp(160), Gravity.CENTER))
+            addView(View(m).apply { background = glass(28, tint = look.tints[(n + 1) % 4]); rotation = 14f; translationX = dp(62).toFloat(); translationY = dp(-48).toFloat() }, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER))
+            addView(View(m).apply { background = glass(24); rotation = -10f; translationX = dp(-66).toFloat(); translationY = dp(50).toFloat() }, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER))
+            addView(icon(p.icon, size = 64), FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER))
+            for (i in 0 until childCount) getChildAt(i).apply { scaleX = .6f; scaleY = .6f; alpha = 0f; animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(80L * i).setDuration(300).setInterpolator(Ui.EASE) }
+        }
+        val words = column(text(p.title, 30f, bold = true), text(p.words, 17f, look.soft).apply { layoutParams = size(-1, top = 12) })
+        p.examples.forEach { words.addView(text(it).apply { background = glass(18); setPadding(dp(16), dp(12), dp(16), dp(12)) }, size(-2, top = 12)) }
+        enter(words)
+        val dots = row().apply { gravity = Gravity.CENTER; repeat(pages.size + 1) { i -> addView(View(m).apply { background = glass(4, if (i == n) Glass.Kind.SOLID else Glass.Kind.PANE) }, size(if (i == n) 24 else 8, 8, start = 3, end = 3)) } }
+        column().apply {
+            setPadding(dp(24), dp(16), dp(24), dp(20))
+            addView(art, size(-1, 0, 1f)); addView(words); addView(dots, size(-1, top = 24, bottom = 20))
+            addView(row(tap(text("Skip", 16f, look.soft, true).apply { gravity = Gravity.CENTER; minHeight = dp(52); minWidth = dp(72) }) { m.open { you(m) } }, button("Next", true) { m.open { page(m, n + 1) } }.apply { minHeight = dp(52); layoutParams = size(0, weight = 1f, start = 12) }))
+        }
+    }
+
+    private fun you(m: MainActivity): View = m.ui.run {
+        val name = field(Memory.get(m, "name"), "Your name")
+        val body = column(text("What should I call you?", 30f, bold = true), text("You can add more in your profile later, or leave it empty.", 17f, look.soft).apply { layoutParams = size(-1, top = 12, bottom = 24) }, name)
+        enter(body)
+        column().apply {
+            setPadding(dp(24), dp(48), dp(24), dp(20))
+            addView(scroll(body), size(-1, 0, 1f))
+            addView(button("Start", true) {
+                Memory.set(m, mapOf("name" to name.text.toString()))
+                Look.prefs(m).edit().putBoolean("welcomed", true).apply()
+                m.hideKeyboard(); m.brain.relearn(); m.home(); m.allowNotifications()
+            }.apply { minHeight = dp(52) }, size(-1))
+        }
+    }
+}
