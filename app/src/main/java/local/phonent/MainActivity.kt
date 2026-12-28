@@ -163,6 +163,25 @@ class MainActivity : Activity(), Brain.Listener {
     fun pickFile() = startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
         .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "application/pdf", "text/*", "application/json", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.presentationml.presentation")), 1)
     fun pickMedia() = startActivityForResult(Intent(android.provider.MediaStore.ACTION_PICK_IMAGES), 1)
+    fun pickModel() = startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 6)
+    /** Copies a model from anywhere on the phone into the models folder, then uses it. */
+    private fun addModel(uri: Uri) {
+        val (name, size) = contentResolver.query(uri, arrayOf("_display_name", "_size"), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) to it.getLong(1) else null } ?: return toast("This file can't be read.")
+        if (!name.endsWith(".litertlm", true)) return toast("Only .litertlm model files work.")
+        val folder = Options.folder(this)
+        if (folder.usableSpace < size + 500_000_000) return toast("There isn't enough free space for this model.")
+        toast("Copying the model. This can take a few minutes.")
+        kotlin.concurrent.thread {
+            val part = java.io.File(folder, "$name.part")
+            val file = java.io.File(folder, java.io.File(name).name.dropLast(9) + ".litertlm")
+            val ok = runCatching { contentResolver.openInputStream(uri)!!.use { i -> part.outputStream().use { i.copyTo(it, 1 shl 20) } }; check(part.renameTo(file)) }.isSuccess
+            if (!ok) part.delete()
+            runOnUiThread {
+                if (ok) { Options.model(this, file); Options.useApi(this, false); brain.switched(); if (!isDestroyed) refresh() }
+                toast(if (ok) "The model is ready." else "The model couldn't be copied.")
+            }
+        }
+    }
     private var shot: java.io.File? = null
     fun takePhoto() {
         val f = Shared.fresh(this, "Photo.jpg").also { shot = it }
@@ -176,6 +195,7 @@ class MainActivity : Activity(), Brain.Listener {
     @Deprecated("Enough for one picker")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         if (request == 4) { shot?.let { if (result == RESULT_OK && it.length() > 0) (talk ?: run { chat(); talk!! }).hold(Shared.uri(this, it.name)) else it.delete() }; shot = null }
+        else if (request == 6) { if (result == RESULT_OK) data?.data?.let(::addModel) }
         else if (result == RESULT_OK) data?.data?.let { (talk ?: run { chat(); talk!! }).hold(it) }
     }
 

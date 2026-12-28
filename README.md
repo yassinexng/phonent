@@ -57,7 +57,7 @@ Give the script a `.litertlm` file or an https link to one:
 curl -fsSL https://raw.githubusercontent.com/yassinexng/phonent/main/install.sh | sh -s -- /path/to/any-model.litertlm
 ```
 
-Or open the app once and copy the file yourself:
+Or download a model on the phone and pick it in Settings, Model on this phone, Choose a model file. You can also copy it over yourself after opening the app once:
 
 ```sh
 adb push any-model.litertlm /sdcard/Android/data/local.phonent/files/

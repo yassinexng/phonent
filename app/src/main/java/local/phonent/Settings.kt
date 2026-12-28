@@ -55,7 +55,8 @@ object Settings {
         val all = Options.models(m)
         val current = Options.model(m)
         if (all.isNotEmpty()) group(list, null, *all.map { f -> item(if (f == current) R.drawable.i_star else R.drawable.i_file, f.name.removeSuffix(".litertlm"), "%.1f GB".format(f.length() / 1e9)) { Options.model(m, f); Options.useApi(m, false); m.brain.switched(); m.refresh() } }.toTypedArray())
-        list.addView(text("Put any model in the LiteRT-LM format (.litertlm) in this folder and it appears here:", 16f, look.soft), size(-1, top = 16))
+        list.addView(button("Choose a model file", true) { m.pickModel() }, size(-1, top = 16))
+        list.addView(text("Any model in the LiteRT-LM format (.litertlm) works. You can also put it in this folder:", 16f, look.soft), size(-1, top = 16))
         list.addView(plain(Options.folder(m).path, 14f).apply { setTextIsSelectable(true) }, size(-1, top = 8))
         Screens.page(m, "Models on this phone", list)
     }
