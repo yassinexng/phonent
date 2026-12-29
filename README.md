@@ -14,7 +14,7 @@ Most assistants send what you say to someone else's server. Phonent runs the mod
 - **It does things, not just chat.** Alarms, reminders, tasks, calendar, messages, documents, photos and voice.
 - **You decide what it may do.** Set every tool to Allow, Ask or Off. Sending and deleting always ask.
 - **It can borrow your PC's model.** Scan a code and use the bigger model on your own computer for hard questions, over an encrypted link.
-- **It shows its results.** In the current test run it chose the right action 68 times out of 70. The [table](#how-reliable-is-it) includes every miss.
+- **It shows its results.** In the test below it chose the right action 196 times out of 200. The [table](#how-reliable-is-it) includes every miss.
 
 <img src="docs/ask.png" width="260" alt="Phonent asks before it searches the web: Search, Always search on Wi-Fi, or Not now"> <img src="docs/plan.png" width="260" alt="A weekly dinner plan written by the model on a PC and shown in the chat on the phone">
 
@@ -40,20 +40,20 @@ This installs the app. If the phone has no model yet, it also downloads [Gemma 4
 
 ## How reliable is it?
 
-Measured on a phone with version 1.1 and Gemma 4 E2B. The app records the action it chose instead of doing it, so this shows whether it chose right, not whether the action worked. More tries are still running.
+Measured on a phone with version 1.1 and Gemma 4 E2B. The app records the action it chose instead of doing it, so this shows whether it chose right, not whether the action worked.
 
 | Request | Tries | Chose the right action | What went wrong | Typical time |
 | --- | --- | --- | --- | --- |
-| Set an alarm for 6:45 | 7 | 7 | – | 0 s |
-| Start a 12 minute timer for the pasta | 7 | 7 | – | 12 s |
-| Remind me to call the dentist in 40 minutes | 7 | 7 | – | 3 s |
-| Note: buy milk and eggs | 7 | 6 | no action (1) | 14 s |
-| Add lunch with Sam to my calendar on 14 May 2027 at 12:30 | 7 | 7 | – | 18 s |
-| Text 0600000000 that I am running ten minutes late | 7 | 7 | – | 3 s |
-| Remember that my sister is called Lina | 7 | 7 | – | 10 s |
-| What is the weather in Lyon today? | 7 | 6 | wrong query (1) | 13 s |
-| Make me an app that counts glasses of water | 7 | 7 | – | 16 s |
-| Translate to French: Where is the train station? | 7 | 7 | – | 4 s |
+| Set an alarm for 6:45 | 20 | 20 | – | 0 s |
+| Start a 12 minute timer for the pasta | 20 | 20 | – | 13 s |
+| Remind me to call the dentist in 40 minutes | 20 | 20 | – | 3 s |
+| Note: buy milk and eggs | 20 | 19 | no action (1) | 15 s |
+| Add lunch with Sam to my calendar on 14 May 2027 at 12:30 | 20 | 20 | – | 17 s |
+| Text 0600000000 that I am running ten minutes late | 20 | 20 | – | 3 s |
+| Remember that my sister is called Lina | 20 | 20 | – | 11 s |
+| What is the weather in Lyon today? | 20 | 17 | wrong query (3) | 13 s |
+| Make me an app that counts glasses of water | 20 | 20 | – | 16 s |
+| Translate to French: Where is the train station? | 20 | 20 | – | 4 s |
 
 A 2.5 GB model makes mistakes. Read what it writes before you rely on it. The first answer after a pause takes about 4 seconds longer while the model loads.
 
