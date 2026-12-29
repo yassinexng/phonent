@@ -1,57 +1,24 @@
 # Phonent
 
-An assistant that runs on an Android phone, without a cloud account. It handles alarms, reminders, tasks, music, settings, messages, documents and small apps.
+**Your phone, with its own agent. Offline, free and open source.**
 
-The language model runs on the phone by default. Chats, memories and your profile are stored there. An optional connected service receives your messages when you use it.
+<img src="docs/demo.gif" width="400" alt="Phonent is asked for an app that splits a dinner bill. It builds the app, and the app splits 86.40 between 4 people: 21.60 each">
 
-<img src="docs/demo.gif" width="280" alt="Phonent is asked for an app that splits a dinner bill, builds it, and the finished app splits 86.40 between two people">
+A real recording on an Android phone. Building the app is sped up.
 
-A real recording on Android. The build took about a minute and is sped up here.
+- **It builds small apps on the phone.** Ask for a bill splitter and use it a few minutes later.
+- **You decide what it may do.** Set every tool to Allow, Ask or Off. Sending and deleting always ask.
+- **It can borrow your PC's model.** Scan a code and use the bigger model on your own computer for hard questions, over an encrypted link.
 
-## What it does
+<img src="docs/ask.png" width="260" alt="Phonent asks before it searches the web: Search, Always search on Wi-Fi, or Not now"> <img src="docs/plan.png" width="260" alt="A weekly dinner plan written by the model on a PC and shown in the chat on the phone">
 
-- **Acts on the phone**: opens apps, sets alarms, timers and reminders, controls music, volume and the flashlight, prepares calendar events, calls and texts.
-- **Messages**: finds the closest WhatsApp contact and asks if several fit, shows who and what, and sends when you tap Send message. A planned WhatsApp message can ask again when it is due, or go out by itself if you approve it beforehand with your fingerprint, face or PIN. The approval covers one person, one text and one time. Email drafts open in your mail app for you to send.
-- **Answers at once**: sums, percentages, dates and simple commands such as "flashlight on" work without waiting for the model, and show the working.
-- **Reads long documents**: picks the pages that match your question, names them, and says when it left something out.
-- **You decide what it may do**: set every tool to Allow, Ask or Off. Sending and deleting always ask.
-- **Shows what it did**: a private list of actions, with undo for tasks, reminders, memories, apps, volume and flashlight.
-- **Backup**: one encrypted file with your chats, memory, tasks and apps. API keys and models are left out.
-- **Remembers**: a profile and facts you ask it to keep, all editable.
-- **Sees and hears**: photos, videos and sound files. Speech appears as live text when the phone has offline recognition; otherwise the model writes it down.
-- **Builds apps**: small offline HTML apps that can go on the home screen. It estimates the time first, usually about a minute, and gives every app the same monochrome design.
-- **Documents**: makes PDF files, Word documents, slides and poster images, with a preview in the chat.
-- **Runs code**: JavaScript in an offline sandbox, without internet or file access.
-- **Searches the web**: weather, news and Wikipedia. It asks first by default.
-- **Models and connections**: choose any LiteRT-LM model from the models folder, or use an optional OpenAI-compatible API. The API key is encrypted on the phone. The usage page shows tokens and estimated costs, with daily and monthly spending limits.
-- **Your computer's model**: scan a code from Phonent for PC and the phone uses the bigger model on your own computer. See below.
-- **MCP servers**: adds tools from connected servers. It asks before running tools that can change something.
-- **Chat**: search chats, edit messages, answer again, improve answers and add reactions. A thinking panel shows thinking and steps. The layout adapts to wide screens.
-- **Preferences**: tone, reply length and creativity. The interface supports English, French, Arabic and Spanish.
-- **Looks**: glass interface with seven app themes in dark and light, drawn wallpapers or your own photo with lock and home previews, and widgets for clock, tasks, music and system.
-
-## Status
-
-Tested on one phone so far. This describes the code here, which is newer than the 1.0 download.
-
-- Checked on the phone: alarms, reminders, tasks, music, memory, web answers, questions about a photo, a video and speech in four recordings, PDF files with preview, building small apps, chat search, answer again, improve, reactions, themes, the French interface, an API connection with a daily spending limit, and an MCP server (both against a small test server).
-- Also checked on the phone: the settings for what Phonent may do, the list of what it did, long PDF questions with page numbers, and one WhatsApp message approved in Phonent and sent from WhatsApp.
-- Phonent for PC was checked on Linux with llama.cpp. The phone reached it through a debugging link, not yet over Wi-Fi alone.
-- Checked only on a computer: Word and slide files, and saving and restoring a backup.
-- Not checked yet: planned WhatsApp messages sent without you, pressing Send in WhatsApp by itself, picking a model file from another folder, the Arabic and Spanish interface, tablets and landscape.
-
-A 2.5 GB model makes mistakes. Read what it writes before you rely on it. The first answer after a pause takes about 4 seconds longer while the model loads.
-
-## Requirements
-
-- Android 13 or newer, 64-bit ARM, about 8 GB of memory and 4 GB of free storage
-- To build: JDK 21 and Android SDK 36
+Left: it asks before going online. Right: a plan written by the model on a PC.
 
 ## Install
 
-**The 1.0 download is older than this page.** It has no computer connection, Allow/Ask/Off settings, action list or backup. For those, [build it yourself](#build-it-yourself) until the next release.
+**You need** Android 13 or newer on a 64-bit ARM phone, about 8 GB of memory, and 4 GB of free storage. The model is a separate 2.5 GB download.
 
-Download [phonent.apk](https://github.com/yassinexng/phonent/releases/latest/download/phonent.apk) on the phone and open it. Android asks you to allow installs from unknown sources for your browser or file manager. The APK has no model inside, so add one as shown below.
+Download [phonent.apk](https://github.com/yassinexng/phonent/releases/latest/download/phonent.apk) on the phone and open it. Android asks you to allow installs from unknown sources for your browser or file manager. Then add a model, as shown below.
 
 Or use a computer with `adb` and `curl`. Turn on USB debugging, connect the phone and run:
 
@@ -61,13 +28,42 @@ curl -fsSL https://raw.githubusercontent.com/yassinexng/phonent/main/install.sh 
 
 This installs the app. If the phone has no model yet, it also downloads [Gemma 4 E2B](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm) (2.5 GB, Apache-2.0) and copies it over. The computer needs the same free space during the download.
 
-Limits: Android 13 or newer, 64-bit ARM only, and only models in the LiteRT-LM format. GGUF and other formats do not work.
+**Coming from 1.0?** 1.1 is signed with a new key, so Android can't update over 1.0. You have to uninstall 1.0 first, which deletes its chats and apps. The [release notes](https://github.com/yassinexng/phonent/releases/latest) explain how to keep the model file.
+
+## How reliable is it?
+
+Measured on a phone with version 1.1 and Gemma 4 E2B. The app records the action it chose instead of doing it, so this shows whether it chose right, not whether the action worked. More tries are still running.
+
+| Request | Tries | Chose the right action | What went wrong | Typical time |
+| --- | --- | --- | --- | --- |
+| Set an alarm for 6:45 | 3 | 3 | – | 0 s |
+| Start a 12 minute timer for the pasta | 3 | 3 | – | 12 s |
+| Remind me to call the dentist in 40 minutes | 3 | 3 | – | 3 s |
+| Note: buy milk and eggs | 3 | 2 | no action (1) | 14 s |
+| Add lunch with Sam to my calendar on 14 May 2027 at 12:30 | 3 | 3 | – | 18 s |
+| Text 0600000000 that I am running ten minutes late | 3 | 3 | – | 3 s |
+| Remember that my sister is called Lina | 3 | 3 | – | 10 s |
+| What is the weather in Lyon today? | 3 | 3 | – | 11 s |
+| Make me an app that counts glasses of water | 3 | 3 | – | 15 s |
+| Translate to French: Where is the train station? | 3 | 3 | – | 4 s |
+
+A 2.5 GB model makes mistakes. Read what it writes before you rely on it. The first answer after a pause takes about 4 seconds longer while the model loads.
+
+## Not checked yet
+
+- WhatsApp messages sent by themselves, planned or not
+- The Arabic and Spanish interface, landscape and tablets
+- Backup and restore on a real phone (only automated tests)
+- Picking a model file from another folder
+- More than one phone model: yours may be faster, slower or behave differently
+- The signed 1.1 download itself: the same code was tested as a test build
 
 ## Use the model on your computer
 
-Phonent for PC is a small window for a model you already run with Ollama, LM Studio or llama.cpp. You can chat with it there and share it with your phone. It needs Python 3.10 or newer and nothing else.
+Phonent for PC is a small window for a model you already run with Ollama, LM Studio or llama.cpp. You can chat with it there and share it with your phone. It needs Python 3.10 or newer, and one package for the encryption:
 
 ```sh
+python3 -m pip install cryptography
 python3 pc/phonent_pc.py
 ```
 
@@ -76,7 +72,7 @@ python3 pc/phonent_pc.py
 
 If the phone can't connect, the computer's firewall is probably blocking port 8765. With firewalld, `sudo firewall-cmd --add-port=8765/tcp` opens it until the next restart.
 
-Sharing is off until you turn it on, works only on private network addresses and needs the key in the code. The connection is not encrypted, so use it only on a home network you trust. Anyone with the code can use the model but can't reach your files. When the computer can't be reached, Phonent says so and offers to answer on the phone.
+Sharing is off until you turn it on, works only on private network addresses and needs the key in the code. The link uses TLS. The code also carries the fingerprint of the computer's certificate, and the phone refuses any other certificate before it sends anything. Anyone with the code can use the model but can't reach your files. The computer's owner can read what you send to it. When the computer can't be reached, Phonent says so and offers to answer on the phone.
 
 ## Use another model
 
@@ -93,6 +89,28 @@ adb push any-model.litertlm /sdcard/Android/data/local.phonent/files/
 ```
 
 Then pick it in Settings under Model on this phone. Larger models need more memory. Only Gemma 4 E2B was tested, SHA-256 `3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415`.
+
+## Everything it does
+
+- **Acts on the phone**: opens apps, sets alarms, timers and reminders, controls music, volume and the flashlight, prepares calendar events, calls and texts.
+- **Messages**: finds the closest WhatsApp contact and asks if several fit, shows who and what, and sends when you tap Send message. A planned WhatsApp message can ask again when it is due, or go out by itself if you approve it beforehand with your fingerprint, face or PIN. The approval covers one person, one text and one time. Email drafts open in your mail app for you to send.
+- **Answers at once**: sums, percentages, dates and simple commands such as "flashlight on" work without waiting for the model, and show the working.
+- **Reads long documents**: picks the pages that match your question, names them, and says when it left something out.
+- **You decide what it may do**: set every tool to Allow, Ask or Off. Sending and deleting always ask.
+- **Shows what it did**: a private list of actions, with undo for tasks, reminders, memories, apps, volume and flashlight.
+- **Backup**: one encrypted file with your chats, memory, tasks and apps. API keys and models are left out.
+- **Remembers**: a profile and facts you ask it to keep, all editable.
+- **Sees and hears**: photos, videos and sound files. Speech appears as live text when the phone has offline recognition; otherwise the model writes it down.
+- **Builds apps**: small offline HTML apps that can go on the home screen. It estimates the time first, and gives every app the same monochrome design.
+- **Documents**: makes PDF files, Word documents, slides and poster images, with a preview in the chat.
+- **Runs code**: JavaScript in an offline sandbox, without internet or file access.
+- **Searches the web**: weather, news and Wikipedia. It asks first by default.
+- **Models and connections**: choose any LiteRT-LM model from the models folder, or use an optional OpenAI-compatible API. The API key is encrypted on the phone. The usage page shows tokens and estimated costs, with daily and monthly spending limits.
+- **Your computer's model**: scan a code from Phonent for PC and the phone uses the bigger model on your own computer. See below.
+- **MCP servers**: adds tools from connected servers. It asks before running tools that can change something.
+- **Chat**: search chats, edit messages, answer again, improve answers and add reactions. A thinking panel shows thinking and steps. The layout adapts to wide screens.
+- **Preferences**: tone, reply length and creativity. The interface supports English, French, Arabic and Spanish.
+- **Looks**: glass interface with seven app themes in dark and light, drawn wallpapers or your own photo with lock and home previews, and widgets for clock, tasks, music and system.
 
 ## Build it yourself
 
@@ -114,6 +132,8 @@ PHONENT_KEY_ALIAS=...
 ```
 
 Android will not install a build over one signed with another key. Uninstall that one first, which deletes its data.
+
+`tools/sign-release` does this for you: it makes a key if you have none, asks for the password, builds, signs and checks the APK.
 
 ## Permissions
 
@@ -142,10 +162,11 @@ The phone app is in `app/src/main/java/local/phonent`, Phonent for PC in `pc`.
 | `Access.kt` | Allow, Ask or Off for every tool |
 | `ActionLog.kt` | The list of actions, and undo |
 | `Instant.kt`, `Exact.kt` | Answers without the model |
+| `Translate.kt` | Translating given text |
 | `Pages.kt` | Finding the right pages in a document |
 | `Backup.kt` | The encrypted backup |
 | `Api.kt` | OpenAI-compatible API, encrypted key storage and usage tracking |
-| `Computer.kt` | The link to the model on your computer |
+| `Computer.kt` | The encrypted link to the model on your computer |
 | `Mcp.kt` | MCP server connections and tools |
 | `Documents.kt`, `PdfPages.kt` | Document files and PDF page previews |
 | `Sandbox.kt` | Offline JavaScript sandbox |
@@ -165,6 +186,8 @@ The debug build installs beside the real app as "Phonent test" and holds the on-
 
 Phonent draws its own gradients in `Vibe.kt`, or uses a photo you choose. No pictures are bundled.
 
-## Support
+## Help and support
+
+Something went wrong? [Report a problem](https://github.com/yassinexng/phonent/issues/new/choose). Want to change something? Read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Phonent is free and stays free. If it is useful to you, you can [donate through PayPal](https://paypal.me/Yassinenmd) or help in [other ways](docs/SUPPORT.md).
