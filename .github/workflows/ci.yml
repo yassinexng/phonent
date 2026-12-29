@@ -30,6 +30,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python3 -m pip install -r pc/requirements.txt
       - run: python3 -m unittest pc/test_pc.py
+      - run: python3 -m unittest discover -s tests -p test_small_models.py
 
   app:
     runs-on: ubuntu-latest
