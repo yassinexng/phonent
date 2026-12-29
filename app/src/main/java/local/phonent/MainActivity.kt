@@ -56,7 +56,10 @@ class MainActivity : PrivateActivity(), Brain.Listener {
             when (reopen.also { reopen = null }) { "looks" -> open { Screens.looks(this) }; "settings" -> open { Settings.page(this) } }
             afterUnlock { receive(intent) }
         } else {
-            open { Welcome.page(this, 0) }
+            // Back still leads through the pages before the one that was left.
+            val at = Welcome.at(this)
+            for (n in 0 until at) trail.addLast { Welcome.page(this, n) }
+            open { Welcome.page(this, at) }
             if (intent.action == Intent.ACTION_VIEW) afterUnlock { receive(intent) }
         }
     }
@@ -65,7 +68,7 @@ class MainActivity : PrivateActivity(), Brain.Listener {
         super.onConfigurationChanged(new)
         stage.requestApplyInsets()
         // Chats and forms keep what was typed; other pages are laid out again for the new shape.
-        if (talk == null && voice == null && trail.size == 1) stage.post { refresh() }
+        if (talk == null && voice == null && (trail.size == 1 || pages().lastOrNull()?.tag === Welcome)) stage.post { refresh() }
     }
 
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); afterUnlock { receive(i) } }
@@ -232,6 +235,8 @@ class MainActivity : PrivateActivity(), Brain.Listener {
         val yes = results.any { it == PackageManager.PERMISSION_GRANTED }
         if (request == 2 && (results.isEmpty() || results.any { it != PackageManager.PERMISSION_GRANTED })) toast("You can still attach a photo or file directly in the chat.")
         if (request == 9 && !yes) toast("Notifications are off; you can still check reminders in Phonent.")
+        // The button that asked for them has done its work.
+        if (request == 9 && yes && talk == null && voice == null) refresh()
         if (request == 5) { contacts?.invoke(yes); contacts = null }
         val next = later
         if (request == MIC) { later = null; if (yes) next?.invoke() else toast("Allow the microphone in the app's settings to speak") }

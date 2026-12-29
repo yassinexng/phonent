@@ -63,7 +63,7 @@ object Screens {
 
     private fun Ui.avatar(m: MainActivity, s: Int, action: () -> Unit) = Memory.get(m, "name").let { n ->
         if (n.isEmpty()) round(R.drawable.i_person, "Profile", s) { action() }
-        else tap(text(n.take(1).uppercase(), s * .42f, look.onAccent, true).apply { gravity = Gravity.CENTER; background = ripple(glass(s / 2, Glass.Kind.SOLID)); layoutParams = size(s, s); contentDescription = "Profile" }, action)
+        else tap(text(n.take(1).uppercase(), s * .42f, look.onAccent, true).apply { gravity = Gravity.CENTER; background = ripple(glass(s / 2, Glass.Kind.SOLID)); layoutParams = size(s, s); contentDescription = Words.say("Profile") }, action)
     }
 
     private fun Ui.bar(m: MainActivity) = FrameLayout(m).apply {
@@ -83,7 +83,7 @@ object Screens {
         Memory.facts(m).forEach { f -> cards += Card(R.drawable.i_star, "Remember", f) { m.open { memories(m) } } }
         for ((key, label) in listOf("job" to "You do", "city" to "You live in", "birthday" to "Birthday", "about" to "About you"))
             Memory.get(m, key).takeIf { it.isNotEmpty() }?.let { v -> cards += Card(R.drawable.i_person, label, v) { m.open { personal(m) } } }
-        val empty = listOf(Card(R.drawable.i_star, "Remember", "Tell me something to keep") { m.chat(draft = Words.say("Remember that ")) }, Card(R.drawable.i_bell, "Remind", "Set a reminder") { m.chat(draft = "Remind me to ") },
+        val empty = listOf(Card(R.drawable.i_star, "Remember", "Tell me something to keep") { m.chat(draft = Words.say("Remember that ")) }, Card(R.drawable.i_bell, "Remind", "Set a reminder") { m.chat(draft = Words.say("Remind me to ")) },
             Card(R.drawable.i_person, "Profile", "Tell me about you") { m.open { personal(m) } }, Card(R.drawable.i_apps, "Build", "Make a small app") { m.chat(draft = Words.say("Make me an app that ")) })
         val shown = (cards.take(4) + empty).take(4)
         return column().apply {
@@ -150,6 +150,9 @@ object Screens {
         val name = if (searching) "Search all chats" else "Conversations"
         val box = if (searching) field("", name) else null
         val status = text("", color = look.soft).apply { visibility = View.GONE }
+        // Only one of these two shows: how to start, or how to delete.
+        val begin = button("New chat", true) { m.chat() }.apply { visibility = View.GONE }
+        val hint = text("Touch and hold a conversation to delete it.", 14f, look.soft).apply { visibility = View.GONE }
         val list = android.widget.ListView(m).apply {
             divider = android.graphics.drawable.ColorDrawable(0); dividerHeight = dp(8)
             selector = android.graphics.drawable.ColorDrawable(0)
@@ -176,6 +179,7 @@ object Screens {
             job = history(m, list, { if (searching) Chat.search(m, words) else Chat.list(m) }) { result ->
                 if (turn != mine) return@history
                 rows = result; cards.notifyDataSetChanged()
+                if (!searching) { begin.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE; hint.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE }
                 if (rows.isEmpty()) {
                     status.text = Words.say(if (searching) "Nothing found" else "Your conversations will appear here.")
                     status.visibility = View.VISIBLE
@@ -196,8 +200,9 @@ object Screens {
             addView(row(round(R.drawable.i_back, "Back", plain = true) { m.hideKeyboard(); m.goBack() }, text(name, 20f, bold = true).apply { layoutParams = size(0, weight = 1f, start = 8) }))
             addView(box ?: item(R.drawable.i_search, "Search all chats") { m.open { search(m, null) } }, size(-1, top = 12, bottom = 8))
             addView(status)
+            addView(begin, size(-1, top = 16))
             addView(list, size(-1, 0, 1f))
-            if (!searching) addView(text("Touch and hold a conversation to delete it.", 14f, look.soft), size(-1, top = 8, bottom = 8))
+            addView(hint, size(-1, top = 8, bottom = 8))
         }
     }
 
@@ -280,7 +285,6 @@ object Screens {
             item(R.drawable.i_settings, "Settings") { m.open { Settings.page(m) } },
             item(R.drawable.i_search, "Web search", Web.mode(m).label) { sheet("Web search", Settings.SEARCH, *Web.Mode.entries.map { w -> (if (w == Web.mode(m)) "✓  " else "") + w.about to { Web.mode(m, w); m.refresh() } }.toTypedArray()) },
             item(R.drawable.i_chat, "WhatsApp sending", if (Sender.ready) "On" else "Off") { m.go(Sender.settings()) },
-            item(R.drawable.i_info, "Show the guide again") { Look.prefs(m).edit().remove("welcomed").remove("seen").apply(); m.recreate() },
         )
         page(m, "Profile", list)
     }
@@ -291,7 +295,7 @@ object Screens {
         for ((key, label, _) in Memory.fields) {
             form.addView(text(label, 14f, look.soft), size(-1, bottom = 6))
             val f = field(Memory.get(m, key), "", if (key == "about") 5 else 1)
-            f.contentDescription = label
+            f.contentDescription = Words.say(label)
             if (key == "birthday") { f.isFocusable = false; f.setOnClickListener {
                 val d = runCatching { LocalDate.parse(f.text, DAY) }.getOrDefault(LocalDate.of(2000, 1, 1))
                 DatePickerDialog(m, { _, y, mo, da -> f.setText(LocalDate.of(y, mo + 1, da).format(DAY)) }, d.year, d.monthValue - 1, d.dayOfMonth).show()
@@ -332,7 +336,7 @@ object Screens {
         val all = MiniApps.list(m)
         if (all.isEmpty()) list.addView(text("Apps you ask me to build will appear here.", color = look.soft))
         all.forEach { id -> list.addView(rounded(column(item(R.drawable.i_apps, MiniApps.title(id)) {
-            sheet(MiniApps.title(id), null, "Open" to { m.startActivity(MiniApps.intent(m, id)) }, "Add to home screen" to { MiniApps.pin(m, id) }, "Change it" to { m.chat(draft = "Change my ${MiniApps.title(id)} app: ") }, "Delete" to { work.execute { ActionLog(m).track("delete_app", ActionLog.Source.SCREEN, target = id) { MiniApps.delete(m, id) }; m.runOnUiThread { m.refresh() } } })
+            sheet(MiniApps.title(id), null, "Open" to { m.startActivity(MiniApps.intent(m, id)) }, "Add to home screen" to { MiniApps.pin(m, id) }, "Change it" to { m.chat(draft = Words.say("Change my ${MiniApps.title(id)} app: ")) }, "Delete" to { work.execute { ActionLog(m).track("delete_app", ActionLog.Source.SCREEN, target = id) { MiniApps.delete(m, id) }; m.runOnUiThread { m.refresh() } } })
         }).apply { background = glass(20) }, 20), size(-1, bottom = 8)) }
         list.addView(button("Build a new one", true) { m.chat(draft = Words.say("Make me an app that ")) }, size(-1, top = 12))
         page(m, "My apps", list)
@@ -454,59 +458,113 @@ object Guide {
     }
 }
 
-/** The introduction, on the first launch only. */
+/** Five short steps on the first launch, and again from Settings. It opens where it was left. */
 object Welcome {
-    private class Page(val icon: Int, val title: String, val words: String, val examples: List<String>)
+    private const val LAST = 4
+    private const val MODEL_PAGE = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm"
+    private class Page(val icon: Int, val title: String, val words: String)
     private val pages = listOf(
-        Page(R.drawable.i_chat, "Meet Phonent", "An assistant that lives on your phone, not in the cloud. Tell it what to do and it does it.", listOf("“Set an alarm for 7”", "“Open Spotify and turn the volume down”")),
-        Page(R.drawable.i_mic, "Type, talk or show", "Speak and watch your words appear. Attach a photo, a video or a sound and ask about it.", listOf("“What does this receipt add up to?”", "“Summarise this voice note”")),
-        Page(R.drawable.i_star, "It remembers", "Tell it things worth keeping, or ask for a reminder. They wait on your home page.", listOf("“Remember that my locker is 214”", "“Remind me to call home at 6”")),
-        Page(R.drawable.i_apps, "It builds", "Describe a small app or game, and it writes one that works without internet.", listOf("“Make me a water tracker”", "“Build a tic tac toe game”")),
-        Page(R.drawable.i_info, "You stay in charge", "Your chats stay here. It asks before it searches the web or sends a message, and you can change that.", emptyList()),
+        Page(R.drawable.i_chat, "Meet Phonent", "An assistant that lives on your phone, not in the cloud. Tell it what to do and it does it."),
+        Page(R.drawable.i_star, "Try it now", "Sums work right away, without a model or internet. Change this one if you like."),
+        Page(R.drawable.i_person, "You stay in charge", "Your chats stay here. It asks before it searches the web or sends a message, and you can change that."),
+        Page(R.drawable.i_file, "The model", "The model is a file that answers open questions on this phone, without internet."),
+        Page(R.drawable.i_apps, "Use your computer too", "This is optional. A larger model on your computer can answer instead of the one on this phone."),
     )
+    private var sum = "24 × 17"
+    private var said = ""
+    private var asked = false
+
+    fun at(m: MainActivity) = Look.prefs(m).getInt("guide", 0).coerceIn(0, LAST)
 
     fun page(m: MainActivity, n: Int): View = m.ui.run {
-        if (n == pages.size) return@run you(m)
+        Look.prefs(m).edit().putInt("guide", n).apply()
         val p = pages[n]
-        val art = FrameLayout(m).apply {
-            addView(View(m).apply { background = glass(80, tint = look.tints[n % 4]) }, FrameLayout.LayoutParams(dp(160), dp(160), Gravity.CENTER))
-            addView(View(m).apply { background = glass(28, tint = look.tints[(n + 1) % 4]); rotation = 14f; translationX = dp(62).toFloat(); translationY = dp(-48).toFloat() }, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER))
-            addView(View(m).apply { background = glass(24); rotation = -10f; translationX = dp(-66).toFloat(); translationY = dp(50).toFloat() }, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER))
-            addView(icon(p.icon, size = 64), FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER))
-            for (i in 0 until childCount) getChildAt(i).apply { scaleX = .6f; scaleY = .6f; alpha = 0f; animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(80L * i).setDuration(300).setInterpolator(Ui.EASE) }
-        }
         val words = column(text(p.title, 30f, bold = true), text(p.words, 17f, look.soft).apply { layoutParams = size(-1, top = 12) })
-        p.examples.forEach { words.addView(text(it).apply { background = glass(18); setPadding(dp(16), dp(12), dp(16), dp(12)) }, size(-2, top = 12)) }
+        when (n) { 0 -> examples(words); 1 -> attempt(m, words); 2 -> permissions(m, words); 3 -> model(m, words); else -> computer(m, words) }
         enter(words)
-        val dots = row().apply { gravity = Gravity.CENTER; repeat(pages.size + 1) { i -> addView(View(m).apply { background = glass(4, if (i == n) Glass.Kind.SOLID else Glass.Kind.PANE) }, size(if (i == n) 24 else 8, 8, start = 3, end = 3)) } }
+        val screen = m.resources.configuration
+        val large = screen.fontScale >= 1.5f
+        val short = screen.screenHeightDp < 560
+        // The picture is only there when the words leave room for it. Lying down it stands beside them.
+        val beside = short && !large && screen.screenWidthDp >= 560
+        val read = scroll(if (large || short) words else column().apply { addView(art(m, n), size(-1, 0, 1f)); addView(words) }).apply { isFillViewport = true }
+        val dots = row().apply {
+            gravity = Gravity.CENTER; contentDescription = Words.say("Page ${n + 1} of ${pages.size}")
+            repeat(pages.size) { i -> addView(View(m).apply { background = glass(4, if (i == n) Glass.Kind.SOLID else Glass.Kind.PANE) }, size(if (i == n) 24 else 8, 8, start = 3, end = 3)) }
+        }
+        val next = button(if (n == LAST) "Start" else "Next", true) { m.hideKeyboard(); if (n == LAST) start(m) else m.open { page(m, n + 1) } }.apply { minHeight = dp(52) }
         column().apply {
+            tag = Welcome
             setPadding(dp(24), dp(16), dp(24), dp(20))
-            val screen = resources.configuration
-            if (screen.screenHeightDp < 560 && screen.screenWidthDp >= 560) {
-                // Lying down there is no height for a picture above the words, so it stands beside them.
-                dots.layoutParams = size(-1, top = 16, bottom = 12)
-                addView(row(art.apply { layoutParams = size(0, 240, 1f) }, scroll(column(words, dots)).apply { layoutParams = size(0, -1, 1.5f, start = 16) }), size(-1, 0, 1f))
-            } else if (screen.screenHeightDp < 560) {
-                art.layoutParams = size(-1, 168)
-                dots.layoutParams = size(-1, top = 24, bottom = 20)
-                addView(scroll(column(art, words, dots)), size(-1, 0, 1f))
-            } else { addView(art, size(-1, 0, 1f)); addView(words); addView(dots, size(-1, top = 24, bottom = 20)) }
-            addView(row(tap(text("Skip", 16f, look.soft, true).apply { gravity = Gravity.CENTER; minHeight = dp(52); minWidth = dp(72) }) { m.open { you(m) } }, button("Next", true) { m.open { page(m, n + 1) } }.apply { minHeight = dp(52); layoutParams = size(0, weight = 1f, start = 12) }))
+            if (beside) addView(row(art(m, n).apply { layoutParams = size(0, -1, 1f) }, read.apply { layoutParams = size(0, -1, 1.5f, start = 16) }), size(-1, 0, 1f))
+            else addView(read, size(-1, 0, 1f))
+            addView(dots, size(-1, top = 12, bottom = 12))
+            if (n == LAST) { addView(next, size(-1)); return@apply }
+            val skip = tap(text("Skip", 16f, look.soft, true).apply { gravity = Gravity.CENTER; minHeight = dp(52); minWidth = dp(72) }) { m.hideKeyboard(); m.open { page(m, LAST) } }
+            // Large words don't fit side by side on a narrow phone.
+            if (large && screen.screenWidthDp < 400) { addView(next, size(-1)); addView(skip, size(-1, top = 4)) }
+            else addView(row(skip, next.apply { layoutParams = size(0, weight = 1f, start = 12) }), size(-1))
         }
     }
 
-    private fun you(m: MainActivity): View = m.ui.run {
-        val name = field(Memory.get(m, "name"), "Your name")
-        val body = column(text("What should I call you?", 30f, bold = true), text("You can add more in your profile later, or leave it empty.", 17f, look.soft).apply { layoutParams = size(-1, top = 12, bottom = 24) }, name)
-        enter(body)
-        column().apply {
-            setPadding(dp(24), dp(48), dp(24), dp(20))
-            addView(scroll(body), size(-1, 0, 1f))
-            addView(button("Start", true) {
-                Memory.set(m, mapOf("name" to name.text.toString()))
-                Look.prefs(m).edit().putBoolean("welcomed", true).apply()
-                m.hideKeyboard(); m.brain.relearn(); m.home(); m.allowNotifications()
-            }.apply { minHeight = dp(52) }, size(-1))
+    private fun start(m: MainActivity) {
+        Look.prefs(m).edit().putBoolean("welcomed", true).remove("guide").apply()
+        said = ""
+        m.home()
+        // Whoever skipped the page about permissions is asked here, once.
+        if (!asked) m.allowNotifications()
+    }
+
+    private fun Ui.art(m: MainActivity, n: Int) = FrameLayout(m).apply {
+        minimumHeight = dp(176)
+        addView(View(m).apply { background = glass(80, tint = look.tints[n % 4]) }, FrameLayout.LayoutParams(dp(160), dp(160), Gravity.CENTER))
+        addView(View(m).apply { background = glass(28, tint = look.tints[(n + 1) % 4]); rotation = 14f; translationX = dp(62).toFloat(); translationY = dp(-48).toFloat() }, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER))
+        addView(View(m).apply { background = glass(24); rotation = -10f; translationX = dp(-66).toFloat(); translationY = dp(50).toFloat() }, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER))
+        addView(icon(pages[n].icon, size = 64), FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER))
+        for (i in 0 until childCount) getChildAt(i).apply { scaleX = .6f; scaleY = .6f; alpha = 0f; animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(80L * i).setDuration(300).setInterpolator(Ui.EASE) }
+    }
+
+    private fun Ui.examples(words: LinearLayout) = listOf("“Set an alarm for 7”", "“Open Spotify and turn the volume down”").forEach {
+        words.addView(text(it).apply { background = glass(18); setPadding(dp(16), dp(12), dp(16), dp(12)) }, size(-2, top = 12))
+    }
+
+    /** The same sums as in a chat, so nothing here is only for show. */
+    private fun Ui.attempt(m: MainActivity, words: LinearLayout) {
+        val box = field(sum, "24 × 17")
+        val answer = plain(said, 20f, bold = true).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        words.addView(box, size(-1, top = 16))
+        words.addView(button("Work it out") {
+            sum = box.text.toString()
+            val locale = java.util.Locale.getDefault().takeIf { it.language == Words.language } ?: java.util.Locale.forLanguageTag(Words.language)
+            said = Exact.answer(sum, java.time.LocalDateTime.now(), locale)?.text ?: Words.say("Type a sum, such as 24 × 17.")
+            answer.text = said
+            m.hideKeyboard()
+        }, size(-1, top = 8))
+        words.addView(answer, size(-1, top = 12))
+    }
+
+    private fun Ui.permissions(m: MainActivity, words: LinearLayout) {
+        for ((i, s) in listOf(R.drawable.i_bell to "Notifications, so your reminders can reach you.", R.drawable.i_mic to "The microphone, when you tap it to speak.", R.drawable.i_person to "Your contacts, when you name someone to call or write to."))
+            words.addView(row(icon(i), text(s).apply { layoutParams = size(0, weight = 1f, start = 12) }), size(-1, top = 12))
+        if (m.allowed(android.Manifest.permission.POST_NOTIFICATIONS)) words.addView(text("Notifications are on."), size(-1, top = 16))
+        else words.addView(button("Allow notifications") { asked = true; m.allowNotifications() }, size(-1, top = 16))
+    }
+
+    private fun Ui.model(m: MainActivity, words: LinearLayout) {
+        val file = Options.model(m)
+        if (file.exists()) {
+            words.addView(text("It's on this phone and ready:"), size(-1, top = 16))
+            words.addView(text("${file.name.removeSuffix(".litertlm")} · ${"%.1f GB".format(file.length() / 1e9)}", bold = true), size(-1, top = 4))
+            return
         }
+        words.addView(text("There is none on this phone yet. The one we tested is a 2.5 GB download. Sums, timers, alarms and reminders work without it."), size(-1, top = 12))
+        words.addView(button("Open the download page") { m.go(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(MODEL_PAGE))) }, size(-1, top = 16))
+        words.addView(button("Choose a model file") { m.pickModel() }, size(-1, top = 8))
+    }
+
+    private fun Ui.computer(m: MainActivity, words: LinearLayout) {
+        if (Options.useApi(m) && Computer.accepts(Api.load(m).base)) { words.addView(text("Connected to your computer", bold = true), size(-1, top = 16)); return }
+        words.addView(text("Phonent for PC is free, for Linux and Windows. You find it where you found this app."), size(-1, top = 12))
+        Settings.steps.forEach { words.addView(text(it), size(-1, top = 12)) }
     }
 }

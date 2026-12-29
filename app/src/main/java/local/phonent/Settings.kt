@@ -25,7 +25,7 @@ object Settings {
                     "This phone" to { Options.useApi(m, false); m.brain.switched(); m.refresh() },
                     "Connected service" to { if (Api.load(m).ready) { Options.useApi(m, true); m.brain.switched(); m.refresh() } else m.open { connection(m) } })
             },
-            item(R.drawable.i_file, "Model on this phone", Options.model(m).name.removeSuffix(".litertlm")) { m.open { models(m) } },
+            item(R.drawable.i_file, "Model on this phone", Options.model(m).let { if (it.exists()) it.name.removeSuffix(".litertlm") else "Not set up" }) { m.open { models(m) } },
             item(R.drawable.i_apps, "Your computer") { m.open { computer(m) } },
             item(R.drawable.i_send, "API connection", Api.load(m).model.ifEmpty { "Not set up" }) { m.open { connection(m) } },
             item(R.drawable.i_info, "Usage and limits") { m.open { usage(m) } },
@@ -49,6 +49,7 @@ object Settings {
         group(list, "Replies", pick(R.drawable.i_chat, Options.tone, ::changed), pick(R.drawable.i_edit, Options.length, ::changed), pick(R.drawable.i_star, Options.creativity, ::changed),
             pick(R.drawable.i_info, Options.language) { m.restyle("settings") })
         group(list, "Features", *Options.switches.map { s -> toggle(m, s) }.toTypedArray())
+        group(list, "Help", item(R.drawable.i_info, "Guide") { Look.prefs(m).edit().remove("seen").apply(); m.open { Welcome.page(m, 0) } })
         group(list, null, item(R.drawable.i_close, "Delete everything") {
             sheet("Delete everything?", "This clears all Phonent data on this phone, including chats, models, keys and settings. Copies you saved or sent elsewhere will stay.",
                 "Delete everything" to {
@@ -96,11 +97,13 @@ object Settings {
         Screens.page(m, "Privacy", list)
     }
 
+    internal val steps = listOf("1. Connect both devices to the same home network.",
+        "2. In Phonent for PC, choose a model and turn on sharing.",
+        "3. Scan the code with your phone's camera and tap Connect.")
+
     private fun computer(m: MainActivity): View = m.ui.run {
         val list = column(text(Computer.warning))
-        for (step in listOf("1. Connect both devices to the same home network.",
-            "2. In Phonent for PC, choose a model and turn on sharing.",
-            "3. Scan the code with your phone's camera and tap Connect.")) {
+        for (step in steps) {
             list.addView(text(step), size(-1, top = 16))
         }
         list.addView(text("Anyone with the code can use the model but can't access your files.", 16f, look.soft), size(-1, top = 16))
@@ -300,7 +303,7 @@ object Settings {
                 }
                 c.drawRect(0f, height - density, width.toFloat(), height.toFloat(), base)
             }
-        }.apply { contentDescription = "Tokens per day. Highest: $top" }
+        }.apply { contentDescription = Words.say("Tokens per day. Highest: $top") }
         fun date(i: Int) = days[i].date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM"))
         list.addView(card(text("Tokens per day", 13f, look.soft), chart.apply { layoutParams = size(-1, 120, top = 12) },
             row(plain(date(0), 12f, look.soft).apply { layoutParams = size(0, weight = 1f) }, plain(date(days.lastIndex), 12f, look.soft)).apply { layoutParams = size(-1, top = 6) }), size(-1, top = 10))
