@@ -84,8 +84,8 @@ class Window:
         self.port, self.stub = port, stub
         self.headers = {}
         page = self.get('/').decode('utf-8')
-        token = re.search(r'''['"]X-Phonent['"]\s*:\s*['"]([\w-]+)['"]''', page)
-        require(token and '/api/' in page, 'Missing control page')
+        token = re.search(r'<script nonce="([\w-]+)"', page)
+        require(token and 'X-Phonent' in page and '/api/' in page, 'Missing control page')
         self.headers = {'X-Phonent': token[1], 'Content-Type': 'application/json'}
         state = self.api('state')
         require(not state['sharing'], 'Sharing already on')
