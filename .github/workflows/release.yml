@@ -48,7 +48,7 @@ jobs:
             }
             gh api -H 'Accept: application/octet-stream' "$releases/assets/$id" > "$asset"
           done
-          id=$(jq -er '.assets[] | select(.name == "phonent.apk") | .id' last.json)
+          id=$(jq -er --arg owner "$GITHUB_REPOSITORY_OWNER" '.assets[] | select(.name == "phonent.apk" and .uploader.login == $owner) | .id' last.json)
           gh api -H 'Accept: application/octet-stream' "$releases/assets/$id" > last.apk
       - name: Check checksum, signature and versions
         working-directory: ${{ runner.temp }}

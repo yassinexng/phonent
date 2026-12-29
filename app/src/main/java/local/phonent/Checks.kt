@@ -66,12 +66,16 @@ internal object Checks {
     private val clock = DateTimeFormatter.ofPattern("H:m").withResolverStyle(ResolverStyle.STRICT)
 
     fun args(name: String, params: Map<String, String>, optional: Set<String>, choices: Map<String, List<String>>, input: JSONObject): JSONObject {
-        val out = fields(params, params.keys - optional, input)
+        val required = params.keys - optional
+        val hasPlace = name == "web_search" && !input.isNull("place") && input.optString("place").isNotBlank()
+        val out = fields(params, if (hasPlace) required - "query" else required, input)
         for ((key, values) in choices) if (out.has(key)) {
             val value = out.getString(key).trim()
             out.put(key, values.firstOrNull { it.equals(value, true) } ?: error("$key must be one of ${values.joinToString()}"))
         }
         when (name) {
+            "add_task" -> out.put("list", Tasks.match(out.optString("list")))
+            "web_search" -> out.put("query", Web.query(out.optString("query"), out.getString("kind"), out.optString("place")))
             "set_alarm" -> try {
                 out.put("time", LocalTime.parse(out.getString("time").trim(), clock).toString())
             } catch (_: DateTimeParseException) { error("time must be HH:MM") }

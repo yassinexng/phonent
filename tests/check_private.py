@@ -13,11 +13,13 @@ KEY = re.compile(
     r"\beyJ[\w-]+\.eyJ[\w-]+\.[\w-]+|(?i:\bbearer\s+[\w.+/=-]{12,})"
 )
 ASSIGNMENT = re.compile(
-    r'''(?ix)\b\w* (?:key|token|secret|password)\b ["']? \s* ([:=]) \s* (["']?)'''
+    r'''(?ix)\b\w* (?:key|token|secret|password)\b ["']? \s* (?: : \s* [\w.?]+ \s* (?==) )? ([:=]) \s* (["']?)'''
     r'''([\w+/=-]{12,}) (?![\w.(])'''
 )
 EMAIL = re.compile(r"[\w.+%-]+@([\w-]+(?:\.[\w-]+)*\.[a-zA-Z]{2,})\b")
-HOME = re.compile(r"/home/[\w.-]+")
+LONG = re.compile(r"[\"'](?=[^\"']*\d)(?=[^\"']*[a-zA-Z])(?:[\da-fA-F]{40,}|[A-Za-z\d+/]{43,}={0,2})[\"']")
+HOME = re.compile(r"/(?:home|Users)/[\w.-]+")
+EXAMPLES = [ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")]  # Reserved for documents.
 IP = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?!\w)|\b(?:f[cd][\da-f]{2}|fe80):[\da-f:]+", re.I)
 PHONE = re.compile(r"(?<![\w.])(?:\+|\()?\d(?:[ ().-]{0,3}\d){7,14}(?!\w)")
 ROUTER = "192.168.1.1"  # The most common router address, used for a route lookup. Nobody's in particular.
@@ -35,7 +37,7 @@ def credential(path, line):
     return False
 
 
-def private_ip(line):
+def host_address(line):
     for match in IP.finditer(line):
         try:
             address = ipaddress.ip_address(match.group())
@@ -49,8 +51,9 @@ def private_ip(line):
             network = ipaddress.ip_network((address, int(prefix[1])), strict=False)
             if address == network.network_address:
                 continue
-        if address.is_private and not (address.is_loopback or address.is_unspecified):
-            return True
+        if address.is_loopback or address.is_unspecified or any(address in n for n in EXAMPLES):
+            continue
+        return True
     return False
 
 
@@ -81,11 +84,12 @@ def check(path, line):
         yield "email address"
     if HOME.search(line):
         yield "home directory"
-    example = (path.suffix == ".md" or path.parts[0] == "docs" or
-               "tests" in path.parts or path.name.startswith("test_") or
+    example = ("tests" in path.parts or path.name.startswith("test_") or
                path.parts[:3] in (("app", "src", "test"), ("app", "src", "androidTest")))
-    if not example and private_ip(line):
-        yield "private IP address"
+    if not example and host_address(line):
+        yield "IP address"
+    if LONG.search(re.sub(r'(?i)"sha-?256"\s*:\s*"[\da-f]{64}"', "", line)):  # A labelled checksum is public.
+        yield "long unexplained code"
     if phone(line):
         yield "phone number"
 
@@ -102,6 +106,10 @@ def main():
         if file.is_symlink() or not file.is_file():
             continue
         data = file.read_bytes()
+        # Key stores, also under another name: JKS, JCEKS and PKCS #12.
+        if data[:4] in (b"\xfe\xed\xfe\xed", b"\xce\xce\xce\xce") or data[:1] == b"\x30" and b"\x2a\x86\x48\x86\xf7\x0d\x01" in data[:200]:
+            print(f"{path}:1: possible private key file")
+            failed = True
         if b"\0" in data:
             continue
         for number, line in enumerate(data.decode(errors="replace").splitlines(), 1):

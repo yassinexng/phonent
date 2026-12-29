@@ -30,6 +30,49 @@ class ChecksTest {
         return checked
     }
 
+    @Test fun modelAnswersWithoutSearchingOnlyForStableFacts() {
+        val answer = Web.unchecked("Why is the sky blue?", "facts", "blue sky") { "Light scatters." }
+        assertTrue(answer, answer.contains("Light scatters.") && answer.contains("didn't check online"))
+        val missing = Web.unchecked("Why is the sky blue?", "facts", "blue sky") { null }
+        assertTrue(missing, missing.contains("didn't check online") && missing.contains("model"))
+        assertTrue(Web.unchecked("Who won?", "facts", "winner") { "NEEDS_WEB" }.contains("search"))
+        for ((kind, topic) in listOf("weather" to "Lyon", "news" to "sport", "facts" to "gold price",
+            "facts" to "cours actuel", "facts" to "últimas noticias", "facts" to "سعر الذهب")) {
+            val reply = Web.unchecked(topic, kind, "test") { throw AssertionError("Guessed $topic") }
+            assertTrue(reply, reply.contains("didn't check online") && reply.contains("search"))
+        }
+        for (i in 2..4) {
+            Options.set(app, Options.language, i)
+            Words.load(app)
+            assertTrue(Words.say(answer) != answer && Words.say(answer).contains("Light scatters."))
+            assertTrue(Words.say(missing) != missing)
+        }
+        Options.set(app, Options.language, 0)
+        Words.load(app)
+    }
+
+    @Test fun modelTaskListFallsBackOnlyForUnknownNames() {
+        val text = "buy milk and eggs"
+        for ((list, expected) in listOf("Shopping" to Tasks.lists.first(), "proJECTS" to "Projects",
+            " REVIsions " to "Révisions", "RÉVISIONS" to "Révisions", "Prójects" to "Projects")) {
+            val result = tools.run("add_task", JSONObject().put("text", text).put("list", list))
+            assertEquals("Added to $expected: $text", result)
+            assertEquals(Tasks.Task(expected, text, false), Tasks.all(app).last())
+        }
+    }
+
+    @Test fun modelSearchRecordsKindAndPlaceBeforeTheHandler() {
+        val args = JSONObject().put("kind", "weather").put("place", "Lyon")
+        for (word in listOf("today", "", "Tomorrow", "aujourd’hui", "demain", "اليوم", "غدًا", "hoy", "mañana")) {
+            val query = good("web_search", args.put("query", word)).getString("query")
+            assertTrue(query, query.contains("Lyon") && query.length > "Lyon $word".length)
+            assertTrue(query, query.contains(word))
+        }
+        args.remove("query")
+        assertEquals("news Lyon", good("web_search", args.put("kind", "news")).getString("query"))
+        assertEquals("train strike today", good("web_search", args.put("query", "train strike today")).getString("query"))
+    }
+
     @Test fun invalidDatesNeverReachTheHandler() {
         for (time in listOf("2027-02-29T10:00", "2028-04-31T11:00", "2028-01-01T24:00", "2028-01-01T10:00junk")) {
             bad("add_event", JSONObject().put("title", "test").put("start", time))

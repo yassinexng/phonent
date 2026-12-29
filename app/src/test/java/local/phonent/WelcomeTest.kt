@@ -19,7 +19,7 @@ class WelcomeTest {
 
     /** The title of every page must be above the buttons, standing and lying down, without scrolling. */
     @Test fun titleIsVisible() {
-        for (shape in listOf("w360dp-h720dp", "w720dp-h330dp-land", "w800dp-h330dp-land")) {
+        for (shape in listOf("w360dp-h720dp", "w360dp-h400dp", "w720dp-h330dp-land", "w800dp-h330dp-land")) {
             RuntimeEnvironment.setQualifiers("$shape-xhdpi")
             val control = Robolectric.buildActivity(MainActivity::class.java).create()
             val m = control.get()

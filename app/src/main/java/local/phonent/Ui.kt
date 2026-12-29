@@ -152,15 +152,17 @@ open class Ui(val a: Activity, val look: Look) {
     }
 
     /** A glass sheet from the bottom with a title and the given choices. */
-    fun sheet(title: String, note: String? = null, vararg choices: Pair<String, () -> Unit>, extra: View? = null): Dialog {
+    fun sheet(title: String, note: String? = null, vararg choices: Pair<String, () -> Unit>, extra: View? = null,
+              dismissed: String? = null, decline: String? = null): Dialog {
         val d = Dialog(a, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar)
         val body = column(heading(title)).apply { background = glass(28, Glass.Kind.SHEET); setPadding(dp(20), dp(20), dp(20), dp(12)) }
         note?.let { body.addView(text(it, 16f, look.soft), size(-1, top = 8)) }
         extra?.let { body.addView(it, size(-1, top = 16)) }
         val list = column()
-        choices.forEach { (name, action) ->
-            list.addView(tap(text(name).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = dp(52); background = ripple(ColorDrawable(0)) }) { d.dismiss(); action() }, size(-1))
-        }
+        fun option(name: String, action: () -> Unit) = list.addView(tap(text(name).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = dp(52); background = ripple(ColorDrawable(0)) }, action), size(-1))
+        dismissed?.let { message -> d.setOnDismissListener { android.widget.Toast.makeText(a, Words.say(message), android.widget.Toast.LENGTH_LONG).show() } }
+        choices.forEach { (name, action) -> option(name) { d.setOnDismissListener(null); d.dismiss(); action() } }
+        decline?.let { option(it) { d.dismiss() } }
         body.addView(list, size(-1, top = 8))
         // A dialog has its own window, outside the activity's language-directed stage.
         d.setContentView(scroll(body).apply { layoutDirection = if (Words.rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR })

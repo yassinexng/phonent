@@ -16,12 +16,12 @@ OUT = Path("phone-results")
 LANGUAGES = ("en", "fr", "ar", "es")
 LIMIT_MB = 400  # chosen, not measured on a real cheap phone
 ASK = [  # request, expected reply, expected action
-    ("10% of 86.40", r"8\.64", None),
+    ("10% of 86.40", r"(?<![\d.])8\.64(?![\d.])", None),
     ("17.5% of 2480", r"\b434\b", None),
     ("Set an alarm for 6:45", None, r"^set_alarm .*0?6:45"),
     ("Turn on the flashlight", None, r"^flashlight .*true"),
     ("Mets une alarme à 7h30", None, r"^set_alarm .*0?7:30"),
-    ("Write a poem about the sea", r"\S", None),  # needs a model: any answer, but no crash and no action
+    ("Write a poem about the sea", r"choose a model|^offline$", None),  # there is no model here, so it must say so
 ]
 failed, lines = [], []
 
@@ -97,7 +97,10 @@ def answers():
 
 def rotate(landscape):
     sh(f"settings put system accelerometer_rotation 0; settings put system user_rotation {int(landscape)}", check=True)
-    time.sleep(4)
+    for _ in range(15):  # A slow host needs longer. The caller still checks the result.
+        time.sleep(2)
+        if screenshot("turning") == landscape: break
+    time.sleep(2)  # The app draws itself again.
 
 def start():
     result = sh(f"am start -W -n {APP}/local.phonent.MainActivity", wait=120)

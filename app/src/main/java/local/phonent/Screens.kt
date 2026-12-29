@@ -133,7 +133,7 @@ object Screens {
     private fun Ui.remove(m: MainActivity, c: Chat.Entry) = sheet(if (c.title == null) unreadable else "Delete this conversation?",
         c.title ?: java.text.DateFormat.getDateTimeInstance().format(java.util.Date(c.date)), "Delete" to {
             if (Chat.delete(m, c.id)) m.refresh() else m.toast("Couldn't delete this chat. Try again.")
-        }, "Keep it" to {})
+        }, dismissed = MainActivity.UNCHANGED, decline = "Keep it")
 
     private fun history(m: MainActivity, view: View, read: () -> List<Chat.Entry>, show: (List<Chat.Entry>) -> Unit) = work.submit {
         val rows = try { read() } catch (_: java.io.IOException) { null }
@@ -250,7 +250,9 @@ object Screens {
         box.addView(row(icon(R.drawable.i_file, look.soft, 20), plain(Shared.title(name), 14f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.MIDDLE; layoutParams = size(0, weight = 1f, start = 8) },
             tap(text("Open", 14f, bold = true).apply { gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(10), 0, dp(10), 0) }) { m.go(Shared.open(m, name)) },
             tap(text("More", 14f, bold = true).apply { gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(10), 0, dp(10), 0) }) {
-                sheet(Shared.title(name), null, "Share" to { m.go(Shared.share(m, name)) }, "Save to Downloads" to { m.toast(if (runCatching { Shared.download(m, name) }.isSuccess) "Saved to Downloads" else "That didn't work") })
+                sheet(Shared.title(name), null, "Share" to { m.go(Shared.share(m, name)) }, "Save to Downloads" to {
+                    m.toast(if (runCatching { Shared.download(m, name) }.isSuccess) "Saved to Downloads" else "I couldn't save the file; check free space and try again from the chat.")
+                }, dismissed = "The file is still in the chat; you can save or share it later.")
             }).apply { setPadding(dp(8), 0, 0, 0) })
         box
     }
@@ -321,7 +323,7 @@ object Screens {
         if (!m.allowed(android.Manifest.permission.POST_NOTIFICATIONS)) list.addView(button("Allow notifications", true) { m.allowNotifications() }, size(-1, bottom = 16))
         val all = Reminders.all(m)
         if (all.isEmpty()) list.addView(text("No reminders yet. Try “remind me to call home at 6”.", color = look.soft))
-        all.forEach { r -> list.addView(tap(card(text(r.text, bold = true), text(Reminders.say(r.at), 14f, look.soft), radius = 20)) { sheet(r.text, Reminders.say(r.at), "Delete this reminder" to { Reminders.cancel(m, r.id); m.refresh() }, "Keep it" to {}) }, size(-1, bottom = 8)) }
+        all.forEach { r -> list.addView(tap(card(text(r.text, bold = true), text(Reminders.say(r.at), 14f, look.soft), radius = 20)) { sheet(r.text, Reminders.say(r.at), "Delete this reminder" to { Reminders.cancel(m, r.id); m.refresh() }, dismissed = MainActivity.UNCHANGED, decline = "Keep it") }, size(-1, bottom = 8)) }
         page(m, "Reminders", list)
     }
 
@@ -429,7 +431,7 @@ object Screens {
                 val intent = runCatching { Vibe.nativeScreen(m, choice) }.getOrNull()
                 m.runOnUiThread { if (intent == null) m.toast("This phone doesn't offer it") else m.go(intent) }
             }
-        }, "Not now" to {}) }, size(-1, top = 8))
+        }, dismissed = MainActivity.UNCHANGED, decline = "Not now") }, size(-1, top = 8))
         page(m, choice.name, body)
     }
 }
@@ -485,7 +487,7 @@ object Welcome {
                 dots.layoutParams = size(-1, top = 16, bottom = 12)
                 addView(row(art.apply { layoutParams = size(0, 240, 1f) }, scroll(column(words, dots)).apply { layoutParams = size(0, -1, 1.5f, start = 16) }), size(-1, 0, 1f))
             } else if (screen.screenHeightDp < 560) {
-                art.layoutParams = size(-1, 240)
+                art.layoutParams = size(-1, 168)
                 dots.layoutParams = size(-1, top = 24, bottom = 20)
                 addView(scroll(column(art, words, dots)), size(-1, 0, 1f))
             } else { addView(art, size(-1, 0, 1f)); addView(words); addView(dots, size(-1, top = 24, bottom = 20)) }

@@ -95,6 +95,7 @@ class MainActivity : Activity(), Brain.Listener {
     private fun pages() = (0 until stage.childCount).map(stage::getChildAt).filter { it !== voice?.view }
     fun goBack() {
         if (voice != null) return voice!!.close()
+        if (talk === asked && talk?.dismissQuestion() == true) return
         if (trail.size < 2) return finish()
         trail.removeLast()
         if (trail.size == 1) talk = null
@@ -142,10 +143,10 @@ class MainActivity : Activity(), Brain.Listener {
                 ui.sheet("Not connected", Computer.outdated, "Got it" to {})
                 return
             }
-            val offer = Computer.read(uri) ?: return
+            val offer = Computer.read(uri) ?: return toast(SCAN_AGAIN)
             ui.sheet("Connect to this computer?", Computer.warning,
-                "Connect" to { connect(offer) }, "Not now" to {},
-                extra = ui.column(ui.plain(offer.address), ui.plain(offer.model)))
+                "Connect" to { connect(offer) }, extra = ui.column(ui.plain(offer.address), ui.plain(offer.model)),
+                dismissed = SCAN_AGAIN, decline = "Not now")
             return
         }
         if (i.action == "seen") {
@@ -157,7 +158,8 @@ class MainActivity : Activity(), Brain.Listener {
         if (i.action == "send") {
             i.action = null
             val item = Reminders.all(this).firstOrNull { it.id == i.getIntExtra("id", 0) } ?: return
-            return ui.sheet("Send to ${item.person}?", null, "Send message" to { deliver(item) }, "Don't send" to { Reminders.cancel(this, item.id) }, extra = ui.column(ui.plain(item.number, 14f, ui.look.soft), ui.plain(item.text))).let {}
+            return ui.sheet("Send to ${item.person}?", null, "Send message" to { deliver(item) }, "Don't send" to { Reminders.cancel(this, item.id); toast(Brain.NOT_SENT) },
+                extra = ui.column(ui.plain(item.number, 14f, ui.look.soft), ui.plain(item.text)), dismissed = Brain.NOT_SENT).let {}
         }
         if (i.action != Intent.ACTION_SEND) return
         val file = i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)?.takeIf { it.scheme == "content" }
@@ -181,7 +183,7 @@ class MainActivity : Activity(), Brain.Listener {
                 if (error != null) {
                     if (isDestroyed) return@runOnUiThread
                     if (error is Computer.ScanAgain) ui.sheet("Not connected", error.message, "Got it" to {})
-                    else ui.sheet("Not connected", Computer.unavailable, "Try again" to { connect(offer) }, "Not now" to {})
+                    else ui.sheet("Not connected", Computer.unavailable, "Try again" to { connect(offer) }, dismissed = SCAN_AGAIN, decline = "Not now")
                 } else {
                     brain.switched()
                     if (!isDestroyed && talk == null && voice == null) refresh()
@@ -215,6 +217,8 @@ class MainActivity : Activity(), Brain.Listener {
 
     override fun onRequestPermissionsResult(request: Int, names: Array<String>, results: IntArray) {
         val yes = results.any { it == PackageManager.PERMISSION_GRANTED }
+        if (request == 2 && (results.isEmpty() || results.any { it != PackageManager.PERMISSION_GRANTED })) toast("You can still attach a photo or file directly in the chat.")
+        if (request == 9 && !yes) toast("Notifications are off; you can still check reminders in Phonent.")
         if (request == 5) { contacts?.invoke(yes); contacts = null }
         val next = later
         if (request == MIC) { later = null; if (yes) next?.invoke() else toast("Allow the microphone in the app's settings to speak") }
@@ -264,6 +268,11 @@ class MainActivity : Activity(), Brain.Listener {
         else if (request == 8 || request == 9) Settings.backup(this, if (result == RESULT_OK) data?.data else null, request == 8)
         else if (request == 6) { if (result == RESULT_OK) data?.data?.let(::addModel) }
         else if (result == RESULT_OK) data?.data?.let { (talk ?: run { chat(); talk!! }).hold(it) }
+        if (result != RESULT_OK || (request != 4 && data?.data == null)) toast(when (request) {
+            1, 4 -> "You can still attach a photo or file directly in the chat."
+            6 -> "No model was added; you can choose a model file later in settings."
+            else -> UNCHANGED
+        })
     }
 
     fun toast(s: String) = Toast.makeText(this, Words.say(s), Toast.LENGTH_LONG).show()
@@ -319,6 +328,8 @@ class MainActivity : Activity(), Brain.Listener {
     }
 
     companion object {
+        private const val SCAN_AGAIN = "No new connection was made; scan the code on your computer to try again."
+        const val UNCHANGED = "Nothing changed; you can try again here later."
         private const val MIC = 3
         const val WIDE = 760
         private var reopen: String? = null

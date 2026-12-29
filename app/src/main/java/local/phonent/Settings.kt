@@ -96,7 +96,7 @@ object Settings {
             m.pickBackup(save)
         }
         list.addView(button("Save a backup", true) { go(true) }, size(-1))
-        list.addView(button("Restore a backup") { sheet("Restore a backup?", "It replaces the chats, memory, tasks, reminders and apps on this phone.", "Choose the file" to { go(false) }, "Not now" to {}) }, size(-1, top = 8))
+        list.addView(button("Restore a backup") { sheet("Restore a backup?", "It replaces the chats, memory, tasks, reminders and apps on this phone.", "Choose the file" to { go(false) }, dismissed = MainActivity.UNCHANGED, decline = "Not now") }, size(-1, top = 8))
         list.addView(text("Without the password nobody can open it, and it can't be recovered.", 14f, look.soft), size(-1, top = 12))
         Screens.page(m, "Backup", list)
     }
@@ -142,7 +142,7 @@ object Settings {
                         sheet(name, time.format(java.util.Date(e.time)) + (if (e.kind == ActionLog.Kind.NONE || e.undone) "\n" + Words.say(e.how) else ""), *choices.toTypedArray())
                     }
                 }.toTypedArray())
-                list.addView(button("Clear the list") { sheet("Clear the list?", "This can't be undone.", "Clear the list" to { then { log.clear(); null } }, "Keep it" to {}) }, size(-1, top = 16))
+                list.addView(button("Clear the list") { sheet("Clear the list?", "This can't be undone.", "Clear the list" to { then { log.clear(); null } }, dismissed = MainActivity.UNCHANGED, decline = "Keep it") }, size(-1, top = 16))
             }
         }
         Screens.page(m, "What Phonent did", list)
