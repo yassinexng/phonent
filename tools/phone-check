@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# The checks that need the phone's owner. Each one is explained and waits for a yes.
+# Usage: tools/phone-check   (phone connected with adb, "Phonent test" installed)
+set -u
+APP=local.phonent.test
+command -v adb >/dev/null || { echo "adb is missing. Install Android platform tools."; exit 1; }
+adb shell pm path "$APP" >/dev/null 2>&1 || { echo "Install the test app first: ./gradlew installDebug"; exit 1; }
+check() { # name, what happens, what to do
+  printf '\n%s\n  %s\n' "$1" "$2"
+  read -rp "  Do this check? [y/N] " a; [ "$a" = y ] || { echo "  skipped"; return; }
+  adb shell am start -n "$APP/local.phonent.MainActivity" >/dev/null
+  printf '  On the phone: %s\n' "$3"
+  read -rp "  Did it work? [y/n] " a; echo "$(date -Is) $1: $a" >> build/phone-check.txt
+}
+mkdir -p build
+check "Alarm" "Sets a real alarm in your clock app." 'type "Set an alarm for 6:45", then delete it in Clock'
+check "Calendar" "Opens a filled-in event. Nothing is saved unless you tap Save." 'type "Add lunch to my calendar tomorrow at 12:30"'
+check "WhatsApp, approved now" "Sends a real message to the person you name." 'type "Send Sam a WhatsApp saying this is a test" (use your own contact), check the name, tap Send message'
+check "WhatsApp, sent by itself" "Sends a real message two minutes later. Needs Phonent turned on under Settings, Accessibility." 'type "WhatsApp Sam in 2 minutes: planned test", tap "Send by itself, approve now", use your fingerprint, face or PIN, and leave the phone unlocked'
+check "WhatsApp, locked phone" "The same, but the message must not go out." 'plan it again, approve it, then lock the phone; Phonent should ask instead'
+check "Backup" "Saves one encrypted file where you choose." "Settings, Backup, Save a backup; then restore it"
+echo; echo "Results: build/phone-check.txt"

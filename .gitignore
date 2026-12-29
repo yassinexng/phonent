@@ -4,3 +4,4 @@ model/
 local.properties
 *.log
 .kotlin/
+__pycache__/

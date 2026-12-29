@@ -421,8 +421,24 @@ object Documents {
         else -> null
     }
 
-    /** Returns at most max characters of plain text, or null for unreadable types. */
     fun text(c: Context, uri: Uri, max: Int = 9000): String? {
+        val pages = pages(c, uri) ?: return null
+        return buildString {
+            for (page in pages) {
+                if (length >= max) break
+                if (isNotEmpty() && last() != '\n' && last() != '\r') append('\n')
+                append(page.text.take(max - length))
+            }
+        }
+    }
+
+    private const val LIMIT = 20 * 1024 * 1024
+    private const val LARGE = "The document is too large. Try a smaller copy."
+    private const val LOCKED = "The document may be password-protected. Try an unlocked copy."
+    private class ReadFailure(reason: String) : IOException(reason)
+
+    /** Null for unsupported types. Blank pages keep their original numbers. */
+    fun pages(c: Context, uri: Uri): List<Page>? {
         try {
             val resolver = c.contentResolver
             val reported = try { resolver.getType(uri)?.substringBefore(';')?.trim()?.lowercase() }
@@ -435,83 +451,121 @@ object Documents {
                 } catch (_: Exception) { null }
                 readable(mime(name ?: uri.lastPathSegment.orEmpty()))
             } ?: return null
-            if (type == PDF && Build.VERSION.SDK_INT < 35) return null
-            if (max <= 0) return ""
-            if (type == PDF && Build.VERSION.SDK_INT >= 35) {
-                val result = StringBuilder()
+            if (type == PDF) {
                 val fd = resolver.openFileDescriptor(uri, "r") ?: throw IOException()
-                fd.use {
-                    PdfRenderer(it).use { renderer ->
-                        for (i in 0 until renderer.pageCount) {
-                            if (result.length >= max) break
-                            renderer.openPage(i).use { page ->
-                                for (part in page.textContents) {
-                                    if (result.length >= max) break
-                                    result.append(part.text.take(max - result.length))
-                                    if (result.length < max) result.append('\n')
-                                }
-                            }
-                        }
-                    }
-                }
-                return result.toString().trimEnd()
+                return fd.use { pdfPages(it) }
             }
             val stream = resolver.openInputStream(uri) ?: throw IOException()
             return stream.use {
                 if (type == "text") {
-                    val bytes = minOf(4L * max + 3, 20L * 1024 * 1024).toInt()
-                    String(it.readNBytes(bytes), Charsets.UTF_8).removePrefix("\uFEFF").take(max)
-                } else extract(it, type == PPTX, max)
+                    val bytes = it.readNBytes(LIMIT + 1)
+                    if (bytes.size > LIMIT) throw ReadFailure(LARGE)
+                    Pages.sections(String(bytes, Charsets.UTF_8).removePrefix("\uFEFF"))
+                } else extract(it, type == PPTX)
             }
-        } catch (_: Exception) { throw IOException("Could not read the document.") }
+        } catch (e: ReadFailure) { throw e }
+        catch (_: SecurityException) { throw IOException("Access denied. Choose the document again.") }
+        catch (_: Exception) { throw IOException("The document could not be read. It may be damaged. Try another copy.") }
+    }
+
+    private fun pdfPages(fd: android.os.ParcelFileDescriptor): List<Page> {
+        fun read(count: Int, getText: (Int) -> String): List<Page> {
+            check(count > 0)
+            if (count > 50000) throw ReadFailure(LARGE)
+            var left = LIMIT
+            return List(count) { i ->
+                val text = getText(i).trimEnd()
+                left -= text.length
+                if (left < 0) throw ReadFailure(LARGE)
+                Page(i + 1, text)
+            }
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 35) return PdfRenderer(fd).use { pdf ->
+                read(pdf.pageCount) { i -> pdf.openPage(i).use { it.textContents.joinToString("\n") { part -> part.text } } }
+            }
+            if (android.os.ext.SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 13) {
+                return android.graphics.pdf.PdfRendererPreV(fd).use { pdf ->
+                    read(pdf.pageCount) { i -> pdf.openPage(i).use { it.textContents.joinToString("\n") { part -> part.text } } }
+                }
+            }
+            throw ReadFailure("PDF text is unavailable. Update the Google Play system or send a text copy.")
+        } catch (_: SecurityException) { throw ReadFailure(LOCKED) }
     }
 
     private val slidePath = Regex("""ppt/slides/slide(\d+)\.xml""")
-    private fun extract(input: InputStream, slides: Boolean, max: Int): String {
+    private fun extract(input: InputStream, slides: Boolean): List<Page> {
         val parts = sortedMapOf<Int, String>()
-        ZipInputStream(input.buffered()).use { zip ->
-            var left = 20 * 1024 * 1024
+        val order = mutableListOf<String>()
+        val targets = mutableMapOf<String, Int>()
+        val stream = input.buffered()
+        // Encrypted Office packages use a compound file instead of a ZIP.
+        stream.mark(8)
+        if (DataInputStream(stream).readLong() == 0xD0CF11E0A1B11AE1uL.toLong()) throw ReadFailure(LOCKED)
+        stream.reset()
+        ZipInputStream(stream).use { zip ->
+            var left = LIMIT
             val buffer = ByteArray(8192)
             var entries = 0
             while (true) {
                 val entry = zip.nextEntry ?: break
-                check(++entries <= 50000)
+                if (++entries > 50000) throw ReadFailure(LARGE)
                 val number = if (slides) slidePath.matchEntire(entry.name)?.groupValues?.get(1)?.toIntOrNull()
                     else if (entry.name == "word/document.xml") 0 else null
-                val data = if (number != null) ByteArrayOutputStream() else null
+                val metadata = slides && (entry.name == "ppt/presentation.xml" || entry.name == "ppt/_rels/presentation.xml.rels")
+                val data = if (number != null || metadata) ByteArrayOutputStream() else null
                 // Count even skipped entries: advancing the ZIP also inflates their data.
                 while (true) {
                     val n = zip.read(buffer, 0, minOf(left + 1, buffer.size))
                     if (n < 0) break
                     left -= n
-                    check(left >= 0)
+                    if (left < 0) throw ReadFailure(LARGE)
                     data?.write(buffer, 0, n)
                 }
-                if (number != null && data != null) {
-                    parts[number] = xmlText(data.toByteArray(), max)
+                if (data == null) continue
+                if (number != null) {
+                    parts[number] = xmlText(data.toByteArray())
                     if (!slides) break
+                } else xml(data.toByteArray()) { parser, event ->
+                    if (event == XmlPullParser.START_TAG) when (parser.name) {
+                        "sldId" -> if (parser.depth == 3) {
+                            val id = (0 until parser.attributeCount).first {
+                                parser.getAttributeName(it) == "id" && parser.getAttributeNamespace(it).isNotEmpty()
+                            }
+                            order.add(parser.getAttributeValue(id))
+                        }
+                        "Relationship" -> {
+                            val path = parser.getAttributeValue(null, "Target").removePrefix("/")
+                            val match = slidePath.matchEntire(path) ?: slidePath.matchEntire("ppt/$path")
+                            if (match != null) targets[parser.getAttributeValue(null, "Id")] = match.groupValues[1].toInt()
+                        }
+                    }
                 }
             }
         }
         check(parts.isNotEmpty())
-        return buildString {
-            for (part in parts.values) {
-                if (length >= max) break
-                if (isNotEmpty()) append('\n')
-                append(part.take(max - length))
-            }
-        }.trimEnd()
+        if (!slides) return Pages.sections(parts.getValue(0))
+        // Reordering slides in a presentation need not rename the files.
+        val numbers = if (order.isEmpty()) parts.keys else order.map { targets.getValue(it) }
+        return numbers.mapIndexed { i, n -> Page(i + 1, parts.getValue(n)) }
     }
 
-    private fun xmlText(data: ByteArray, max: Int) = buildString {
+    private fun xml(data: ByteArray, visit: (XmlPullParser, Int) -> Unit) {
         val parser = Xml.newPullParser()
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
         parser.setInput(data.inputStream(), null)
+        while (true) {
+            val event = parser.nextToken()
+            if (event == XmlPullParser.END_DOCUMENT) return
+            if (event == XmlPullParser.DOCDECL) throw IOException()
+            visit(parser, event)
+        }
+    }
+
+    private fun xmlText(data: ByteArray) = buildString {
         var inside = false
-        while (length < max) {
-            when (parser.nextToken()) {
-                XmlPullParser.END_DOCUMENT -> break
-                XmlPullParser.DOCDECL -> throw IOException()
+        xml(data) { parser, event ->
+            when (event) {
                 XmlPullParser.START_TAG -> when (parser.name) {
                     "t" -> inside = true
                     "tab" -> append('\t')
@@ -522,7 +576,7 @@ object Documents {
                     "p" -> append('\n')
                 }
                 XmlPullParser.TEXT, XmlPullParser.CDSECT, XmlPullParser.ENTITY_REF ->
-                    if (inside) append(parser.text.orEmpty().take(max - length))
+                    if (inside) append(parser.text.orEmpty())
             }
         }
     }.trimEnd()

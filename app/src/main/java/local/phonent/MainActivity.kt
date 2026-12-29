@@ -56,7 +56,10 @@ class MainActivity : Activity(), Brain.Listener {
             home()
             when (reopen.also { reopen = null }) { "looks" -> open { Screens.looks(this) }; "settings" -> open { Settings.page(this) } }
             receive(intent)
-        } else open { Welcome.page(this, 0) }
+        } else {
+            open { Welcome.page(this, 0) }
+            if (intent.action == Intent.ACTION_VIEW) receive(intent)
+        }
     }
 
     override fun onConfigurationChanged(new: android.content.res.Configuration) {
@@ -77,7 +80,19 @@ class MainActivity : Activity(), Brain.Listener {
     fun home() { trail.clear(); talk = null; open { Screens.home(this) } }
     fun open(make: () -> View) { trail.addLast(make); show(make(), true) }
     /** Draws the current screen again after something on it changed. */
-    fun refresh() { stage.getChildAt(stage.childCount - 1)?.let { stage.removeView(it) }; stage.addView(trail.last()()) }
+    fun refresh() {
+        val old = pages()
+        val at = old.lastOrNull()?.let(::scroller)?.scrollY ?: 0
+        old.forEach(stage::removeView)
+        val page = trail.last()()
+        stage.addView(page, 0)
+        // The same page again, so it stays where the person was reading.
+        if (at > 0) scroller(page)?.let { s -> s.post { s.scrollTo(0, at) } }
+    }
+    private fun scroller(v: View): android.widget.ScrollView? = v as? android.widget.ScrollView
+        ?: (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { scroller(g.getChildAt(it)) } }
+    /** Everything on the stage except an open microphone sheet, which lies on top and closes by itself. */
+    private fun pages() = (0 until stage.childCount).map(stage::getChildAt).filter { it !== voice?.view }
     fun goBack() {
         if (voice != null) return voice!!.close()
         if (trail.size < 2) return finish()
@@ -89,13 +104,14 @@ class MainActivity : Activity(), Brain.Listener {
 
     private fun show(v: View, forward: Boolean) {
         (v.parent as? android.view.ViewGroup)?.let { v.animate().cancel(); it.removeView(v) }
-        val old = stage.getChildAt(stage.childCount - 1)
+        // Not only the top one: a closing microphone sheet can still lie over the page that has to go.
+        val old = pages()
         val slide = ui.dp(28).toFloat() * if (forward) 1 else -1
         stage.addView(v)
-        if (old != null) {
+        if (old.isNotEmpty()) {
             v.alpha = 0f; v.translationX = slide
             v.animate().alpha(1f).translationX(0f).setDuration(220).setInterpolator(Ui.EASE)
-            old.animate().alpha(0f).translationX(-slide / 2).setDuration(140).withEndAction { stage.removeView(old) }
+            old.forEach { o -> o.animate().alpha(0f).translationX(-slide / 2).setDuration(140).withEndAction { stage.removeView(o) } }
         }
         onBackInvokedDispatcher.unregisterOnBackInvokedCallback(back)
         if (trail.size > 1) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back)
@@ -119,23 +135,57 @@ class MainActivity : Activity(), Brain.Listener {
 
     /** Something shared from another app. It is only filled in; the person still sends it. */
     private fun receive(i: Intent) {
-        if (i.action == "seen") { i.action = null; return Reminders.cancel(this, i.getIntExtra("id", 0)) }
+        if (i.action == Intent.ACTION_VIEW) {
+            i.action = null
+            val offer = i.data?.let(Computer::read) ?: return
+            ui.sheet("Connect to this computer?", Computer.warning,
+                "Connect" to { connect(offer) }, "Not now" to {},
+                extra = ui.column(ui.plain(offer.address), ui.plain(offer.model)))
+            return
+        }
+        if (i.action == "seen") {
+            i.action = null
+            // Any app can open this screen, so only a reminder that already rang may be cleared this way.
+            Reminders.all(this).firstOrNull { it.id == i.getIntExtra("id", 0) && it.person.isEmpty() && it.at <= System.currentTimeMillis() }?.let { Reminders.cancel(this, it.id) }
+            return
+        }
         if (i.action == "send") {
             i.action = null
             val item = Reminders.all(this).firstOrNull { it.id == i.getIntExtra("id", 0) } ?: return
-            return ui.sheet("Send to ${item.person}?", item.text, "Send message" to { deliver(item) }, "Don't send" to { Reminders.cancel(this, item.id) }).let {}
+            return ui.sheet("Send to ${item.person}?", null, "Send message" to { deliver(item) }, "Don't send" to { Reminders.cancel(this, item.id) }, extra = ui.column(ui.plain(item.number, 14f, ui.look.soft), ui.plain(item.text))).let {}
         }
         if (i.action != Intent.ACTION_SEND) return
         val file = i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)?.takeIf { it.scheme == "content" }
         chat(draft = i.getStringExtra(Intent.EXTRA_TEXT), file = file)
+        talk?.quoted = true
         i.action = null
+    }
+
+    private fun connect(offer: Offer) {
+        toast("Connecting…")
+        kotlin.concurrent.thread {
+            val result = runCatching {
+                val old = Api.load(this)
+                val config = ApiConfig(offer.address, offer.model, offer.key, old.priceIn, old.priceOut, old.dayLimit, old.monthLimit)
+                check(offer.model in Api.models(config))
+                Api.save(this, config)
+                Options.useApi(this, true)
+            }
+            runOnUiThread {
+                if (result.isFailure) { if (!isDestroyed) ui.sheet("Not connected", Computer.unavailable, "Try again" to { connect(offer) }, "Not now" to {}) } else {
+                    brain.switched()
+                    if (!isDestroyed && talk == null && voice == null) refresh()
+                    toast("Connected to your computer")
+                }
+            }
+        }
     }
 
     /** A planned message whose time has come and that was just approved. */
     private fun deliver(item: Reminders.Item) {
         val app = Sender.app(this) ?: return toast("WhatsApp is not installed")
         Reminders.cancel(this, item.id)
-        if (Sender.ready) Sender.expect(item.person, item.text) { ok -> runOnUiThread { toast(if (ok) "Sent to ${item.person}" else "Not sent. Tap Send in WhatsApp") } }
+        if (Sender.ready && People.certain(this, People.Person(item.person, item.number))) Sender.expect(app, item.person, item.text) { ok -> runOnUiThread { toast(if (ok) "Sent to ${item.person}" else "Not sent. Tap Send in WhatsApp") } }
         go(Sender.chat(app, People.Person(item.person, item.number), item.text))
     }
 
@@ -190,11 +240,18 @@ class MainActivity : Activity(), Brain.Listener {
         i.clipData = android.content.ClipData.newRawUri("", at)
         try { startActivityForResult(i, 4) } catch (e: Exception) { toast("No camera app is available") }
     }
+    fun pickBackup(save: Boolean) {
+        val i = Intent(if (save) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(if (save) "application/octet-stream" else "*/*")
+        if (save) i.putExtra(Intent.EXTRA_TITLE, "phonent-${java.time.LocalDate.now()}.backup")
+        try { startActivityForResult(i, if (save) 8 else 9) } catch (e: Exception) { toast("No app can open that") }
+    }
     fun allowMedia() = requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO), 2)
 
     @Deprecated("Enough for one picker")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         if (request == 4) { shot?.let { if (result == RESULT_OK && it.length() > 0) (talk ?: run { chat(); talk!! }).hold(Shared.uri(this, it.name)) else it.delete() }; shot = null }
+        else if (request == Screens.WALLPAPER_PHOTO) { if (result == RESULT_OK) data?.data?.let { Screens.photo(this, it) } }
+        else if (request == 8 || request == 9) Settings.backup(this, if (result == RESULT_OK) data?.data else null, request == 8)
         else if (request == 6) { if (result == RESULT_OK) data?.data?.let(::addModel) }
         else if (result == RESULT_OK) data?.data?.let { (talk ?: run { chat(); talk!! }).hold(it) }
     }
@@ -207,6 +264,7 @@ class MainActivity : Activity(), Brain.Listener {
     private fun tell(what: ChatScreen.() -> Unit) = runOnUiThread { asked?.what() }
     override fun status(text: String) = tell { status(text) }
     override fun reply(text: String) = tell { reply(text) }
+    override fun computerOffline() = tell { computerOffline() }
     override fun action(text: String) = tell { note("done", text) }
     override fun appReady(id: String) = tell { note("app", id) }
     override fun thinking(text: String) = tell { thinking(text) }
@@ -222,6 +280,21 @@ class MainActivity : Activity(), Brain.Listener {
     override fun choose(people: List<People.Person>, answer: (People.Person?) -> Unit) = tell { choose(people, answer) }
     override fun sendSwitch() = tell { sendSwitch() }
     override fun askSend(person: People.Person, text: String, answer: (Boolean) -> Unit) = tell { askSend(person, text, answer) }
+    override fun askPlan(person: People.Person, text: String, at: Long, answer: (Boolean?) -> Unit) = tell {
+        askPlan(person, text, at, { answer(false) }, { answer(null) }) { approve(person, text, at) { ok -> answer(if (ok) true else null) } }
+    }
+    /** Fingerprint, face or the phone's own PIN. Phonent never sees any of them. */
+    private fun approve(person: People.Person, text: String, at: Long, answer: (Boolean) -> Unit) {
+        val kinds = android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        if (getSystemService(android.hardware.biometrics.BiometricManager::class.java).canAuthenticate(kinds) != android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS) {
+            toast("Set a screen lock on this phone first"); return answer(false)
+        }
+        android.hardware.biometrics.BiometricPrompt.Builder(this).setTitle(Words.say("Approve this message")).setSubtitle("${person.name} · ${Reminders.say(at)}").setDescription(text).setAllowedAuthenticators(kinds).build()
+            .authenticate(android.os.CancellationSignal(), mainExecutor, object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(r: android.hardware.biometrics.BiometricPrompt.AuthenticationResult) = answer(true)
+                override fun onAuthenticationError(code: Int, why: CharSequence) = answer(false)
+            })
+    }
     override fun offline() = tell {
         reply("I need the web for this, but the phone is offline. Turn on Wi-Fi and ask me again.")
         choices("Turn on Wi-Fi" to { go(Intent(android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY)) })

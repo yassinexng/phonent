@@ -1,0 +1,380 @@
+"""Phonent's local control window and optional home-network model gateway."""
+import argparse
+import http.client as http
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import select
+import socket
+import tempfile
+import threading
+import time
+import webbrowser
+from contextlib import closing, suppress
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlencode, quote, urlsplit
+
+if __package__:
+    from . import qr
+else:
+    import qr
+
+LOCAL = '127.0.0.1'
+HOME = tuple(map(ipaddress.ip_network, ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')))
+SERVERS = {f'http://{LOCAL}:{port}/v1': name for name, port in
+           [('Ollama', 11434), ('LM Studio', 1234), ('llama.cpp', 8080)]}
+LIMIT = 4 * 1024 * 1024
+
+
+def private(host):
+    try:
+        ip = ipaddress.IPv4Address(str(host))
+        return ip.is_loopback or any(ip in net for net in HOME)
+    except ValueError:
+        return False
+
+
+def addresses():
+    found = []
+    with suppress(OSError), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        # Route lookup only; no datagram leaves this computer.
+        sock.connect(('192.168.1.1', 9))
+        found.append(sock.getsockname()[0])
+    with suppress(OSError):
+        found.extend(socket.gethostbyname_ex(socket.gethostname())[2])
+    return [a for a in dict.fromkeys(found) if private(a) and not a.startswith('127.')]
+
+
+def custom_base(base):
+    try:
+        url = urlsplit(base)
+        host = LOCAL if url.hostname == 'localhost' else url.hostname
+        ip = ipaddress.ip_address(host)
+        if (url.scheme == 'http' and ip.is_loopback and url.port and not url.username
+                and not url.query and not url.fragment and re.fullmatch(r'[/a-zA-Z0-9_.-]*', url.path)):
+            return f'http://{ip if ip.version == 4 else "[::1]"}:{url.port}{url.path.rstrip("/")}'
+    except (ValueError, TypeError, AttributeError):
+        pass
+    raise ValueError('Enter a local model address like http://127.0.0.1:1919/v1.')
+
+
+def upstream(base, chat=None):
+    url = urlsplit(base)
+    conn = http.HTTPConnection(url.hostname, url.port, timeout=1 if chat is None else 120)
+    try:
+        if chat is None:
+            conn.request('GET', url.path + '/models')
+        else:
+            conn.request('POST', url.path + '/chat/completions', json.dumps(chat),
+                         {'Content-Type': 'application/json'})
+    except Exception:
+        conn.close()
+        raise
+    return conn
+
+
+def discover(custom):
+    sources = SERVERS.copy()
+    if custom:
+        sources.setdefault(custom, 'Custom')
+    results = {}
+
+    def probe(base):
+        try:
+            with closing(upstream(base)) as conn, conn.getresponse() as reply:
+                if reply.status == 200:
+                    items = json.loads(reply.read(LIMIT))['data']
+                    models = [m['id'] for m in items if isinstance(m.get('id'), str) and m['id']]
+                    results[base] = dict(name=sources[base], base=base, models=models)
+        except (OSError, http.HTTPException, ValueError, KeyError, TypeError, AttributeError):
+            pass
+
+    deadline = time.monotonic() + 1
+    threads = [threading.Thread(target=probe, args=(b,), daemon=True) for b in sources]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(max(0, deadline - time.monotonic()))
+    return [results[b] for b in sources if b in results]
+
+
+class App:
+    def __init__(self, config, port=8765):
+        self.port = port
+        self.lock = threading.RLock()
+        self.slots = threading.BoundedSemaphore(4)
+        self.token = secrets.token_urlsafe(24)
+        self.gate = self.seen = self.server = self.model = self.custom = None
+        self.servers = []
+        self.refresh = 0
+        self.addresses = addresses()
+        self.host = next(iter(self.addresses), None)
+        config.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.path = config / 'key'
+        if self.path.exists():
+            self.path.chmod(0o600)
+            self.key = self.path.read_text().strip()
+            if not re.fullmatch('[A-Za-z0-9_-]{32}', self.key):
+                raise ValueError('Invalid saved key. Move the key file and restart.')
+        else:
+            self.rotate()
+
+    def rotate(self):
+        key = secrets.token_urlsafe(24)
+        with tempfile.NamedTemporaryFile(dir=self.path.parent, delete=False) as f:
+            f.write(key.encode())
+        os.replace(f.name, self.path)
+        self.key, self.seen = key, None
+
+    def stop(self):
+        with self.lock:
+            if self.gate:
+                self.gate.shutdown()
+                self.gate.server_close()
+                self.gate = None
+
+    def link(self):
+        if self.gate:
+            params = dict(address=self.address(), key=self.key, model=self.model)
+            return 'phonent://connect?' + urlencode(params, quote_via=quote)
+
+    def address(self):
+        if self.host:
+            port = self.gate.server_port if self.gate else self.port
+            return f'http://{self.host}:{port}/v1'
+
+    def state(self, action='state', body=None):
+        with self.lock:
+            if action == 'custom':
+                self.custom = custom_base(body.get('base'))
+                self.refresh = 0
+            if action in ('custom', 'state') and time.monotonic() >= self.refresh:
+                self.servers = discover(self.custom)
+                self.refresh = time.monotonic() + 3
+            if action == 'choose':
+                base, model = body.get('server'), body.get('model')
+                if not any(s['base'] == base and model in s['models'] for s in self.servers):
+                    raise ValueError('Choose a model from the list.')
+                self.server, self.model = base, model
+            elif action == 'address':
+                host = body.get('address')
+                if not private(host):
+                    raise ValueError('Choose a private home network address.')
+                if self.gate:
+                    raise ValueError('Turn sharing off before changing the address.')
+                self.host = host
+            elif action == 'key':
+                try:
+                    self.rotate()
+                except OSError:
+                    raise ValueError('Cannot save the key. Check folder permissions.')
+            elif action == 'share':
+                if body.get('on') is False:
+                    self.stop()
+                elif body.get('on') is not True:
+                    raise ValueError('Choose whether to share.')
+                elif not self.gate:
+                    if not self.model or not private(self.host):
+                        raise ValueError('Choose a model and a private address first.')
+                    try:
+                        self.gate = serve(self, self.host, self.port, Gate)
+                    except (OSError, OverflowError):
+                        raise ValueError('Cannot share. Check the address and port.')
+            return dict(servers=self.servers, server=self.server, model=self.model,
+                        sharing=bool(self.gate), address=self.address(), addresses=self.addresses,
+                        key=self.key, link=self.link(), seen=self.seen, error=None)
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 15
+
+    def log_message(self, *args):
+        pass
+
+    def reply(self, code, data, mime='application/json'):
+        raw = (json.dumps(data) if mime == 'application/json' else data).encode()
+        self.send_response(code)
+        self.send_header('Content-Type', mime)
+        self.send_header('Content-Length', str(len(raw)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Frame-Options', 'DENY')
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def fail(self, code, text):
+        self.reply(code, {'error': text})
+
+    def body(self):
+        try:
+            size = int(self.headers.get('Content-Length', '0'))
+            if size > LIMIT:
+                return self.fail(413, 'Send a shorter message.')
+            if size > 0 and 'Transfer-Encoding' not in self.headers:
+                data = json.loads(self.rfile.read(size))
+                if isinstance(data, dict):
+                    return data
+        except (ValueError, RecursionError):
+            pass
+        self.fail(400, 'Send a JSON object.')
+
+    def authorized(self, name, expected):
+        return secrets.compare_digest(self.headers.get(name, '').encode(), expected.encode())
+
+    def revoked(self):
+        return isinstance(self, Gate) and (self.server is not self.app.gate or
+                                           not self.authorized('Authorization', 'Bearer ' + self.app.key))
+
+    def chat(self, body, base, model):
+        if self.revoked():
+            return self.fail(401, 'Check the pairing key.')
+        if not model:
+            return self.fail(400, 'Choose a model first.')
+        body['model'] = model
+        started = False
+        done = threading.Event()
+        try:
+            with closing(upstream(base, body)) as conn:
+                sock = conn.sock
+
+                # Interrupt even a blocked getresponse() while the model is thinking.
+                def watch():
+                    with suppress(OSError, ValueError):
+                        while not done.wait(.05):
+                            if self.revoked() or select.select([self.connection], [], [], 0)[0]:
+                                sock.shutdown(socket.SHUT_RDWR)
+                                break
+
+                threading.Thread(target=watch, daemon=True).start()
+                with conn.getresponse() as response:
+                    if response.status != 200:
+                        return self.fail(502, 'The model refused the request. Check the model.')
+                    started = True
+                    self.send_response(200)
+                    mime = 'text/event-stream' if body.get('stream') else 'application/json'
+                    self.send_header('Content-Type', mime)
+                    self.send_header('Cache-Control', 'no-store')
+                    self.end_headers()
+                    while chunk := response.read1(16384):
+                        self.wfile.write(chunk)
+        except (http.HTTPException, OSError, RecursionError):
+            if not started:
+                self.fail(502, 'Cannot reach the model. Check its server.')
+        finally:
+            done.set()
+
+    def do_GET(self):
+        self.app = self.server.app
+        try:
+            self.route()
+        except OSError:
+            pass  # The client disconnected.
+
+    do_POST = do_GET
+
+
+class Gate(Handler):
+    def send_error(self, code, *args):
+        self.fail(404 if code == 501 else code, 'Request not supported.')
+
+    def route(self):
+        app = self.app
+        if (self.command, self.path) not in [('GET', '/v1/models'), ('POST', '/v1/chat/completions')]:
+            return self.fail(404, 'Not found.')
+        with app.lock:
+            if self.revoked():
+                return self.fail(401, 'Check the pairing key.')
+            if not app.slots.acquire(False):
+                return self.fail(429, 'Busy. Try again shortly.')
+            base, model = app.server, app.model
+            count = app.seen['requests'] if app.seen else 0
+            app.seen = dict(time=int(time.time()), requests=count + 1)
+        try:
+            if self.command == 'GET':
+                return self.reply(200, dict(object='list', data=[dict(id=model, object='model')]))
+            body = self.body()
+            if body is not None:
+                self.chat(body, base, model)
+        finally:
+            app.slots.release()
+
+
+class Window(Handler):
+    def route(self):
+        app, port = self.app, self.server.server_port
+        host = self.headers.get('Host')
+        if (host not in (f'{LOCAL}:{port}', f'localhost:{port}') or len(self.headers.get_all('Host')) != 1
+                or any(o != 'http://' + host for o in self.headers.get_all('Origin', []))):
+            return self.fail(403, 'Open the local window.')
+        if self.command == 'GET' and self.path == '/':
+            try:
+                page = Path(__file__).with_name('ui.html').read_text(encoding='utf8')
+            except FileNotFoundError:
+                page = ('<p>Phonent: restore ui.html. For home networks only. The connection is not '
+                        'encrypted. Anyone with the code can use the model, not your files.</p><!-- __TOKEN__ -->')
+            return self.reply(200, page.replace('__TOKEN__', app.token), 'text/html; charset=utf-8')
+        if not self.authorized('X-Phonent', app.token):
+            return self.fail(403, 'Reload the local window.')
+        try:
+            if self.command == 'GET':
+                if self.path == '/api/state':
+                    return self.reply(200, app.state())
+                if self.path == '/api/qr':
+                    with app.lock:
+                        link = app.link()
+                    if link:
+                        return self.reply(200, qr.svg(link), 'image/svg+xml')
+            elif self.path in ('/api/custom', '/api/address', '/api/share', '/api/key',
+                               '/api/choose', '/api/chat'):
+                body = self.body()
+                if body is None:
+                    return
+                if self.path == '/api/chat':
+                    with app.lock:
+                        base, model = app.server, app.model
+                    return self.chat(dict(messages=body.get('messages'), stream=True), base, model)
+                return self.reply(200, app.state(self.path[5:], body))
+        except ValueError as error:
+            return self.fail(400, str(error))
+        self.fail(404, 'Not found.')
+
+
+def serve(app, host, port, handler=Window):
+    server = ThreadingHTTPServer((host, port), handler)
+    server.app = app
+    threading.Thread(target=server.serve_forever, args=(.05,), daemon=True).start()
+    return server
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--port', type=int, default=8765)
+    parser.add_argument('--window-port', type=int, default=8766)
+    parser.add_argument('--no-window', action='store_true')
+    root = os.getenv('APPDATA') or os.getenv('XDG_CONFIG_HOME') or Path.home() / '.config'
+    parser.add_argument('--config', type=Path, default=Path(root) / 'phonent')
+    args = parser.parse_args()
+    try:
+        app = App(args.config, args.port)
+        window = serve(app, LOCAL, args.window_port)
+    except (ValueError, OSError, OverflowError) as error:
+        parser.error(str(error))
+    try:
+        url = f'http://{LOCAL}:{window.server_port}/'
+        print('Phonent:', url, flush=True)
+        if not args.no_window:
+            webbrowser.open(url)
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        window.shutdown()
+        window.server_close()
+        app.stop()
+
+
+if __name__ == '__main__':
+    main()

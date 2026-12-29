@@ -15,7 +15,8 @@ import java.io.FileNotFoundException
 
 /** Files made in chats: attachments, camera pictures and documents. Another app sees one only after the person opens or shares it. */
 class Shared : ContentProvider() {
-    override fun onCreate() = true
+    /** Android creates this before any other part of the app, so an unfinished restore is put right first. */
+    override fun onCreate() = true.also { runCatching { Backup.recover(context!!) }.onFailure { android.util.Log.w("Phonent", "restore not recovered", it) } }
     private fun find(uri: Uri) = file(context!!, uri.lastPathSegment ?: throw FileNotFoundException())
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor = ParcelFileDescriptor.open(find(uri), ParcelFileDescriptor.parseMode(mode))
     override fun getType(uri: Uri) = Documents.mime(uri.lastPathSegment.orEmpty())

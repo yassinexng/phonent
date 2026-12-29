@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Phonent</title>
+<style>
+:root {
+  color-scheme:dark; --bg:#0c0c0d; --panel:#151516; --field:#1c1c1e; --ink:#f5f5f5;
+  --soft:#a5a5a8; --line:#ffffff20; --edge:#ffffff36; --track:#515154;
+  font:100%/1.5 system-ui,sans-serif; background:var(--bg); color:var(--ink);
+}
+@media(prefers-color-scheme:light){
+  :root {color-scheme:light; --bg:#f3f3f4; --panel:#fdfdfd; --field:#f5f5f6; --ink:#161617;
+    --soft:#59595e; --line:#00000021; --edge:#00000038; --track:#737378}
+}
+* {box-sizing:border-box; min-width:0}
+[hidden] {display:none!important}
+body {margin:auto; max-width:1392px; padding:0 4% 32px; overflow-wrap:anywhere}
+h1,h2,h3,p,form {margin:0}
+h1 {font-size:1.5rem; letter-spacing:-.04em; font-weight:650}
+h2 {font-size:1.25rem; letter-spacing:-.025em; font-weight:600}
+h3 {font-size:1.125rem; font-weight:550}
+p,small,.muted {color:var(--soft)}
+svg {flex:none; width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round}
+.row,button,summary,.picker {display:flex; align-items:center; gap:12px}
+.row {flex-wrap:wrap}
+header {min-height:96px; padding:16px 0; justify-content:space-between}
+#logo {width:36px; height:36px; stroke-width:3}
+button,input,textarea,select {font:inherit; color:inherit; background:none; border:0; padding:0}
+button,summary,.picker {min-height:48px; min-width:48px; cursor:pointer; font-weight:500}
+button {justify-content:center; padding:8px 16px; border:1px solid var(--edge); border-radius:32px; gap:8px}
+button svg {width:20px; height:20px}
+button:enabled:hover,.picker:hover,summary:hover {background:var(--line)}
+:disabled,.picker:has(:disabled) {opacity:.55; cursor:default}
+:focus-visible,.picker:focus-within {outline:2px solid var(--ink); outline-offset:3px}
+main {display:grid; grid-template-columns:minmax(0,1fr) clamp(320px,29%,376px); gap:24px; min-height:calc(100dvh - 128px)}
+section,aside {background:var(--panel); border:1px solid var(--line); border-radius:24px; display:flex; flex-direction:column; box-shadow:inset 0 1px #ffffff06}
+.bar {padding:16px 24px; border-bottom:1px solid var(--line); gap:16px}
+.picker {position:relative; padding:0 8px; border-radius:12px; max-width:100%; gap:8px; min-width:min(100%,7rem)}
+.picker span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.picker svg:last-child,summary svg {width:16px; color:var(--soft)}
+select {position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer}
+option {color:var(--ink); background:var(--panel)}
+#servers {margin-inline-start:-8px}
+#models {border-inline-start:1px solid var(--line); padding-inline-start:16px; border-radius:0}
+#custom {padding:16px 24px; border-bottom:1px solid var(--line)}
+input {border:1px solid var(--edge); border-radius:12px; padding:12px; width:100%; min-height:48px}
+#custom label {flex:1 1 16rem}
+#custom {align-items:end}
+#intro {margin:auto; padding:32px 24px; text-align:center; max-width:38rem}
+#wave {display:block; width:100%; max-width:360px; height:auto; margin:0 auto 24px; stroke-width:.85}
+#headline {font-size:clamp(1.6rem,2.5vw,2.25rem); line-height:1.25; letter-spacing:-.04em; margin-bottom:8px}
+#again {margin:24px auto 0}
+#log {flex:1 0 18rem; height:0; overflow:auto; padding:24px 8%; scrollbar-width:thin}
+article {margin-bottom:32px; white-space:pre-wrap}
+article strong {display:block; margin-bottom:8px; font-weight:600}
+article.user {margin-inline-start:auto; width:fit-content; max-width:88%; padding:12px 16px; background:var(--line); border-radius:20px}
+article small {display:block; margin-top:8px}
+#compose {margin:16px 24px 0; padding:12px; padding-inline-start:20px; border-radius:24px; border:1px solid var(--edge); background:var(--field); align-items:flex-end}
+#compose:focus-within {border-color:var(--ink)}
+textarea {resize:none; flex:1 1 8rem; min-height:48px; max-height:10rem; padding:12px 0; outline:none!important}
+textarea::placeholder {color:var(--soft)}
+#send,#stop {background:var(--ink); color:var(--bg); margin-inline-start:auto}
+#send {padding:0; border-radius:50%}
+#send:disabled {opacity:.8}
+#send svg {width:24px; height:24px; stroke-width:2}
+#hint {font-size:.875rem; text-align:center; margin:12px 16px 20px}
+.error:not(:empty) {padding:16px 24px; color:var(--ink); white-space:pre-wrap}
+aside .bar {justify-content:space-between}
+#share {border:none; padding:0; margin-inline-start:auto; border-radius:16px}
+#share span {background:var(--track); border-radius:32px; padding:4px; width:48px; display:flex}
+#share span::after {content:''; width:20px; height:20px; border-radius:50%; background:white; transition:transform 180ms}
+#share[aria-checked=true] span {background:var(--ink)}
+#share[aria-checked=true] span::after {background:var(--bg); transform:translateX(20px)}
+[dir=rtl] #share[aria-checked=true] span::after {transform:translateX(-20px)}
+#pair {margin:auto; width:100%; text-align:center; padding:24px}
+aside:has(#share[aria-checked="true"]) #art, :has(> #share[aria-checked="true"]) ~ * #art {display:none !important}
+#art {width:100%; max-width:208px; height:auto; display:block; margin:0 auto 16px}
+#qr {display:block; width:min(100%,224px); aspect-ratio:1; margin:0 auto 24px; padding:8px; background:white; border-radius:16px}
+#pair p {margin-top:8px}
+details {margin-top:16px}
+summary {justify-content:center; border-radius:12px; gap:8px; list-style:none}
+summary::-webkit-details-marker {display:none}
+details[open] summary svg {transform:rotate(180deg)}
+details label {display:block; text-align:start; margin-top:12px; color:var(--soft)}
+details input {color:var(--ink); margin-top:4px}
+details button,#retryQR {margin:16px auto}
+#network {margin:0 24px 16px; justify-content:center}
+footer {border-top:1px solid var(--line); padding:24px}
+footer .row {font-weight:550; gap:8px; margin-bottom:8px}
+footer p {font-size:.9375rem}
+@media(max-width:58rem){
+  body {padding:0 16px 16px}
+  main {grid-template-columns:100%; gap:16px}
+  section {min-height:max(30rem,calc(100dvh - 112px))}
+  aside {min-height:32rem}
+  #pair,footer {max-width:32rem; margin:auto}
+  footer {margin-block:0; width:100%}
+}
+@media(max-width:36rem){
+  body {padding:0 8px 8px}
+  header {padding:12px 8px; min-height:72px; gap:8px}
+  h1 {font-size:1.25rem; gap:8px!important}
+  #logo {width:28px}
+  .bar,#custom {padding:12px 16px; gap:4px}
+  #models {padding-inline-start:8px; border:0}
+  #compose {margin:8px; padding:8px 12px}
+  #hint {margin:4px 12px 12px}
+  #pair,footer,#intro,#log {padding:16px}
+}
+@media(prefers-reduced-motion:reduce){*::after {transition:none!important}}
+</style>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0">
+  <symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-1 5M20 5v6h-6"/></symbol>
+</svg>
+<header class="row">
+  <h1 class="row"><svg id="logo" viewBox="0 0 36 36"><path d="M3 16v6M9 10v17M15 4v27M21 8v17M27 12v8M33 15v2"/></svg>Phonent</h1>
+  <button id="clear"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg><span data-t="new"></span></button>
+</header>
+<p class="error" id="failure" role="alert"></p>
+<main>
+  <section aria-labelledby="headline">
+    <div class="bar row">
+      <label class="picker" id="servers">
+        <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="3"/><path d="M12 17v4M8 21h8"/></svg>
+        <span></span><select id="server"></select><svg><use href="#down"/></svg>
+      </label>
+      <label class="picker" id="models">
+        <svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg>
+        <span></span><select id="model"></select><svg><use href="#down"/></svg>
+      </label>
+    </div>
+    <form id="custom" class="row" hidden>
+      <label><span data-t="local"></span><input required type="url" dir="ltr" id="base" placeholder="http://127.0.0.1:1919/v1"></label>
+      <button data-t="add"></button><button type="button" id="cancel" data-t="cancel"></button>
+    </form>
+    <div id="intro">
+      <svg id="wave" viewBox="0 0 360 112" aria-hidden="true"></svg>
+      <h2 id="headline"></h2><p id="sub"></p>
+      <button id="again" hidden><svg><use href="#refresh"/></svg><span data-t="again"></span></button>
+    </div>
+    <div id="log" role="log" tabindex="0" hidden></div>
+    <p id="chatError" class="error" role="alert"></p>
+    <form class="row" id="compose">
+      <textarea id="prompt" dir="auto" rows="1" autocomplete="off" spellcheck="false"></textarea>
+      <button id="send" disabled><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+      <button type="button" id="stop" hidden><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg><span data-t="stop"></span></button>
+    </form>
+    <p id="hint" data-t="hint"></p>
+  </section>
+  <aside aria-labelledby="your">
+    <div class="bar row">
+      <h2 class="row"><svg><use href="#phone"/></svg><span id="your" data-t="your"></span></h2>
+      <button id="share" role="switch" aria-checked="false" disabled><span></span></button>
+    </div>
+    <div id="pair">
+      <svg id="art" viewBox="0 0 208 168" aria-hidden="true">
+        <g stroke-width="1"><circle cx="104" cy="84" r="58" opacity=".18"/><circle cx="104" cy="84" r="76" opacity=".27" stroke-dasharray="2 6"/>
+        <path d="M29 53h10m-5-5v10m123 67h14m-7-7v14M49 137h6m-3-3v6m112-98h6m-3-3v6"/></g>
+        <g transform="rotate(12 104 84)" stroke-width="2"><rect x="76" y="35" width="56" height="98" rx="11" fill="var(--field)"/>
+        <path d="M98 43h12M97 125h14M90 79q14-12 28 0m-23 6q9-8 18 0m-13 6q4-4 8 0"/><circle cx="104" cy="96" r="1"/></g>
+      </svg>
+      <img id="qr" hidden alt="QR"><button id="retryQR" hidden data-t="retryQR"></button>
+      <div aria-live="polite"><h3 id="status"></h3><p id="info"></p></div>
+      <details id="manual" hidden>
+        <summary><span data-t="manual"></span><svg><use href="#down"/></svg></summary>
+        <label><span data-t="address"></span><input id="address" dir="ltr" readonly></label>
+        <label><span data-t="key"></span><input id="key" dir="ltr" readonly></label>
+        <button id="rotate"><svg><use href="#refresh"/></svg><span data-t="rotate"></span></button>
+      </details>
+    </div>
+    <label class="picker" id="network" hidden><span></span><select id="ip"></select><svg><use href="#down"/></svg></label>
+    <footer>
+      <div class="row"><svg viewBox="0 0 24 24"><path d="M12 2q4 3 9 3v6q0 7-9 11-9-4-9-11V5q5 0 9-3Z"/><path d="M12 8v5m0 3v.2"/></svg><span data-t="home"></span></div>
+      <p data-t="warning"></p>
+    </footer>
+  </aside>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const lang = navigator.language.split('-')[0];
+const index = Math.max(0, ['en','fr','ar','es'].indexOf(lang));
+document.documentElement.lang = index ? lang : 'en';
+document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+const words = {
+  new:'New chat|Nouvelle discussion|محادثة جديدة|Nuevo chat',
+  erase:'Clear this conversation?|Effacer cette discussion ?|مسح هذه المحادثة؟|¿Borrar esta conversación?',
+  server:'Server|Serveur|الخادم|Servidor', model:'Model|Modèle|النموذج|Modelo',
+  local:'Local server URL|URL du serveur local|عنوان الخادم المحلي|URL del servidor local',
+  add:'Add server|Ajouter un serveur|إضافة خادم|Añadir servidor', cancel:'Cancel|Annuler|إلغاء|Cancelar',
+  again:'Look again|Rechercher|البحث مجددًا|Volver a buscar',
+  finding:'Looking for models…|Recherche de modèles…|جارٍ البحث عن النماذج…|Buscando modelos…',
+  missing:'No model server found|Aucun serveur de modèles trouvé|لم يُعثر على خادم نماذج|No se encontró ningún servidor',
+  install:'Install or open LM Studio, download a model, then start the local server in Developer.|Installez ou ouvrez LM Studio, téléchargez un modèle et démarrez le serveur local dans Developer.|ثبّت LM Studio أو افتحه، ونزّل نموذجًا ثم شغّل الخادم المحلي من Developer.|Instala o abre LM Studio, descarga un modelo e inicia el servidor local en Developer.',
+  down:'Model server stopped|Serveur de modèles arrêté|توقّف خادم النماذج|Servidor detenido',
+  restart:'Restart the server or choose another model.|Redémarrez le serveur ou choisissez un autre modèle.|أعد تشغيل الخادم أو اختر نموذجًا آخر.|Reinicia el servidor o elige otro modelo.',
+  choose:'Choose a model|Choisissez un modèle|اختر نموذجًا|Elige un modelo',
+  load:'Load a model in your server, then select it above.|Chargez un modèle sur le serveur puis sélectionnez-le ci-dessus.|حمّل نموذجًا في الخادم ثم اختره أعلاه.|Carga un modelo en el servidor y selecciónalo arriba.',
+  hello:'What’s on your mind?|À quoi pensez-vous ?|بم تفكر؟|¿Qué tienes en mente?',
+  intro:'Chat with a model running on this computer.|Discutez avec un modèle sur cet ordinateur.|تحدث مع نموذج يعمل على هذا الحاسوب.|Habla con un modelo en este equipo.',
+  prompt:'Write a message…|Écrivez un message…|اكتب رسالة…|Escribe un mensaje…',
+  send:'Send|Envoyer|إرسال|Enviar', stop:'Stop|Arrêter|إيقاف|Detener', stopped:'Stopped|Arrêté|توقّف|Detenido',
+  hint:'Enter to send · Shift + Enter for a new line|Entrée pour envoyer · Maj + Entrée pour une nouvelle ligne|Enter للإرسال · Shift + Enter لسطر جديد|Intro para enviar · Mayús + Intro para otra línea',
+  your:'Your phone|Votre téléphone|هاتفك|Tu teléfono', share:'Share model with phone|Partager le modèle avec le téléphone|مشاركة النموذج مع الهاتف|Compartir el modelo con el teléfono',
+  off:'Sharing is off|Partage désactivé|المشاركة متوقفة|No se está compartiendo',
+  explain:'Turn on sharing to use this model on your phone.|Activez le partage pour utiliser ce modèle sur votre téléphone.|فعّل المشاركة لاستخدام هذا النموذج على هاتفك.|Activa el uso compartido para usar este modelo en tu teléfono.',
+  wait:'Waiting for your phone|En attente du téléphone|بانتظار هاتفك|Esperando tu teléfono',
+  scan:'Scan it with your phone’s camera, then tap Connect. Not connecting? Allow this port in your firewall.|Scannez-le avec l’appareil photo du téléphone, puis touchez Connecter. Pas de connexion ? Autorisez ce port dans le pare-feu.|امسحه بكاميرا هاتفك ثم اضغط على اتصال. لا يتصل؟ اسمح بهذا المنفذ في جدار الحماية.|Escanéalo con la cámara del teléfono y toca Conectar. ¿No conecta? Permite este puerto en el cortafuegos.',
+  connected:'Your phone is connected|Votre téléphone est connecté|هاتفك متصل|Tu teléfono está conectado',
+  seen:'Last seen|Dernière activité|آخر نشاط|Última actividad',
+  retryQR:'Reload QR code|Recharger le code QR|إعادة تحميل رمز QR|Recargar código QR',
+  manual:'Type it in instead|Saisir manuellement|إدخال يدوي|Introducir a mano',
+  address:'Address|Adresse|العنوان|Dirección', key:'Key|Clé|المفتاح|Clave', rotate:'New key|Nouvelle clé|مفتاح جديد|Nueva clave',
+  revoke:'Replace the key? The old one will stop working immediately.|Remplacer la clé ? L’ancienne cessera de fonctionner immédiatement.|استبدال المفتاح؟ سيتوقف المفتاح القديم فورًا.|¿Cambiar la clave? La anterior dejará de funcionar de inmediato.',
+  home:'Home network only|Réseau domestique uniquement|للشبكة المنزلية فقط|Solo en tu red doméstica',
+  warning:'The connection is not encrypted. Anyone with the code can use the model, but cannot access your files.|La connexion n’est pas chiffrée. Le code donne accès au modèle, mais pas à vos fichiers.|الاتصال غير مشفّر. يمكن لمن لديه الرمز استخدام النموذج دون الوصول إلى ملفاتك.|La conexión no está cifrada. Quien tenga el código puede usar el modelo, pero no acceder a tus archivos.',
+  offline:'Cannot reach Phonent. Restart it and reopen this window.|Phonent inaccessible. Redémarrez Phonent et rouvrez cette fenêtre.|تعذّر الاتصال بـ Phonent. أعد تشغيله وافتح النافذة مجددًا.|No se puede contactar con Phonent. Reinícialo y vuelve a abrir esta ventana.',
+  failed:'No complete reply. Check the model server and try again.|Réponse incomplète. Vérifiez le serveur et réessayez.|الرد غير مكتمل. تحقق من الخادم وحاول مجددًا.|Respuesta incompleta. Comprueba el servidor y vuelve a intentarlo.'
+};
+const t = key => words[key].split('|')[index];
+function text(node, value) { if(node.textContent !== value) node.textContent = value }
+document.querySelectorAll('[data-t]').forEach(el => text(el,t(el.dataset.t)));
+for(const id of ['server','model','share','send','prompt','log','ip']) {
+  const name = t(({log:'new',ip:'address'})[id] || id);
+  $(id).setAttribute('aria-label',name);
+  $(id).title = name;
+}
+$('prompt').placeholder = t('prompt');
+$('qr').alt = t('scan');
+// A bundle of crossing sine curves, tapered at both ends.
+for(let i=0;i<32;i++) {
+  const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+  let d = 'M0 56';
+  for(let x=2;x<=360;x+=2) {
+    const u = x/360, a = i/31;
+    const y = 56 + Math.sin(Math.PI*u)**2 * (42*Math.sin(15*u-3*a-1)+11*Math.cos(23*u+4*a));
+    d += `L${x} ${y.toFixed(2)}`;
+  }
+  path.setAttribute('d',d);
+  path.setAttribute('opacity',.16+i/58);
+  $('wave').append(path);
+}
+
+async function api(route, body, signal) {
+  const response = await fetch('/api/'+route, {
+    method:body ? 'POST':'GET', headers:{'X-Phonent':'__TOKEN__','Content-Type':'application/json'},
+    body:JSON.stringify(body), cache:'no-store', mode:'same-origin', redirect:'error', signal
+  });
+  if(!response.ok) {
+    const data = await response.json().catch(()=>null);
+    throw new Error(data?.error?.message || data?.error || t(route==='chat'?'failed':'offline'));
+  }
+  return response;
+}
+let state, ready=false, wasReady=false, busy=false, polling=false, revision=0, stream;
+let messages=[], qrURL, qrVersion=0, actionError='';
+async function loadQR() {
+  const version = ++qrVersion;
+  if(qrURL) URL.revokeObjectURL(qrURL);
+  $('qr').hidden = $('retryQR').hidden = true;
+  $('qr').removeAttribute('src');
+  if(!state?.sharing || !state.link) return;
+  try {
+    const image = await (await api('qr')).blob();
+    if(version !== qrVersion) return;
+    qrURL = URL.createObjectURL(image);
+    $('qr').src = qrURL;
+    await $('qr').decode();
+    if(version === qrVersion) $('qr').hidden=false;
+  } catch { if(version === qrVersion) $('retryQR').hidden=false }
+}
+$('retryQR').onclick = loadQR;
+function picker(id, entries, value) {
+  const el = $(id);
+  if(!entries.some(([v])=>v===value)) entries.unshift(['',t(id==='ip'?'address':id)]);
+  const signature=JSON.stringify(entries);
+  if(el.signature !== signature) {
+    el.replaceChildren(...entries.map(([v,name])=>new Option(name,v)));
+    el.signature=signature;
+  }
+  if(el.value !== value) el.value=value || '';
+  text(el.previousElementSibling,el.selectedOptions[0]?.text || '');
+}
+function controls() {
+  $('send').disabled = !ready || busy || !$('prompt').value.trim();
+  $('send').hidden = !!stream;
+  $('stop').hidden = !stream;
+  $('clear').disabled = !!stream;
+  $('server').disabled = busy || !!stream;
+  $('model').disabled = busy || !!stream || !$('model').value && $('model').length<2;
+  $('share').disabled = busy || (!ready && !state?.sharing);
+  $('ip').disabled = $('rotate').disabled = busy;
+  $('again').disabled = busy;
+}
+function render(next) {
+  const prev=state;
+  state=next;
+  const {servers=[],server,model,sharing=false,addresses=[],address,link,seen}=next || {};
+  const current=servers.find(s=>s.base===server) || servers[0];
+  ready=!!(current && current.base===server && current.models.includes(model));
+  wasReady ||= ready;
+  picker('server',[...servers.map(s=>[s.base,s.name]),['custom',t('add')]],current?.base);
+  picker('model',(current?.models||[]).map(m=>[m,m]),ready?model:null);
+  const ip=address && new URL(address).hostname;
+  picker('ip',addresses.map(a=>[a,a]),ip || addresses[0]);
+  $('network').hidden=addresses.length<2;
+  const [title,desc] = !next ? ['down','offline'] : ready ? ['hello','intro'] : wasReady ? ['down','restart'] :
+    !servers.length ? ['missing','install'] : ['choose','load'];
+  text($('headline'),t(title)); text($('sub'),t(desc));
+  $('intro').hidden=ready && messages.length>0;
+  $('again').hidden=ready;
+  text($('failure'),[next?.error,actionError].filter(Boolean).join(' '));
+  $('share').setAttribute('aria-checked',String(sharing));
+  $('art').hidden=sharing;
+  const connected=sharing && seen?.time;
+  text($('status'),t(!next?'offline':!sharing?'off':connected?'connected':'wait'));
+  text($('info'),connected ? t('seen')+' · '+new Date(seen.time*1000).toLocaleString() :
+    !next?'':t(sharing?'scan':ready?'explain':'choose'));
+  $('manual').hidden=!sharing;
+  if(!sharing) $('manual').open=false;
+  for(const id of ['address','key']) {
+    const value=sharing ? next[id] || '' : '';
+    if($(id).value!==value) $(id).value=value;
+  }
+  if(prev?.link!==link || prev?.sharing!==sharing) loadQR();
+  controls();
+}
+async function poll(force=false) {
+  if(busy || polling) return;
+  polling=true;
+  const stamp=revision;
+  try {
+    const next=await (await api('state')).json();
+    if(stamp===revision && (force || JSON.stringify(state)!==JSON.stringify(next))) render(next);
+  } catch { if(stamp===revision && state!==null) render(null) }
+  finally { polling=false }
+}
+async function change(route,body) {
+  if(busy) return;
+  revision++; busy=true; controls(); actionError='';
+  try {
+    render(await (await api(route,body)).json());
+    if(route==='custom') $('custom').hidden=true;
+  } catch(e) {
+    actionError=e instanceof TypeError?t('offline'):e.message;
+    render(state);
+  } finally { busy=false; controls() }
+}
+$('again').onclick=()=>{actionError=''; poll(true)};
+$('server').onchange=()=>{
+  const base=$('server').value;
+  if(base==='custom') {
+    render(state); $('custom').hidden=false; $('base').focus(); return;
+  }
+  const server=state.servers.find(s=>s.base===base);
+  if(server) change('choose',{server:base,model:server.models[0] || null});
+};
+$('model').onchange=()=>{if($('model').value) change('choose',{server:$('server').value,model:$('model').value})};
+$('custom').onsubmit=e=>{e.preventDefault(); change('custom',{base:$('base').value})};
+$('cancel').onclick=()=>{$('custom').hidden=true; $('server').focus()};
+$('ip').onchange=()=>change('address',{address:$('ip').value});
+$('share').onclick=()=>change('share',{on:!state.sharing});
+$('rotate').onclick=()=>{if(confirm(t('revoke'))) change('key',{})};
+for(const id of ['address','key']) $(id).onclick=e=>e.target.select();
+
+async function readReply(response,append) {
+  const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer='',finished=false;
+  try {
+    while(true) {
+      const {done,value}=await reader.read();
+      buffer+=value || '';
+      const lines=buffer.split('\n');
+      buffer=done?'':lines.pop();
+      for(const line of lines) {
+        if(!line.startsWith('data:')) continue;
+        const data=line.slice(5).trim();
+        if(data==='[DONE]') return;
+        if(!data) continue;
+        const chunk=JSON.parse(data);
+        if(chunk.error) throw new Error(t('failed'));
+        const choice=chunk.choices?.[0];
+        if(typeof choice?.delta?.content==='string') append(choice.delta.content);
+        if(choice?.finish_reason) finished=true;
+      }
+      if(done) {
+        if(!finished) throw new Error(t('failed'));
+        return;
+      }
+    }
+  } finally { reader.cancel().catch(()=>{}) }
+}
+const input=$('prompt'), log=$('log');
+function resize() {
+  input.style.height='auto'; input.style.height=input.scrollHeight+'px'; controls();
+}
+input.oninput=resize;
+input.onkeydown=e=>{
+  if(e.key==='Enter' && !e.shiftKey && !e.isComposing) {
+    e.preventDefault(); if(!stream) $('compose').requestSubmit();
+  }
+};
+$('clear').onclick=()=>{
+  if((messages.length || input.value) && !confirm(t('erase'))) return;
+  messages=[]; log.replaceChildren(); log.hidden=true;
+  $('intro').hidden=false; text($('chatError'),''); input.value=''; resize(); input.focus();
+};
+$('stop').onclick=()=>stream?.abort();
+$('compose').onsubmit=async e=>{
+  e.preventDefault();
+  if(stream || $('send').disabled) return;
+  stream=new AbortController();
+  const content=input.value.trim();
+  messages.push({role:'user',content});
+  input.value=''; resize(); input.focus();
+  $('intro').hidden=true; log.hidden=false; text($('chatError'),'');
+  const user=document.createElement('article'), reply=document.createElement('article');
+  user.className='user'; user.dir='auto'; text(user,content);
+  const name=document.createElement('strong'), output=document.createElement('div');
+  output.dir='auto'; text(name,state.model); text(output,'…');
+  reply.append(name,output); log.append(user,reply); log.scrollTop=log.scrollHeight;
+  let answer='';
+  try {
+    const response=await api('chat',{messages},stream.signal);
+    await readReply(response,part=>{
+      const follow=log.scrollHeight-log.scrollTop-log.clientHeight<64;
+      answer+=part; text(output,answer);
+      if(follow) log.scrollTop=log.scrollHeight;
+    });
+    if(!answer) throw new Error(t('failed'));
+  } catch(err) {
+    if(stream.signal.aborted) {
+      const note=document.createElement('small'); text(note,t('stopped')); reply.append(note);
+    } else text($('chatError'),t('failed')+(err.message===t('failed')?'':' '+err.message));
+  } finally {
+    if(answer) messages.push({role:'assistant',content:answer});
+    else text(output,'');
+    stream=null; controls();
+  }
+};
+text($('headline'),t('finding'));
+controls(); poll(); setInterval(poll,2000);
+</script>
+</body>
+</html>

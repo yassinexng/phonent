@@ -40,6 +40,7 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
     private var steps = ""
     private var panel: Panel? = null
     private var buttons: View? = null
+    private var retryOnPhone = false
     private var atEnd = true
 
     val view: View = ui.column().apply {
@@ -63,7 +64,7 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
 
     init {
         input.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(e: Editable) = face()
+            override fun afterTextChanged(e: Editable) { if (e.isBlank()) quoted = false; face() }
             override fun beforeTextChanged(s: CharSequence, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence, a: Int, b: Int, c: Int) {}
         })
@@ -96,8 +97,9 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
     }
 
     /** The round button speaks, sends or stops, depending on what makes sense now. */
+    private val working get() = main.brain.busy && main.asked === this
     fun face() {
-        val (icon, says) = when { main.brain.busy -> R.drawable.i_stop to "Stop"; input.text.isBlank() && file == null -> R.drawable.i_mic to "Speak"; else -> R.drawable.i_send to "Send" }
+        val (icon, says) = when { working -> R.drawable.i_stop to "Stop"; input.text.isBlank() && file == null -> R.drawable.i_mic to "Speak"; else -> R.drawable.i_send to "Send" }
         if (go.contentDescription == Words.say(says)) return
         go.contentDescription = Words.say(says)
         go.setImageResource(icon)
@@ -105,11 +107,13 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
         go.animate().scaleX(1f).scaleY(1f).setDuration(180)
     }
     private fun press() {
-        if (main.brain.busy) main.brain.stop()
+        if (working) main.brain.stop()
         else if (input.text.isBlank() && file == null) main.speak()
         else send(input.text.toString().trim().ifEmpty { Words.say(if (Media.kind(main, file!!) in listOf("image", "video", "audio")) "What is this?" else "Summarise this document") })
     }
 
+    /** The text came from another app, so it is not taken as the person's own command. */
+    var quoted = false
     fun draft(text: String) { input.setText(text); input.setSelection(input.text.length); input.requestFocus() }
     fun hold(uri: Uri?) {
         file = uri
@@ -124,13 +128,18 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
     }
 
     fun send(text: String) {
-        if (main.brain.busy) return
+        if (main.brain.busy) {
+            // Never lose what was typed or said, and never stop another chat's work by surprise.
+            if (input.text.toString() != text) input.setText(text)
+            return main.toast("I'm still working on something else. Try again in a moment.")
+        }
         val sent = file
+        val from = quoted
         hold(null)
         input.setText("")
         begin()
         note("me", text)
-        main.brain.ask(text, sent, main)
+        main.brain.ask(text, sent, main, from)
         face()
     }
     fun hear(pieces: List<ByteArray>) { begin(); main.brain.hear(pieces, main); face() }
@@ -158,7 +167,13 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
         chat.save(main)
         face()
         title.text = chat.title.ifEmpty { Words.say("New chat") }
-        offer()
+        if (retryOnPhone) {
+            retryOnPhone = false
+            val question = chat.lines.lastOrNull { it.kind == "me" }
+            if (question != null) buttons = choices("Answer on this phone instead" to {
+                if (!main.brain.busy) { begin(); main.brain.onPhone(question.text, main); face() }
+            })
+        } else offer()
         toEnd()
     }
 
@@ -191,7 +206,7 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
         // At most one redraw a frame, however fast the words come.
         if (bubble.tag == line) return
         bubble.tag = line
-        bubble.postOnAnimation { bubble.tag = null; if (bubble.parent === list) { bubble.text = Words.say(line.text); toEnd() } }
+        bubble.postOnAnimation { bubble.tag = null; if (bubble.parent === list) { bubble.text = ui.answer(Words.say(line.text)); toEnd() } }
     }
     fun unsay() { streaming?.let { (line, view) -> chat.lines.remove(line); list.removeView(view) }; streaming = null }
     fun note(kind: String, text: String) {
@@ -207,7 +222,7 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
         list.findViewWithTag<View>("starters")?.let(list::removeView)
         if (!fresh && line.thought.isNotEmpty() && on(Options.thinking)) place(Panel(line.thought.replace("**", "")).view, false, false)
         val v: View = when (line.kind) {
-            "me", "it" -> ui.plain(if (line.kind == "it") Words.say(line.text) else line.text, 16f, if (line.kind == "me") look.onAccent else look.text).apply {
+            "me", "it" -> ui.plain(if (line.kind == "it") ui.answer(Words.say(line.text)) else line.text, 16f, if (line.kind == "me") look.onAccent else look.text).apply {
                 background = ui.glass(22, if (line.kind == "me") Glass.Kind.SOLID else Glass.Kind.PANE)
                 setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12))
                 textDirection = View.TEXT_DIRECTION_FIRST_STRONG
@@ -289,11 +304,17 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
 
     // Questions
 
+    fun computerOffline() {
+        reply(Computer.unavailable)
+        retryOnPhone = true
+    }
+
     /** Buttons under the last line that go away once one is used. */
-    fun choices(vararg options: Pair<String, () -> Unit>) {
+    fun choices(vararg options: Pair<String, () -> Unit>): View {
         val box = ui.column()
         options.forEachIndexed { i, (name, action) -> box.addView(ui.button(name, i == 0) { list.removeView(box); action() }, ui.size(-2, bottom = 8)) }
         place(box, false, true)
+        return box
     }
     fun confirm(question: String, yes: String, answer: (Boolean) -> Unit) {
         reply(question)
@@ -314,6 +335,11 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
         reply("Turn on Phonent once in the accessibility settings, and I press Send for you from then on.")
         streaming = null
         choices("Turn it on" to { main.go(Sender.settings()) })
+    }
+    fun askPlan(person: People.Person, text: String, at: Long, later: () -> Unit, no: () -> Unit, alone: () -> Unit) {
+        reply("Send this to ${person.name} (${person.number}) on WhatsApp ${Reminders.say(at)} (${android.text.format.DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), 60_000)})?\n\n$text")
+        streaming = null
+        choices("Send by itself, approve now" to alone, "Ask me again then" to later, "Don't send" to no)
     }
     fun askSend(person: People.Person, text: String, answer: (Boolean) -> Unit) {
         reply("Send this to ${person.name} (${person.number}) on WhatsApp?\n\n$text")

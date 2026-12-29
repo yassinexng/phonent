@@ -41,6 +41,7 @@ object Reminders {
     @Synchronized fun cancel(c: Context, id: Int) {
         c.getSystemService(AlarmManager::class.java).cancel(intent(c, "ring", id))
         save(c, all(c).filterNot { it.id == id })
+        approvals(c).edit().remove(id.toString()).commit()
     }
     private fun schedule(c: Context, item: Item) =
         c.getSystemService(AlarmManager::class.java).setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.at, intent(c, "ring", item.id))
@@ -49,8 +50,38 @@ object Reminders {
     private fun intent(c: Context, what: String, id: Int) = PendingIntent.getBroadcast(c, id,
         Intent(c, ReminderReceiver::class.java).setAction(what).putExtra("id", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
+    // Approval with the phone's lock covers exactly this person, text and time. It never goes into a backup.
+    private fun approvals(c: Context) = c.getSharedPreferences("approved", 0)
+    private fun seal(i: Item) = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(JSONArray(listOf(i.id, i.at, i.person, i.number, i.text)).toString().toByteArray()).joinToString("") { "%02x".format(it) }
+    fun approve(c: Context, item: Item) { approvals(c).edit().putString(item.id.toString(), seal(item)).commit() }
+    fun approved(c: Context, item: Item) = item.person.isNotEmpty() && approvals(c).getString(item.id.toString(), null) == seal(item)
+    /** An approval works once, and only on time. */
+    internal fun useApproval(c: Context, item: Item, now: Long = System.currentTimeMillis()): Boolean {
+        val good = approved(c, item) && now - item.at in -60_000..300_000
+        approvals(c).edit().remove(item.id.toString()).commit()
+        return good
+    }
+
     fun ring(c: Context, id: Int) {
         val item = all(c).firstOrNull { it.id == id } ?: return
+        if (item.person.isEmpty() || !useApproval(c, item)) return show(c, item)
+        val going = Sender.alone(People.Person(item.person, item.number), item.text) { sent ->
+            // The log writes to a file, so it leaves the main thread.
+            kotlin.concurrent.thread { ActionLog(c).track("send_whatsapp", ActionLog.Source.AUTOMATION) { if (sent) "Sent" else "Failed" } }
+            if (sent) { cancel(c, id); told(c, item) } else show(c, item)
+        }
+        if (!going) show(c, item)
+    }
+
+    private fun told(c: Context, item: Item) {
+        val manager = c.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel("reminders", "Reminders", NotificationManager.IMPORTANCE_HIGH))
+        manager.notify(item.id, Notification.Builder(c, "reminders").setSmallIcon(R.drawable.i_chat).setContentTitle("Sent to ${item.person} on WhatsApp").setContentText(item.text).setAutoCancel(true).build())
+    }
+
+    private fun show(c: Context, item: Item) {
+        val id = item.id
         val manager = c.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("reminders", "Reminders", NotificationManager.IMPORTANCE_HIGH))
         val open = PendingIntent.getActivity(c, id, Intent(c, MainActivity::class.java).setAction("seen").putExtra("id", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

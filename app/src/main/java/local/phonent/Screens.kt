@@ -1,7 +1,7 @@
 package local.phonent
 
 import android.app.DatePickerDialog
-import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -35,7 +35,16 @@ object Screens {
         val body = column().apply { setPadding(0, dp(8), 0, dp(24)) }
         body.addView(row(text(if (name.isEmpty()) "Hi there" else "Hi, $name", 30f, bold = true).apply { layoutParams = size(0, weight = 1f); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, avatar(m, 48) { m.open { profile(m) } }))
         body.addView(grid(m), size(-1, top = 20))
-        val chats = Chat.list(m)
+        history(m, body, { Chat.list(m, 8) }) { recent(m, body, it) }
+        enter(body)
+        FrameLayout(m).apply {
+            addView(scroll(body).apply { setPadding(dp(16), 0, dp(16), dp(96)) }, FrameLayout.LayoutParams(-1, -1))
+            addView(bar(m), FrameLayout.LayoutParams(-1, dp(72), Gravity.BOTTOM).apply { setMargins(dp(16), 0, dp(16), dp(12)) })
+            Guide.once(m, this, "home", "The four cards are what I remember for you. Tap + to type, or the microphone to talk.")
+        }
+    }
+
+    private fun Ui.recent(m: MainActivity, body: LinearLayout, chats: List<Chat.Entry>) {
         if (chats.isEmpty()) {
             body.addView(heading("Try this"), size(-1, top = 28, bottom = 12))
             for ((s, i) in listOf("Turn on the flashlight" to R.drawable.i_star, "Remind me to stretch in 20 minutes" to R.drawable.i_bell, "Make me a water tracker app" to R.drawable.i_apps))
@@ -47,14 +56,8 @@ object Screens {
                 // Whole cards only: as many as fit side by side.
                 val room = minOf(m.resources.configuration.screenWidthDp, MainActivity.WIDE) - 32
                 val wide = if (room >= 560) (room - 30) / 4 else (room - 10) / 2
-                addView(row().apply { gravity = Gravity.TOP; chats.take(8).forEach { c -> addView(chatCard(m, c), size(wide, 132, end = 10)) } })
+                addView(row().apply { gravity = Gravity.TOP; chats.forEach { c -> addView(ChatCard(m).bind(c), size(wide, 132, end = 10)) } })
             }, size(-1, top = 4))
-        }
-        enter(body)
-        FrameLayout(m).apply {
-            addView(scroll(body).apply { setPadding(dp(16), 0, dp(16), dp(96)) }, FrameLayout.LayoutParams(-1, -1))
-            addView(bar(m), FrameLayout.LayoutParams(-1, dp(72), Gravity.BOTTOM).apply { setMargins(dp(16), 0, dp(16), dp(12)) })
-            Guide.once(m, this, "home", "The four cards are what I remember for you. Tap + to type, or the microphone to talk.")
         }
     }
 
@@ -92,46 +95,133 @@ object Screens {
         }
     }
 
-    private fun Ui.chatCard(m: MainActivity, c: Chat) = tap(card(
-        plain(c.title.ifEmpty { "Chat" }, 16f, bold = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END },
-        text(c.lines.lastOrNull { it.kind == "it" || it.kind == "done" }?.text.orEmpty(), 14f, look.soft).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; layoutParams = size(-1, top = 6) },
-    )) { m.chat(c) }
+    private const val unreadable = "This chat can't be read"
 
-    fun chats(m: MainActivity): View = m.ui.run {
-        val list = column()
-        val all = Chat.list(m)
-        if (all.isNotEmpty()) list.addView(item(R.drawable.i_search, "Search all chats") { m.open { search(m, null) } }, size(-1, bottom = 8))
-        if (all.isEmpty()) list.addView(text("Your conversations will appear here.", color = look.soft))
-        all.forEach { c -> list.addView(chatCard(m, c).apply { setOnLongClickListener { remove(m, c); true } }, size(-1, bottom = 8)) }
-        if (all.isNotEmpty()) list.addView(text("Hold a conversation to delete it.", 14f, look.soft), size(-1, top = 8))
-        page(m, "Conversations", list)
+    private class ChatCard(private val m: MainActivity) {
+        private val title = m.ui.plain("", bold = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
+        private val detail = m.ui.plain("", 14f, m.ui.look.soft).apply { maxLines = 3; ellipsize = TextUtils.TruncateAt.END; layoutParams = m.ui.size(-1, top = 6) }
+        private val date = java.text.DateFormat.getDateInstance()
+        private val view = m.ui.card(title, detail).apply { tag = this@ChatCard }
+
+        fun bind(c: Chat.Entry, words: String = ""): View = m.ui.run {
+            val label = c.title?.ifEmpty { Words.say("Chat") } ?: Words.say(unreadable)
+            title.text = highlight(label, words)
+            detail.text = c.snippet?.let { highlight(it, words) } ?: (if (c.title == null) Words.say("Delete") + " · " else "") + date.format(java.util.Date(c.date))
+            view.setOnLongClickListener { remove(m, c); true }
+            tap(view) {
+                if (c.title == null) remove(m, c) else work.execute {
+                    val chat = Chat.open(m, c.id)
+                    m.runOnUiThread {
+                        if (!view.isShown || !view.isAttachedToWindow || !view.hasWindowFocus()) return@runOnUiThread
+                        if (chat == null) remove(m, c.copy(title = null)) else { m.hideKeyboard(); m.chat(chat) }
+                    }
+                }
+            }
+        }
     }
-    private fun Ui.remove(m: MainActivity, c: Chat) = sheet("Delete this conversation?", c.title, "Delete" to { Chat.delete(m, c.id); m.refresh() }, "Keep it" to {})
+
+    private fun highlight(value: String, words: String): CharSequence {
+        if (words.isEmpty()) return value
+        val at = value.indexOf(words, ignoreCase = true)
+        if (at < 0) return value
+        return android.text.SpannableString(value).apply {
+            setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), at, at + words.length, 0)
+            setSpan(android.text.style.UnderlineSpan(), at, at + words.length, 0)
+        }
+    }
+
+    private fun Ui.remove(m: MainActivity, c: Chat.Entry) = sheet(if (c.title == null) unreadable else "Delete this conversation?",
+        c.title ?: java.text.DateFormat.getDateTimeInstance().format(java.util.Date(c.date)), "Delete" to {
+            if (Chat.delete(m, c.id)) m.refresh() else m.toast("Couldn't delete this chat. Try again.")
+        }, "Keep it" to {})
+
+    private fun history(m: MainActivity, view: View, read: () -> List<Chat.Entry>, show: (List<Chat.Entry>) -> Unit) = work.submit {
+        val rows = try { read() } catch (_: java.io.IOException) { null }
+        view.post {
+            if (view.isAttachedToWindow) {
+                if (rows == null) m.toast("Couldn't list chats. Try again.") else show(rows)
+            }
+        }
+    }
+
+    fun chats(m: MainActivity): View = historyPage(m, false)
+
+    private fun historyPage(m: MainActivity, searching: Boolean): View = m.ui.run {
+        val name = if (searching) "Search all chats" else "Conversations"
+        val box = if (searching) field("", name) else null
+        val status = text("", color = look.soft).apply { visibility = View.GONE }
+        val list = android.widget.ListView(m).apply {
+            divider = android.graphics.drawable.ColorDrawable(0); dividerHeight = dp(8)
+            selector = android.graphics.drawable.ColorDrawable(0)
+            setPadding(0, 0, 0, dp(24)); clipToPadding = false
+            setItemsCanFocus(true)
+        }
+        var rows = emptyList<Chat.Entry>()
+        val cards = object : android.widget.BaseAdapter() {
+            override fun getCount() = rows.size
+            override fun getItem(position: Int) = rows[position]
+            override fun getItemId(position: Int) = rows[position].id
+            override fun getView(position: Int, recycled: View?, parent: android.view.ViewGroup): View =
+                ((recycled?.tag as? ChatCard) ?: ChatCard(m)).bind(rows[position], box?.text?.toString()?.trim().orEmpty())
+        }
+        list.adapter = cards
+        var job: java.util.concurrent.Future<*>? = null
+        var turn = 0
+        fun load(words: String) {
+            val mine = ++turn
+            job?.cancel(true)
+            status.visibility = View.GONE
+            rows = emptyList(); cards.notifyDataSetChanged()
+            if (searching && words.isEmpty()) return
+            job = history(m, list, { if (searching) Chat.search(m, words) else Chat.list(m) }) { result ->
+                if (turn != mine) return@history
+                rows = result; cards.notifyDataSetChanged()
+                if (rows.isEmpty()) {
+                    status.text = Words.say(if (searching) "Nothing found" else "Your conversations will appear here.")
+                    status.visibility = View.VISIBLE
+                }
+            }
+        }
+        if (box == null) load("") else box.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(e: android.text.Editable) = load(e.toString().trim())
+            override fun beforeTextChanged(s: CharSequence, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence, a: Int, b: Int, c: Int) {}
+        })
+        list.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+            override fun onViewDetachedFromWindow(v: View) { job?.cancel(true) }
+        })
+        column().apply {
+            setPadding(dp(16), dp(8), dp(16), 0)
+            addView(row(round(R.drawable.i_back, "Back", plain = true) { m.hideKeyboard(); m.goBack() }, text(name, 20f, bold = true).apply { layoutParams = size(0, weight = 1f, start = 8) }))
+            addView(box ?: item(R.drawable.i_search, "Search all chats") { m.open { search(m, null) } }, size(-1, top = 12, bottom = 8))
+            addView(status)
+            addView(list, size(-1, 0, 1f))
+            if (!searching) addView(text("Hold a conversation to delete it.", 14f, look.soft), size(-1, top = 8, bottom = 8))
+        }
+    }
 
     /** Finds words in one chat, or in all of them. */
     fun search(m: MainActivity, only: Chat?): View = m.ui.run {
+        if (only == null) return historyPage(m, true)
         val list = column()
         val found = column()
-        val box = field("", if (only == null) "Search all chats" else "Search this chat")
+        val box = field("", "Search this chat")
         list.addView(box, size(-1, bottom = 12)); list.addView(found)
-        val chats = only?.let(::listOf) ?: Chat.list(m)
         var turn = 0
         fun look(words: String) {
             val mine = ++turn
             work.execute {
-                val hits = if (words.length < 2) emptyList() else chats.flatMap { c -> c.lines.filter { it.kind in listOf("me", "it", "done") && it.text.contains(words, true) }.map { c to it } }.take(40)
+                val hits = if (words.length < 2) emptyList() else only.lines.filter { it.kind in listOf("me", "it", "done") && it.text.contains(words, true) }.take(40)
                 m.runOnUiThread {
                     if (mine != turn) return@runOnUiThread
                     found.removeAllViews()
                     if (words.length >= 2 && hits.isEmpty()) found.addView(text("Nothing found", color = look.soft))
-                    hits.forEach { (c, l) ->
+                    hits.forEach { l ->
                         val at = l.text.indexOf(words, ignoreCase = true)
                         val from = (at - 40).coerceAtLeast(0)
-                        val part = android.text.SpannableString((if (from > 0) "…" else "") + l.text.substring(from, minOf(l.text.length, at + maxOf(120, words.length))))
-                        val s = at - from + if (from > 0) 1 else 0
-                        part.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), s, s + words.length, 0)
-                        part.setSpan(android.text.style.UnderlineSpan(), s, s + words.length, 0)
-                        found.addView(tap(card(plain(c.title, 13f, look.soft), plain(part), radius = 20)) { m.hideKeyboard(); if (only != null) m.goBack() else m.chat(c) }, size(-1, bottom = 8))
+                        val part = highlight((if (from > 0) "…" else "") + l.text.substring(from, minOf(l.text.length, at + maxOf(120, words.length))), words)
+                        found.addView(tap(card(plain(only.title, 13f, look.soft), plain(part), radius = 20)) { m.hideKeyboard(); m.goBack() }, size(-1, bottom = 8))
                     }
                 }
             }
@@ -141,7 +231,7 @@ object Screens {
             override fun beforeTextChanged(s: CharSequence, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence, a: Int, b: Int, c: Int) {}
         })
-        page(m, if (only == null) "Search all chats" else "Search this chat", list)
+        page(m, "Search this chat", list)
     }
 
     /** A file inside a chat, with a preview where the phone can draw one. */
@@ -240,7 +330,7 @@ object Screens {
         val all = MiniApps.list(m)
         if (all.isEmpty()) list.addView(text("Apps you ask me to build will appear here.", color = look.soft))
         all.forEach { id -> list.addView(rounded(column(item(R.drawable.i_apps, MiniApps.title(id)) {
-            sheet(MiniApps.title(id), null, "Open" to { m.startActivity(MiniApps.intent(m, id)) }, "Add to home screen" to { MiniApps.pin(m, id) }, "Change it" to { m.chat(draft = "Change my ${MiniApps.title(id)} app: ") }, "Delete" to { MiniApps.delete(m, id); m.refresh() })
+            sheet(MiniApps.title(id), null, "Open" to { m.startActivity(MiniApps.intent(m, id)) }, "Add to home screen" to { MiniApps.pin(m, id) }, "Change it" to { m.chat(draft = "Change my ${MiniApps.title(id)} app: ") }, "Delete" to { work.execute { ActionLog(m).track("delete_app", ActionLog.Source.SCREEN, target = id) { MiniApps.delete(m, id) }; m.runOnUiThread { m.refresh() } } })
         }).apply { background = glass(20) }, 20), size(-1, bottom = 8)) }
         list.addView(button("Build a new one", true) { m.chat(draft = Words.say("Make me an app that ")) }, size(-1, top = 12))
         page(m, "My apps", list)
@@ -265,52 +355,80 @@ object Screens {
         page(m, "App theme", list)
     }
 
+    const val WALLPAPER_PHOTO = 7
+
+    fun photo(m: MainActivity, uri: android.net.Uri) = showPreview(m, Vibe.Photo(uri))
+
     fun wallpapers(m: MainActivity): View = m.ui.run {
         val list = column()
-        val width = (minOf(m.resources.displayMetrics.widthPixels, dp(MainActivity.WIDE)) - dp(32) - dp(16)) / 3
-        for ((mood, title) in listOf("dark" to "Dark", "light" to "Light")) {
-            list.addView(heading(title), size(-1, top = if (mood == "dark") 0 else 16, bottom = 12))
-            Vibe.all(m).filter { it.startsWith(mood) }.chunked(3).forEach { three -> list.addView(row().apply { three.forEachIndexed { i, f ->
-                addView(tap(picture(m, f, width, 18)) { m.open { preview(m, f) } }, LinearLayout.LayoutParams(width, width * 16 / 9).apply { marginEnd = if (i < 2) dp(8) else 0; bottomMargin = dp(8) })
-            } }) }
+        list.addView(button("Choose your own photo", true) {
+            val picker = android.content.Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*")
+            try { m.startActivityForResult(picker, WALLPAPER_PHOTO) }
+            catch (_: android.content.ActivityNotFoundException) { m.toast("No app can open that") }
+        }, size(-1))
+        val width = ((minOf(m.resources.displayMetrics.widthPixels, dp(MainActivity.WIDE)) - dp(56)) / 4).coerceAtLeast(1)
+        for ((light, title) in listOf(false to "Dark", true to "Light")) {
+            list.addView(heading(title), size(-1, top = 16, bottom = 12))
+            list.addView(row().apply {
+                Vibe.all.filter { it.light == light }.forEachIndexed { i, choice ->
+                    val tile = picture(m, choice, 18)
+                    addView(tap(tile) { showPreview(m, choice) }, size(0, weight = 1f, start = if (i == 0) 0 else 8).apply { height = width * 2 })
+                    work.execute {
+                        val b = Vibe.render(m, choice, width, width * 2)
+                        m.runOnUiThread { tile.setImageBitmap(b) }
+                    }
+                }
+            }, size(-1))
         }
         page(m, "Wallpapers", list)
     }
 
-    private fun Ui.picture(m: MainActivity, file: String, width: Int, radius: Int) = rounded(ImageView(m).apply {
+    private fun Ui.picture(m: MainActivity, choice: Vibe.Choice, radius: Int) = rounded(ImageView(m).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
         background = glass(radius)
-        contentDescription = Vibe.title(file)
-        work.execute {
-            val b = m.assets.open("vibes/$file").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = Integer.highestOneBit((1080 / width).coerceAtLeast(1)) }) }
-            m.runOnUiThread { alpha = 0f; setImageBitmap(b); animate().alpha(1f).setDuration(200) }
-        }
+        contentDescription = Words.say(choice.name)
     }, radius)
 
+    private fun showPreview(m: MainActivity, choice: Vibe.Choice) = m.ui.run {
+        val w = ((minOf(m.resources.displayMetrics.widthPixels, dp(MainActivity.WIDE)) - dp(44)) / 2).coerceAtLeast(1)
+        work.execute {
+            val b = runCatching { Vibe.render(m, choice, w, w * 2) }.getOrNull()
+            val light = b != null && Vibe.bright(b)
+            m.runOnUiThread {
+                if (m.isDestroyed || m.isFinishing) return@runOnUiThread
+                if (b == null) m.toast("Couldn't open this picture. Try another one.")
+                else m.open { preview(m, choice, b, light) }
+            }
+        }
+    }
+
     /** Shows the picture as a lock screen and as a home screen before anything is changed. */
-    private fun preview(m: MainActivity, file: String): View = m.ui.run {
+    private fun preview(m: MainActivity, choice: Vibe.Choice, bitmap: Bitmap, light: Boolean): View = m.ui.run {
         val w = (minOf(m.resources.displayMetrics.widthPixels, dp(MainActivity.WIDE)) - dp(44)) / 2
-        val white = 0xFFFFFFFF.toInt()
+        val ink = if (light) android.graphics.Color.BLACK else android.graphics.Color.WHITE
         fun phone(name: String, over: View) = column(FrameLayout(m).apply {
-            addView(picture(m, file, w, 26), FrameLayout.LayoutParams(-1, -1))
+            addView(picture(m, choice, 26).apply { setImageBitmap(bitmap) }, FrameLayout.LayoutParams(-1, -1))
             addView(over, FrameLayout.LayoutParams(-1, -1))
         }.apply { layoutParams = LinearLayout.LayoutParams(w, w * 2) }, text(name, 14f, look.soft).apply { gravity = Gravity.CENTER; layoutParams = size(-1, top = 8) })
         val clock = java.time.LocalTime.now().format(DateTimeFormatter.ofPattern("HH\nmm"))
-        val lock = column(text(clock, 46f, white, true).apply { gravity = Gravity.CENTER; setLineSpacing(0f, .92f) }, text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, d MMM")), 12f, white).apply { gravity = Gravity.CENTER }).apply { setPadding(0, dp(48), 0, 0) }
-        fun icons(n: Int) = row().apply { repeat(n) { addView(View(m).apply { background = Glass(look, 9 * density, density, Glass.Kind.PANE, white) }, LinearLayout.LayoutParams(0, dp(28), 1f).apply { setMargins(dp(5), dp(6), dp(5), dp(6)) }) } }
-        val home = column(text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, d MMM")), 13f, white, true), icons(4), icons(4), icons(4), View(m).apply { layoutParams = size(1, 0, 1f) }, icons(4)).apply { setPadding(dp(12), dp(32), dp(12), dp(16)) }
+        val lock = column(text(clock, 46f, ink, true).apply { gravity = Gravity.CENTER; setLineSpacing(0f, .92f) }, text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, d MMM")), 12f, ink).apply { gravity = Gravity.CENTER }).apply { setPadding(0, dp(48), 0, 0) }
+        fun icons(n: Int) = row().apply { repeat(n) { addView(View(m).apply { background = Glass(look, 9 * density, density, Glass.Kind.PANE, ink) }, LinearLayout.LayoutParams(0, dp(28), 1f).apply { setMargins(dp(5), dp(6), dp(5), dp(6)) }) } }
+        val home = column(text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, d MMM")), 13f, ink, true), icons(4), icons(4), icons(4), View(m).apply { layoutParams = size(1, 0, 1f) }, icons(4)).apply { setPadding(dp(12), dp(32), dp(12), dp(16)) }
         val body = column(row(phone("Lock screen", lock), phone("Home screen", home).apply { layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(12) } }))
         fun set(name: String, screens: Int, main: Boolean = false) = body.addView(button(name, main) {
-            work.execute { val ok = runCatching { Vibe.apply(m.applicationContext, file, screens) }.isSuccess; m.runOnUiThread { m.toast(if (ok) "Wallpaper changed" else "That didn't work. Try another one") } }
+            work.execute { val ok = runCatching { Vibe.apply(m.applicationContext, choice, screens) }.isSuccess; m.runOnUiThread { m.toast(if (ok) "Wallpaper changed" else "That didn't work. Try another one") } }
         }, size(-1, top = 8))
         body.addView(View(m), size(1, 12))
         set("Set on both", Vibe.HOME or Vibe.LOCK, true)
         set("Home screen only", Vibe.HOME)
         set("Lock screen only", Vibe.LOCK)
         body.addView(button("3D motion") { sheet("3D motion", "This opens Pixel's own wallpaper screen with this picture. Tap the effects button there, choose the 3D effect, then set it.", "Open it" to {
-            work.execute { runCatching { m.startActivity(Vibe.nativeScreen(m, file)) }.onFailure { m.runOnUiThread { m.toast("This phone doesn't offer it") } } }
+            work.execute {
+                val intent = runCatching { Vibe.nativeScreen(m, choice) }.getOrNull()
+                m.runOnUiThread { if (intent == null) m.toast("This phone doesn't offer it") else m.go(intent) }
+            }
         }, "Not now" to {}) }, size(-1, top = 8))
-        page(m, Vibe.title(file), body)
+        page(m, choice.name, body)
     }
 }
 

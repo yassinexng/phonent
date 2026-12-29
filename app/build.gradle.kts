@@ -1,5 +1,8 @@
 plugins { id("com.android.application") }
 
+// The release key stays outside the repository: in ~/.gradle/gradle.properties or the environment.
+val key = listOf("PHONENT_KEY_FILE", "PHONENT_KEY_PASSWORD", "PHONENT_KEY_ALIAS").associateWith { providers.gradleProperty(it).orElse(providers.environmentVariable(it)).orNull.orEmpty() }
+
 android {
     namespace = "local.phonent"
     compileSdk = 36
@@ -11,15 +14,33 @@ android {
         versionName = "1.0"
         ndk { abiFilters += "arm64-v8a" }
     }
+    signingConfigs {
+        if (key.values.all { it.isNotEmpty() }) create("release") {
+            storeFile = file(key.getValue("PHONENT_KEY_FILE"))
+            storePassword = key.getValue("PHONENT_KEY_PASSWORD")
+            keyAlias = key.getValue("PHONENT_KEY_ALIAS")
+            keyPassword = key.getValue("PHONENT_KEY_PASSWORD")
+        }
+    }
     buildTypes {
         // The test copy lives beside the real app and never touches its data.
         debug { applicationIdSuffix = ".test" }
-        release {
-            // Signed with the local debug key; keep that key, or updates will not install.
-            signingConfig = signingConfigs.getByName("debug")
-        }
+        release { signingConfig = signingConfigs.findByName("release") }
     }
     lint { checkReleaseBuilds = false }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { it.maxParallelForks = 2 }
+    }
 }
 
-dependencies { implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0") }
+dependencies {
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16")
+}
+
+tasks.matching { it.name == "packageRelease" }.configureEach {
+    val missing = key.filterValues { it.isEmpty() }.keys.joinToString()
+    doFirst { if (missing.isNotEmpty()) throw GradleException("No release key: set $missing in ~/.gradle/gradle.properties or the environment. The README explains how.") }
+}

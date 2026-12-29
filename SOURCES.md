@@ -1,18 +1,3 @@
 # Wallpaper sources
-- [churchyard](https://wallhaven.cc/w/5dpdp9)
-- [snow-graves](https://wallhaven.cc/w/k9dvx6)
-- [catacombs](https://wallhaven.cc/w/6o1jdx)
-- [ossuary](https://wallhaven.cc/w/zx37dj)
-- [ruined-abbey](https://wallhaven.cc/w/nem39o)
-- [black-spires](https://wallhaven.cc/w/6lpoow)
-- [forest-tombs](https://wallhaven.cc/w/yxxzqx)
-- [crypt-lights](https://wallhaven.cc/w/8326d2)
-- [stained-glass](https://wallhaven.cc/w/zpvqyj)
-- [red-cathedral](https://wallhaven.cc/w/732or3)
-- [pale-mist](https://wallhaven.cc/w/g761dl)
-- [sea-of-fog](https://wallhaven.cc/w/k8z1q7)
-- [white-domes](https://wallhaven.cc/w/5dgqv7)
-- [marble-court](https://wallhaven.cc/w/yjxl6x)
-- [winter-castle](https://wallhaven.cc/w/qrgj6l)
-- [quiet-peak](https://wallhaven.cc/w/yj1k1x)
-- [first-snow](https://wallhaven.cc/w/57mz83)
+
+Phonent draws its built-in gradients and grain in `Vibe.kt`. No wallpaper images are bundled. Personal photos come from Android's system photo picker.

@@ -44,10 +44,13 @@ object Memory {
 class Chat(val id: Long, var title: String, val lines: MutableList<Line>) {
     /** Kinds: me, it, done, app, web, file. */
     class Line(val kind: String, var text: String, var thought: String = "", var mark: String = "")
+    data class Entry(val id: Long, val date: Long, val title: String?, val snippet: String? = null)
 
     fun save(c: Context) {
         if (lines.isEmpty()) return
-        file(c, id).swap(JSONObject().put("title", title).put("lines", JSONArray(lines.map { JSONArray(listOf(it.kind, it.text, it.thought.take(4000), it.mark)) })).toString())
+        val body = JSONArray(lines.map { JSONArray(listOf(it.kind, it.text, it.thought, it.mark)) })
+        // Keep the title first so history can stop at the start of the array.
+        file(c, id).swap("{\"title\":${JSONObject.quote(title)},\"lines\":$body}")
     }
 
     /** The last exchanges, in the form the model remembers them. */
@@ -65,12 +68,81 @@ class Chat(val id: Long, var title: String, val lines: MutableList<Line>) {
         private fun file(c: Context, id: Long) = File(dir(c), "$id.json")
         fun new() = Chat(System.currentTimeMillis(), "", mutableListOf())
         fun delete(c: Context, id: Long) = file(c, id).delete()
-        fun list(c: Context): List<Chat> = dir(c).listFiles().orEmpty().sortedByDescending { it.lastModified() }.take(60).mapNotNull { f ->
-            runCatching {
-                val o = JSONObject(f.readText())
-                val a = o.getJSONArray("lines")
-                Chat(f.nameWithoutExtension.toLong(), o.getString("title"), MutableList(a.length()) { a.getJSONArray(it).run { Line(getString(0), getString(1), optString(2), optString(3)) } })
-            }.getOrNull()
+        fun open(c: Context, id: Long): Chat? = try {
+            val o = JSONObject(file(c, id).readText())
+            val a = o.getJSONArray("lines")
+            Chat(id, o.getString("title"), MutableList(a.length()) { a.getJSONArray(it).run { Line(getString(0), getString(1), optString(2), optString(3)) } })
+        } catch (_: Exception) { null }
+
+        fun list(c: Context, limit: Int = Int.MAX_VALUE) = scan(c, null, limit)
+        fun search(c: Context, words: String) = scan(c, words, Int.MAX_VALUE)
+
+        private fun scan(c: Context, words: String?, limit: Int): List<Entry> {
+            val folder = dir(c)
+            val files = folder.listFiles() ?: throw java.io.IOException()
+            val entries = files.mapNotNull { f ->
+                val id = f.nameWithoutExtension.toLongOrNull() ?: return@mapNotNull null
+                if (f.name == "$id.json") Entry(id, f.lastModified(), null) else null
+            }.sortedByDescending { it.date }
+            return entries.asSequence().take(limit).takeWhile { !Thread.currentThread().isInterrupted }.mapNotNull { e ->
+                try { readEntry(File(folder, "${e.id}.json"), e, words) }
+                catch (_: Exception) { if (words == null) e else null }
+            }.toList()
+        }
+
+        private fun readEntry(f: File, entry: Entry, words: String?): Entry? = f.inputStream().use { input ->
+            // Catch truncated saves without walking the messages. Deeper damage is caught on open.
+            if (words == null) {
+                val channel = input.channel
+                channel.position((channel.size() - 64).coerceAtLeast(0))
+                val tail = input.readBytes().toString(Charsets.UTF_8).trimEnd()
+                check(tail.isEmpty() || tail.endsWith('}'))
+                channel.position(0)
+            }
+            readEntry(android.util.JsonReader(input.reader()), entry, words)
+        }
+
+        // Search retains at most one short excerpt per conversation, never a transcript.
+        private fun readEntry(r: android.util.JsonReader, entry: Entry, words: String?): Entry? {
+            var title: String? = null
+            var lines = false
+            var snippet: String? = null
+            r.beginObject()
+            while (r.hasNext()) when (r.nextName()) {
+                "title" -> {
+                    check(r.peek() == android.util.JsonToken.STRING)
+                    title = r.nextString()
+                }
+                "lines" -> {
+                    lines = true
+                    r.beginArray()
+                    if (title != null && (words == null || title.contains(words, true))) {
+                        if (r.hasNext()) r.beginArray()
+                        return entry.copy(title = title)
+                    }
+                    while (r.hasNext()) {
+                        if (Thread.currentThread().isInterrupted) return null
+                        r.beginArray()
+                        r.skipValue()
+                        val text = r.nextString()
+                        if (words != null && snippet == null) {
+                            val at = text.indexOf(words, ignoreCase = true)
+                            if (at >= 0) {
+                                val start = (at - 40).coerceAtLeast(0)
+                                snippet = (if (start > 0) "…" else "") + text.substring(start, minOf(text.length, at + maxOf(120, words.length)))
+                                if (title != null) return entry.copy(title = title, snippet = snippet)
+                            }
+                        }
+                        while (r.hasNext()) r.skipValue()
+                        r.endArray()
+                    }
+                    r.endArray()
+                }
+                else -> r.skipValue()
+            }
+            r.endObject()
+            check(lines && title != null)
+            return if (words == null || snippet != null || title.contains(words, true)) entry.copy(title = title, snippet = snippet) else null
         }
     }
 }

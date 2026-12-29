@@ -5,5 +5,8 @@
     <application android:label="Phonent test" tools:replace="android:label">
         <!-- Only adb holds DUMP, so no app can start the tests. -->
         <service android:name=".TestService" android:exported="true" android:foregroundServiceType="specialUse" android:permission="android.permission.DUMP" />
+        <!-- Both apps can be installed, so the switch in the accessibility settings must say which one it is. -->
+        <service android:name=".Sender" android:label="Phonent test: send in WhatsApp" tools:replace="android:label" />
+        <provider android:name=".TestModel" android:authorities="${applicationId}.model" android:exported="false" />
     </application>
 </manifest>

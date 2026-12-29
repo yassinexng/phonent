@@ -367,3 +367,131 @@ There isn't enough free space for this model.	Il n’y a pas assez d’espace po
 Copying the model. This can take a few minutes.	Copie du modèle. Cela peut prendre quelques minutes.	جارٍ نسخ النموذج. قد يستغرق ذلك بضع دقائق.	Copiando el modelo. Puede tardar unos minutos.
 The model is ready.	Le modèle est prêt.	النموذج جاهز.	El modelo está listo.
 The model couldn't be copied.	Le modèle n’a pas pu être copié.	تعذر نسخ النموذج.	No se pudo copiar el modelo.
+Control	Contrôle	التحكم	Control
+What Phonent may do	Ce que Phonent peut faire	ما يمكن لـ Phonent فعله	Qué puede hacer Phonent
+What Phonent did	Ce que Phonent a fait	ما فعله Phonent	Qué ha hecho Phonent
+Sending, sharing and deleting always ask first.	Envoyer, partager et supprimer demandent toujours ton accord.	الإرسال والمشاركة والحذف تتطلب موافقتك دائمًا.	Enviar, compartir y borrar siempre piden permiso.
+Allow	Autoriser	السماح	Permitir
+Ask	Demander	السؤال	Preguntar
+Voice	Voix	الصوت	Voz
+Camera and photos	Appareil photo et photos	الكاميرا والصور	Cámara y fotos
+Messages	Messages	الرسائل	Mensajes
+Reminders and routines	Rappels et routines	التذكيرات والروتين	Recordatorios y rutinas
+Mini apps	Mini-applis	التطبيقات المصغرة	Miniaplicaciones
+Web	Web	الويب	Web
+Phone controls	Commandes du téléphone	أدوات الهاتف	Controles del teléfono
+Nothing yet. What I do for you will be listed here.	Rien pour l’instant. Ce que je fais pour toi apparaîtra ici.	لا شيء بعد. سيظهر هنا ما أفعله لك.	Nada todavía. Lo que haga por ti aparecerá aquí.
+Names, messages and facts are left out.	Les noms, messages et informations n’y figurent pas.	لا تُدرج الأسماء والرسائل والمعلومات.	No se incluyen nombres, mensajes ni datos.
+Undo	Annuler	تراجع	Deshacer
+Undone	Annulé	تم التراجع	Deshecho
+Already undone	Déjà annulé	تم التراجع من قبل	Ya deshecho
+Nothing to undo	Rien à annuler	لا يوجد ما يمكن التراجع عنه	Nada que deshacer
+Undo unavailable. Check the current value.	Annulation impossible. Vérifie la valeur actuelle.	التراجع غير متاح. تحقق من القيمة الحالية.	No se puede deshacer. Comprueba el valor actual.
+Changed since then. Nothing was overwritten.	Modifié depuis. Rien n’a été remplacé.	تغيّر منذ ذلك الحين. لم يُستبدل شيء.	Ha cambiado desde entonces. No se ha sobrescrito nada.
+Couldn't undo. Check the current value and try again.	Annulation impossible. Vérifie la valeur actuelle et réessaie.	تعذّر التراجع. تحقق من القيمة الحالية وحاول مجددًا.	No se pudo deshacer. Comprueba el valor actual e inténtalo de nuevo.
+Android can't restore the wallpaper. Open wallpaper settings.	Android ne peut pas rétablir le fond d’écran. Ouvre ses réglages.	لا يستطيع Android استعادة الخلفية. افتح إعدادات الخلفية.	Android no puede restaurar el fondo. Abre sus ajustes.
+Android can't undo this alarm. Open Clock → Alarms.	Android ne peut pas annuler cette alarme. Ouvre Horloge → Alarmes.	لا يستطيع Android إلغاء هذا المنبه. افتح الساعة ← المنبهات.	Android no puede deshacer esta alarma. Abre Reloj → Alarmas.
+Android can't undo this timer. Open Clock → Timers.	Android ne peut pas annuler ce minuteur. Ouvre Horloge → Minuteurs.	لا يستطيع Android إلغاء هذا المؤقت. افتح الساعة ← المؤقتات.	Android no puede deshacer este temporizador. Abre Reloj → Temporizadores.
+Android can't undo this here. Check the app you used.	Android ne peut pas annuler ceci ici. Vérifie l’appli utilisée.	لا يستطيع Android التراجع عن هذا هنا. تحقق من التطبيق المستخدم.	Android no puede deshacerlo aquí. Revisa la aplicación usada.
+Remove from this list	Retirer de cette liste	إزالة من هذه القائمة	Quitar de esta lista
+Clear the list	Vider la liste	مسح القائمة	Vaciar la lista
+Clear the list?	Vider la liste ?	مسح القائمة؟	¿Vaciar la lista?
+This can't be undone.	C’est définitif.	لا يمكن التراجع عن هذا.	No se puede deshacer.
+Older actions were removed. Only the last 500 are kept.	Les anciennes actions ont été retirées. Seules les 500 dernières sont gardées.	أُزيلت الإجراءات الأقدم. تُحفظ آخر 500 فقط.	Se quitaron acciones antiguas. Solo se guardan las últimas 500.
+Backup	Sauvegarde	النسخ الاحتياطي	Copia de seguridad
+One encrypted file with your chats, memory, tasks, reminders, apps and settings. API keys and models are left out.	Un fichier chiffré avec tes discussions, ta mémoire, tes tâches, rappels, applis et réglages. Sans les clés API ni les modèles.	ملف مشفّر واحد يضم محادثاتك وذاكرتك ومهامك وتذكيراتك وتطبيقاتك وإعداداتك، دون مفاتيح API والنماذج.	Un archivo cifrado con tus chats, memoria, tareas, recordatorios, aplicaciones y ajustes. Sin claves API ni modelos.
+Password, at least 8 characters	Mot de passe, 8 caractères au moins	كلمة المرور، 8 أحرف على الأقل	Contraseña, al menos 8 caracteres
+The same password again, to save	Le même mot de passe, pour enregistrer	كلمة المرور نفسها مجددًا، للحفظ	La misma contraseña otra vez, para guardar
+Use at least 8 characters	Utilise au moins 8 caractères	استخدم 8 أحرف على الأقل	Usa al menos 8 caracteres
+The passwords are different	Les mots de passe sont différents	كلمتا المرور مختلفتان	Las contraseñas son distintas
+Save a backup	Enregistrer une sauvegarde	حفظ نسخة احتياطية	Guardar una copia
+Restore a backup	Restaurer une sauvegarde	استعادة نسخة احتياطية	Restaurar una copia
+Restore a backup?	Restaurer une sauvegarde ?	استعادة نسخة احتياطية؟	¿Restaurar una copia?
+It replaces the chats, memory, tasks, reminders and apps on this phone.	Elle remplace les discussions, la mémoire, les tâches, les rappels et les applis de ce téléphone.	تستبدل المحادثات والذاكرة والمهام والتذكيرات والتطبيقات على هذا الهاتف.	Sustituye los chats, la memoria, las tareas, los recordatorios y las aplicaciones de este teléfono.
+Choose the file	Choisir le fichier	اختيار الملف	Elegir el archivo
+Without the password nobody can open it, and it can't be recovered.	Sans le mot de passe, personne ne peut l’ouvrir, et il est impossible de le récupérer.	لا يمكن لأحد فتحها دون كلمة المرور، ولا يمكن استرداد كلمة المرور.	Sin la contraseña nadie puede abrirla, y no se puede recuperar.
+Saving…	Enregistrement…	جارٍ الحفظ…	Guardando…
+Restoring…	Restauration…	جارٍ الاستعادة…	Restaurando…
+Backup saved	Sauvegarde enregistrée	حُفظت النسخة الاحتياطية	Copia guardada
+Backup restored	Sauvegarde restaurée	استُعيدت النسخة الاحتياطية	Copia restaurada
+That didn't work. Nothing was changed.	Échec. Rien n’a été modifié.	لم ينجح ذلك. لم يتغير شيء.	No ha funcionado. No se ha cambiado nada.
+Could not open the backup. Check the password or choose another backup.	Impossible d’ouvrir la sauvegarde. Vérifie le mot de passe ou choisis-en une autre.	تعذّر فتح النسخة. تحقق من كلمة المرور أو اختر نسخة أخرى.	No se pudo abrir la copia. Comprueba la contraseña o elige otra.
+Could not save the backup. Check your data and free space, then try again.	Impossible d’enregistrer. Vérifie tes données et l’espace libre, puis réessaie.	تعذّر الحفظ. تحقق من بياناتك والمساحة المتاحة ثم حاول مجددًا.	No se pudo guardar. Comprueba tus datos y el espacio libre, e inténtalo de nuevo.
+Could not put all data back. Keep the app installed and get help before trying again.	Toutes les données n’ont pas pu être remises. Garde l’appli installée et demande de l’aide avant de réessayer.	تعذّرت إعادة كل البيانات. أبقِ التطبيق مثبتًا واطلب المساعدة قبل المحاولة مجددًا.	No se pudieron recuperar todos los datos. No desinstales la aplicación y pide ayuda antes de reintentar.
+Restore failed. Your previous data is back. Check free space and try again.	Échec de la restauration. Tes données précédentes sont revenues. Vérifie l’espace libre et réessaie.	فشلت الاستعادة. عادت بياناتك السابقة. تحقق من المساحة وحاول مجددًا.	Falló la restauración. Tus datos anteriores están de vuelta. Comprueba el espacio e inténtalo de nuevo.
+Free up space on this phone and try restoring again.	Libère de l’espace sur ce téléphone et réessaie.	حرّر مساحة على هذا الهاتف وحاول الاستعادة مجددًا.	Libera espacio en este teléfono e inténtalo de nuevo.
+Update Phonent to open this newer backup.	Mets Phonent à jour pour ouvrir cette sauvegarde plus récente.	حدّث Phonent لفتح هذه النسخة الأحدث.	Actualiza Phonent para abrir esta copia más reciente.
+Yes	Oui	نعم	Sí
+Okay, I didn't do that.	D’accord, je ne l’ai pas fait.	حسنًا، لم أفعل ذلك.	De acuerdo, no lo he hecho.
+This tool is off. Turn it on in settings to use it.	Cet outil est désactivé. Active-le dans les réglages.	هذه الأداة متوقفة. شغّلها من الإعدادات لاستخدامها.	Esta herramienta está desactivada. Actívala en los ajustes.
+This tool is unavailable. Check the name or reconnect the server.	Cet outil est indisponible. Vérifie le nom ou reconnecte le serveur.	هذه الأداة غير متاحة. تحقق من الاسم أو أعد توصيل الخادم.	Esta herramienta no está disponible. Comprueba el nombre o reconecta el servidor.
+I couldn't check access. Check the tool settings and try again.	Impossible de vérifier l’accès. Vérifie les réglages et réessaie.	تعذّر التحقق من الإذن. راجع إعدادات الأداة وحاول مجددًا.	No pude comprobar el permiso. Revisa los ajustes e inténtalo de nuevo.
+I didn't find that in the document.	Je n’ai pas trouvé cela dans le document.	لم أجد ذلك في المستند.	No lo he encontrado en el documento.
+Approve this message	Approuve ce message	الموافقة على هذه الرسالة	Aprueba este mensaje
+Set a screen lock on this phone first	Configure d’abord un verrouillage d’écran	عيّن قفلًا للشاشة أولًا	Configura antes un bloqueo de pantalla
+Send by itself, approve now	Envoi automatique, approuver maintenant	إرسال تلقائي، الموافقة الآن	Enviar solo, aprobar ahora
+Ask me again then	Me redemander à ce moment	اسألني مجددًا حينها	Preguntarme entonces
+Send this to {} ({}) on WhatsApp {} ({})?\n\n{}	Envoyer ceci à {} ({}) sur WhatsApp {} ({}) ?\n\n{}	إرسال هذا إلى {} ({}) عبر WhatsApp {} ({})؟\n\n{}	¿Enviar esto a {} ({}) por WhatsApp {} ({})?\n\n{}
+Not planned, as you wished	Non programmé, comme tu le voulais	لم تُجدول، كما أردت	No programado, como querías
+Use the microphone?	Utiliser le micro ?	استخدام الميكروفون؟	¿Usar el micrófono?
+Open the camera?	Ouvrir l’appareil photo ?	فتح الكاميرا؟	¿Abrir la cámara?
+Read the latest photo, video or recording?	Lire la dernière photo, vidéo ou le dernier enregistrement ?	قراءة أحدث صورة أو فيديو أو تسجيل؟	¿Leer la última foto, vídeo o grabación?
+Prepare a message to send or share?	Préparer un message à envoyer ou partager ?	إعداد رسالة للإرسال أو المشاركة؟	¿Preparar un mensaje para enviar o compartir?
+Send or schedule a WhatsApp message?	Envoyer ou programmer un message WhatsApp ?	إرسال رسالة WhatsApp أو جدولتها؟	¿Enviar o programar un mensaje de WhatsApp?
+Prepare an email?	Préparer un e-mail ?	إعداد رسالة بريد؟	¿Preparar un correo?
+Open the dialer?	Ouvrir le clavier d’appel ?	فتح لوحة الاتصال؟	¿Abrir el marcador?
+Set an alarm?	Régler une alarme ?	ضبط منبه؟	¿Poner una alarma?
+Start a timer?	Lancer un minuteur ?	بدء مؤقت؟	¿Iniciar un temporizador?
+Add a calendar event?	Ajouter un événement ?	إضافة حدث إلى التقويم؟	¿Añadir un evento?
+Add a task?	Ajouter une tâche ?	إضافة مهمة؟	¿Añadir una tarea?
+Set a reminder?	Créer un rappel ?	إنشاء تذكير؟	¿Crear un recordatorio?
+Delete a reminder?	Supprimer un rappel ?	حذف تذكير؟	¿Borrar un recordatorio?
+Read your tasks?	Lire tes tâches ?	قراءة مهامك؟	¿Leer tus tareas?
+Mark a task as done?	Marquer une tâche comme faite ?	وضع علامة على مهمة كمكتملة؟	¿Marcar una tarea como hecha?
+Delete completed tasks?	Supprimer les tâches terminées ?	حذف المهام المكتملة؟	¿Borrar las tareas hechas?
+Create a document?	Créer un document ?	إنشاء مستند؟	¿Crear un documento?
+Run code?	Exécuter du code ?	تشغيل الشيفرة؟	¿Ejecutar código?
+Create a mini app?	Créer une mini-appli ?	إنشاء تطبيق مصغر؟	¿Crear una miniaplicación?
+Change a mini app?	Modifier une mini-appli ?	تغيير تطبيق مصغر؟	¿Cambiar una miniaplicación?
+Open a mini app?	Ouvrir une mini-appli ?	فتح تطبيق مصغر؟	¿Abrir una miniaplicación?
+Search the web?	Chercher sur le web ?	البحث في الويب؟	¿Buscar en la web?
+Save this in memory?	Garder ceci en mémoire ?	حفظ هذا في الذاكرة؟	¿Guardar esto en la memoria?
+Delete this from memory?	Effacer ceci de la mémoire ?	حذف هذا من الذاكرة؟	¿Borrar esto de la memoria?
+Open an app?	Ouvrir une appli ?	فتح تطبيق؟	¿Abrir una aplicación?
+Switch the flashlight on or off?	Allumer ou éteindre la lampe ?	تشغيل المصباح أو إطفاؤه؟	¿Encender o apagar la linterna?
+Change the volume?	Changer le volume ?	تغيير مستوى الصوت؟	¿Cambiar el volumen?
+Control media playback?	Contrôler la lecture ?	التحكم في تشغيل الوسائط؟	¿Controlar la reproducción?
+Show a place on the map?	Montrer un lieu sur la carte ?	عرض مكان على الخريطة؟	¿Mostrar un lugar en el mapa?
+Open phone settings?	Ouvrir les réglages du téléphone ?	فتح إعدادات الهاتف؟	¿Abrir los ajustes del teléfono?
+Check battery, storage and memory?	Vérifier batterie, stockage et mémoire ?	فحص البطارية والتخزين والذاكرة؟	¿Comprobar batería, almacenamiento y memoria?
+Change the wallpaper?	Changer le fond d’écran ?	تغيير الخلفية؟	¿Cambiar el fondo de pantalla?
+Let the connected server run this action?	Laisser le serveur connecté exécuter cette action ?	السماح للخادم المتصل بتنفيذ هذا الإجراء؟	¿Permitir que el servidor conectado ejecute esta acción?
+Send this request to the connected server?	Envoyer cette demande au serveur connecté ?	إرسال هذا الطلب إلى الخادم المتصل؟	¿Enviar esta petición al servidor conectado?
+Planned {} for {}: {}. It is sent by itself if the phone is unlocked then. Otherwise I'll ask you	{} prévu pour {} : {}. Il partira seul si le téléphone est déverrouillé. Sinon, je te demanderai	تمت جدولة {} لـ {}: {}. ستُرسل تلقائيًا إذا كان الهاتف غير مقفل حينها، وإلا سأسألك	{} programado para {}: {}. Se enviará solo si el teléfono está desbloqueado. Si no, te preguntaré
+I read the best matching parts: {} of {} pages.	J’ai lu les parties les plus proches : {} pages sur {}.	قرأت الأجزاء الأقرب: {} من {} صفحة.	He leído las partes más relacionadas: {} de {} páginas.
+You already have an app called {}. Ask me to change it, or pick another name.	Tu as déjà une appli appelée {}. Demande-moi de la modifier ou choisis un autre nom.	لديك تطبيق باسم {} بالفعل. اطلب مني تغييره أو اختر اسمًا آخر.	Ya tienes una aplicación llamada {}. Pídeme cambiarla o elige otro nombre.
+I'm still working on something else. Try again in a moment.	Je travaille encore sur autre chose. Réessaie dans un instant.	ما زلت أعمل على شيء آخر. حاول مجددًا بعد لحظة.	Todavía estoy con otra cosa. Inténtalo de nuevo en un momento.
+Your computer	Ton ordinateur	حاسوبك	Tu ordenador
+Connect to this computer?	Se connecter à cet ordinateur ?	الاتصال بهذا الحاسوب؟	¿Conectar con este ordenador?
+Messages you send go to that computer over your home network, without encryption. Only connect to a computer you trust.	Tes messages vont vers cet ordinateur par ton réseau local, sans chiffrement. Connecte-toi seulement à un ordinateur de confiance.	تنتقل رسائلك إلى ذلك الحاسوب عبر شبكتك المنزلية دون تشفير. اتصل فقط بحاسوب تثق به.	Tus mensajes van a ese ordenador por tu red doméstica, sin cifrar. Conéctate solo a un ordenador de confianza.
+Connected to your computer	Connecté à ton ordinateur	تم الاتصال بحاسوبك	Conectado a tu ordenador
+Answer on this phone instead	Répondre plutôt sur ce téléphone	الإجابة على هذا الهاتف بدلًا من ذلك	Responder en este teléfono
+Use this phone's model	Utiliser le modèle du téléphone	استخدام نموذج هذا الهاتف	Usar el modelo del teléfono
+1. Connect both devices to the same home network.	1. Connecte les deux appareils au même réseau.	1. صِل الجهازين بالشبكة المنزلية نفسها.	1. Conecta ambos dispositivos a la misma red.
+2. In Phonent for PC, choose a model and turn on sharing.	2. Dans Phonent pour PC, choisis un modèle et active le partage.	2. في Phonent للحاسوب، اختر نموذجًا وفعّل المشاركة.	2. En Phonent para PC, elige un modelo y activa el uso compartido.
+3. Scan the code with your phone's camera and tap Connect.	3. Scanne le code avec l’appareil photo et touche Connecter.	3. امسح الرمز بكاميرا هاتفك واضغط على اتصال.	3. Escanea el código con la cámara y toca Conectar.
+Anyone with the code can use the model but can't access your files.	Toute personne ayant le code peut utiliser le modèle, mais pas accéder à tes fichiers.	يمكن لمن يملك الرمز استخدام النموذج لكن لا يمكنه الوصول إلى ملفاتك.	Quien tenga el código puede usar el modelo, pero no acceder a tus archivos.
+Look at the latest photo	Regarder la dernière photo	عرض أحدث صورة	Mirar la última foto
+Write text messages	Écrire des SMS	كتابة رسائل نصية	Escribir SMS
+Send WhatsApp messages	Envoyer des messages WhatsApp	إرسال رسائل واتساب	Enviar mensajes de WhatsApp
+Write emails	Écrire des e-mails	كتابة رسائل البريد	Escribir correos
+Open the dialer	Ouvrir le téléphone	فتح لوحة الاتصال	Abrir el teléfono
+Control music	Contrôler la musique	التحكم بالموسيقى	Controlar la música
+Open maps	Ouvrir les cartes	فتح الخرائط	Abrir mapas
+Run small calculations	Faire de petits calculs	إجراء حسابات صغيرة	Hacer pequeños cálculos
+Remember things	Retenir des choses	تذكّر الأشياء	Recordar cosas
+Forget things	Oublier des choses	نسيان الأشياء	Olvidar cosas
+Read battery and storage	Lire la batterie et le stockage	قراءة البطارية والتخزين	Leer batería y almacenamiento
+The computer can't be reached. Check that both are on the same network, sharing is on, and the computer's firewall lets Phonent in.	Ordinateur injoignable. Vérifie que les deux sont sur le même réseau, que le partage est activé et que le pare-feu de l’ordinateur laisse passer Phonent.	تعذّر الوصول إلى الحاسوب. تأكد من أن الجهازين على الشبكة نفسها وأن المشاركة مفعّلة وأن جدار حماية الحاسوب يسمح لـ Phonent.	No se puede acceder al ordenador. Comprueba que ambos están en la misma red, que se está compartiendo y que el cortafuegos permite Phonent.
+Not connected	Non connecté	غير متصل	No conectado
+Try again	Réessayer	حاول مجددًا	Reintentar

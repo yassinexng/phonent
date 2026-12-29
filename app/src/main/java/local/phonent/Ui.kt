@@ -42,6 +42,18 @@ open class Ui(val a: Activity, val look: Look) {
         text = s; textSize = size; setTextColor(color); typeface = if (bold) strong else regular
         setLineSpacing(0f, 1.15f)
     }
+    /** An answer as people read it: larger models mark bold words and headings with stars and hashes. */
+    fun answer(s: String): CharSequence {
+        if ("**" !in s && !s.contains('#')) return s
+        val out = android.text.SpannableStringBuilder(); var at = 0
+        for (m in marks.findAll(s)) {
+            out.append(s, at, m.range.first); val from = out.length
+            out.append(m.groupValues[1].ifEmpty { m.groupValues[2] })
+            out.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), from, out.length, 0); at = m.range.last + 1
+        }
+        return out.append(s, at, s.length)
+    }
+    private val marks = Regex("""\*\*(?=\S)([^*\n]+?)(?<=\S)\*\*|^#{1,4} +([^\n]+)$""", RegexOption.MULTILINE)
     fun heading(s: String) = text(s, 18f, bold = true)
     fun icon(id: Int, color: Int = look.text, size: Int = 24) = ImageView(a).apply { setImageResource(id); imageTintList = ColorStateList.valueOf(color); layoutParams = size(size, size) }
 

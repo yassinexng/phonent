@@ -1,0 +1,12 @@
+[
+ {"id":"alarm","q":"Set an alarm for 6:45","want":{"tool":"set_alarm","args":{"time":"^0?6:45"}}},
+ {"id":"timer","q":"Start a 12 minute timer for the pasta","want":{"tool":"set_timer","args":{"minutes":"^12(\\.0)?$"}}},
+ {"id":"reminder","q":"Remind me to call the dentist in 40 minutes","want":{"tool":"set_reminder","args":{"text":"(?i)dentist"},"minutes_from_now":40}},
+ {"id":"task","q":"Note: buy milk and eggs","want":{"tool":"add_task","args":{"text":"(?i)milk"}}},
+ {"id":"event","q":"Add lunch with Sam to my calendar on 14 May 2027 at 12:30","want":{"tool":"add_event","args":{"title":"(?i)lunch","start":"^2027-05-14T12:30"}}},
+ {"id":"message","q":"Text 0600000000 that I am running ten minutes late","want":{"tool":"write_message","args":{"phone":"0600000000","text":"(?i)late"}}},
+ {"id":"remember","q":"Remember that my sister is called Lina","want":{"tool":"remember","args":{"fact":"(?i)lina"}}},
+ {"id":"web","q":"What is the weather in Lyon today?","want":{"tool":"web_search","args":{"query":"(?i)lyon|weather"}}},
+ {"id":"app","q":"Make me an app that counts glasses of water","want":{"tool":"create_app","args":{"description":"(?i)water"}}},
+ {"id":"answer","q":"Translate to French: Where is the train station?","want":{"tool":"","reply":"(?i)où (est|se trouve) la gare"}}
+]

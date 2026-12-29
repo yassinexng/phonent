@@ -26,16 +26,124 @@ object Settings {
                     "Connected service" to { if (Api.load(m).ready) { Options.useApi(m, true); m.brain.switched(); m.refresh() } else m.open { connection(m) } })
             },
             item(R.drawable.i_file, "Model on this phone", Options.model(m).name.removeSuffix(".litertlm")) { m.open { models(m) } },
+            item(R.drawable.i_apps, "Your computer") { m.open { computer(m) } },
             item(R.drawable.i_send, "API connection", Api.load(m).model.ifEmpty { "Not set up" }) { m.open { connection(m) } },
             item(R.drawable.i_info, "Usage and limits") { m.open { usage(m) } },
             item(R.drawable.i_apps, "MCP servers", runCatching { Mcp.servers(m).size }.getOrDefault(0).toString()) { m.open { servers(m) } })
         fun pick(icon: Int, o: Options.Choice, after: () -> Unit) = item(icon, o.name, o.values[Options.get(m, o)]) {
             sheet(o.name, null, *o.values.mapIndexed { i, v -> v to { Options.set(m, o, i); after() } }.toTypedArray())
         }
+        group(list, "Control",
+            item(R.drawable.i_settings, "What Phonent may do") { m.open { access(m) } },
+            item(R.drawable.i_again, "What Phonent did") { m.open { history(m) } },
+            item(R.drawable.i_file, "Backup") { m.open { backup(m) } })
         group(list, "Replies", pick(R.drawable.i_chat, Options.tone, ::changed), pick(R.drawable.i_edit, Options.length, ::changed), pick(R.drawable.i_star, Options.creativity, ::changed),
             pick(R.drawable.i_info, Options.language) { m.restyle("settings") })
         group(list, "Features", *Options.switches.map { s -> toggle(m, s) }.toTypedArray())
         Screens.page(m, "Settings", list)
+    }
+
+    private fun computer(m: MainActivity): View = m.ui.run {
+        val list = column(text(Computer.warning))
+        for (step in listOf("1. Connect both devices to the same home network.",
+            "2. In Phonent for PC, choose a model and turn on sharing.",
+            "3. Scan the code with your phone's camera and tap Connect.")) {
+            list.addView(text(step), size(-1, top = 16))
+        }
+        list.addView(text("Anyone with the code can use the model but can't access your files.", 16f, look.soft), size(-1, top = 16))
+        if (Options.useApi(m) && Computer.accepts(Api.load(m).base)) {
+            list.addView(button("Use this phone's model", true) {
+                Options.useApi(m, false); m.brain.switched(); m.goBack()
+            }, size(-1, top = 24))
+        }
+        Screens.page(m, "Your computer", list)
+    }
+
+    private val names = mapOf("look_at_latest" to "Look at the latest photo", "write_message" to "Write text messages", "send_whatsapp" to "Send WhatsApp messages",
+        "write_email" to "Write emails", "dial" to "Open the dialer", "media" to "Control music", "find_place" to "Open maps", "run_code" to "Run small calculations",
+        "remember" to "Remember things", "forget" to "Forget things", "phone_status" to "Read battery and storage")
+    private val icons = mapOf(Access.Ability.CAMERA to R.drawable.i_image, Access.Ability.MESSAGES to R.drawable.i_chat, Access.Ability.REMINDERS to R.drawable.i_bell,
+        Access.Ability.DOCUMENTS to R.drawable.i_file, Access.Ability.APPS to R.drawable.i_apps, Access.Ability.WEB to R.drawable.i_search, Access.Ability.MEMORY to R.drawable.i_person)
+
+    /** Allow, ask or off for every tool. The same check runs whoever asks for it. */
+    private fun access(m: MainActivity): View = m.ui.run {
+        val list = column(text("Sending, sharing and deleting always ask first.", 16f, look.soft))
+        for ((ability, tools) in Access.tools(m).filter { it.id !in listOf("record_voice", "take_photo") }.groupBy { it.ability }) group(list, ability.label, *tools.map { t ->
+            val name = Mcp.tools(m).firstOrNull { it.id == t.id }?.let { "${it.server}: ${it.name}" } ?: names[t.id] ?: t.id.replace('_', ' ').replaceFirstChar { it.uppercase() }
+            item(icons[ability] ?: R.drawable.i_settings, name, Access.mode(m, t.id).label) {
+                sheet(name, null, *t.modes.map { mode -> mode.label to { Access.set(m, t.id, mode); m.brain.relearn(); m.refresh() } }.toTypedArray())
+            }
+        }.toTypedArray())
+        Screens.page(m, "What Phonent may do", list)
+    }
+
+    /** The password lives only here, between the form and the file picker. */
+    private var secret: CharArray? = null
+    private fun backup(m: MainActivity): View = m.ui.run {
+        val hidden = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        val list = column(text("One encrypted file with your chats, memory, tasks, reminders, apps and settings. API keys and models are left out.", 16f, look.soft))
+        val form = column()
+        list.addView(form, size(-1, top = 20))
+        val password = entry(form, "Password, at least 8 characters", "", "", hidden)
+        val again = entry(form, "The same password again, to save", "", "", hidden)
+        fun go(save: Boolean) {
+            val p = password.text.toString()
+            if (p.length < 8) return m.toast("Use at least 8 characters")
+            if (save && p != again.text.toString()) return m.toast("The passwords are different")
+            secret = p.toCharArray(); password.setText(""); again.setText(""); m.hideKeyboard()
+            m.pickBackup(save)
+        }
+        list.addView(button("Save a backup", true) { go(true) }, size(-1))
+        list.addView(button("Restore a backup") { sheet("Restore a backup?", "It replaces the chats, memory, tasks, reminders and apps on this phone.", "Choose the file" to { go(false) }, "Not now" to {}) }, size(-1, top = 8))
+        list.addView(text("Without the password nobody can open it, and it can't be recovered.", 14f, look.soft), size(-1, top = 12))
+        Screens.page(m, "Backup", list)
+    }
+
+    fun backup(m: MainActivity, file: android.net.Uri?, save: Boolean) {
+        val password = secret ?: return
+        secret = null
+        if (file == null) return password.fill('0')
+        m.toast(if (save) "Saving…" else "Restoring…")
+        val c = m.applicationContext
+        work.execute {
+            val r = runCatching {
+                if (save) c.contentResolver.openOutputStream(file, "wt")!!.use { Backup.write(c, password, it) }
+                else { c.contentResolver.openInputStream(file)!!.use { Backup.restore(c, password, it) }; Reminders.restore(c) }
+            }
+            password.fill('0')
+            m.runOnUiThread {
+                m.toast(if (r.isSuccess) (if (save) "Backup saved" else "Backup restored") else (r.exceptionOrNull() as? Backup.Failure)?.message ?: "That didn't work. Nothing was changed.")
+                if (r.isSuccess && !save) { m.brain.newChat(); m.restyle("settings") }
+            }
+        }
+    }
+
+    /** Everything it did, newest first, with undo where Android allows it. */
+    private fun history(m: MainActivity): View = m.ui.run {
+        val list = column()
+        work.execute {
+            val log = ActionLog(m.applicationContext)
+            val all = log.history()
+            val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+            fun then(act: () -> String?) = work.execute { val said = act(); m.runOnUiThread { said?.let(m::toast); m.refresh() } }
+            m.runOnUiThread {
+                if (all.entries.isEmpty()) return@runOnUiThread list.addView(text("Nothing yet. What I do for you will be listed here.", 16f, look.soft))
+                list.addView(text("Names, messages and facts are left out.", 16f, look.soft), size(-1, bottom = 12))
+                all.note?.let { list.addView(text(it, 14f, look.soft), size(-1, bottom = 12)) }
+                group(list, null, *all.entries.map { e ->
+                    val name = e.tool.replace('_', ' ').replaceFirstChar { it.uppercase() }
+                    item(if (e.failed) R.drawable.i_close else R.drawable.ic_done, name, if (e.undone) "Undone" else e.result) {
+                        val choices = mutableListOf<Pair<String, () -> Unit>>()
+                        if (e.kind != ActionLog.Kind.NONE && !e.undone) choices += "Undo" to { then { log.undo(e.id).toString() } }
+                        else e.screen()?.let { choices += "Open it" to { m.go(it) } }
+                        choices += "Remove from this list" to { then { log.delete(e.id); null } }
+                        sheet(name, time.format(java.util.Date(e.time)) + (if (e.kind == ActionLog.Kind.NONE || e.undone) "\n" + Words.say(e.how) else ""), *choices.toTypedArray())
+                    }
+                }.toTypedArray())
+                list.addView(button("Clear the list") { sheet("Clear the list?", "This can't be undone.", "Clear the list" to { then { log.clear(); null } }, "Keep it" to {}) }, size(-1, top = 16))
+            }
+        }
+        Screens.page(m, "What Phonent did", list)
     }
 
     private fun Ui.toggle(m: MainActivity, s: Options.Switch): View {

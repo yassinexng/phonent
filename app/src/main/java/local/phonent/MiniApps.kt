@@ -62,7 +62,12 @@ object MiniApps {
     }
     private fun raw(c: Context, id: String) = file(c, id).readText()
     fun view(c: Context, id: String, onError: (String) -> Unit) = web(c, id, raw(c, id), onError)
-    fun save(c: Context, name: String, html: String) = id(name).also { file(c, it).writeText(html) }
+    fun taken(c: Context, name: String) = file(c, name).exists()
+    @Synchronized fun save(c: Context, name: String, html: String, replace: Boolean) = id(name).also {
+        val app = file(c, it)
+        check(replace || !app.exists()) { "an app with that name already exists" }
+        ActionLog(c).track(if (app.exists()) "change_app" else "create_app", target = app.nameWithoutExtension) { app.writeText(html) }
+    }
     fun delete(c: Context, id: String) {
         file(c, id).delete()
         c.getSystemService(ShortcutManager::class.java).disableShortcuts(listOf(id), "This app was deleted")

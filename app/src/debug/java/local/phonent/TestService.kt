@@ -38,11 +38,30 @@ class TestService : Service() {
         voice.shutdown()
     }
 
+    /** Every visible label of this app with its place, so a test can tap what a person would see. */
+    private fun tree(): String = buildString {
+        fun walk(v: android.view.View) {
+            if (!v.isShown || v.alpha == 0f) return
+            val r = android.graphics.Rect()
+            if (!v.getGlobalVisibleRect(r)) return
+            val at = IntArray(2).also(v.rootView::getLocationOnScreen)
+            val label = (v as? android.widget.TextView)?.text?.toString()?.ifBlank { v.hint?.toString() } ?: v.contentDescription?.toString()
+            if (!label.isNullOrBlank()) appendLine("${r.centerX() + at[0]}\t${r.centerY() + at[1]}\t${label.replace('\n', ' ').take(120)}")
+            if (v is android.view.ViewGroup) for (n in 0 until v.childCount) walk(v.getChildAt(n))
+        }
+        for (w in android.view.inspector.WindowInspector.getGlobalWindowViews()) { appendLine("--"); walk(w) }
+    }
+
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("t", "Tests", NotificationManager.IMPORTANCE_LOW))
         startForeground(1, Notification.Builder(this, "t").setSmallIcon(R.drawable.i_info).setContentTitle("Running tests").build())
         val app = applicationContext
         val dir = app.getExternalFilesDir(null)!!
+        if (i?.action == "tree") {
+            File(dir, "tree.txt").writeText(tree())
+            stopSelf()
+            return START_NOT_STICKY
+        }
         thread {
             val out = File(dir, "results.jsonl").apply { delete() }
             val brain = Brain.get(app)
