@@ -20,10 +20,10 @@ object Vibe {
     private fun prefs(c: Context) = c.getSharedPreferences("vibe", 0)
     fun light(c: Context) = prefs(c).getBoolean("light", false)
 
-    fun text(c: Context) = c.getColor(if (light(c)) android.R.color.system_neutral1_900 else android.R.color.system_neutral1_50)
-    fun soft(c: Context) = c.getColor(if (light(c)) android.R.color.system_neutral2_700 else android.R.color.system_neutral2_200)
-    fun accent(c: Context) = c.getColor(if (light(c)) android.R.color.system_accent1_700 else android.R.color.system_accent1_200)
-    fun onAccent(c: Context) = c.getColor(if (light(c)) android.R.color.system_accent1_50 else android.R.color.system_accent1_900)
+    fun text(c: Context) = c.getColor(if (light(c)) R.color.neutral1_900 else R.color.neutral1_50)
+    fun soft(c: Context) = c.getColor(if (light(c)) R.color.neutral2_700 else R.color.neutral2_200)
+    fun accent(c: Context) = c.getColor(if (light(c)) R.color.accent1_700 else R.color.accent1_200)
+    fun onAccent(c: Context) = c.getColor(if (light(c)) R.color.accent1_50 else R.color.accent1_900)
 
     const val HOME = WallpaperManager.FLAG_SYSTEM
     const val LOCK = WallpaperManager.FLAG_LOCK
@@ -126,6 +126,11 @@ object Vibe {
 
     private fun full(c: Context, choice: Choice): Bitmap {
         val display = c.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        if (android.os.Build.VERSION.SDK_INT < 31) {
+            val size = android.graphics.Point()
+            display.getRealSize(size)
+            return render(c, choice, size.x, size.y)
+        }
         val window = c.createWindowContext(display, WindowManager.LayoutParams.TYPE_APPLICATION, null)
         val bounds = window.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
         return render(c, choice, bounds.width(), bounds.height())

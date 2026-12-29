@@ -106,7 +106,7 @@ def turned(name, landscape):
     return False
 
 def rotate(landscape):
-    sh(f"settings put system accelerometer_rotation 0; settings put system user_rotation {int(landscape)}; cmd window user-rotation lock {int(landscape)}", check=True)
+    sh(f"settings put system accelerometer_rotation 0; settings put system user_rotation {int(landscape)}; cmd window user-rotation lock {int(landscape)} 2>/dev/null || true", check=True)
 
 def start():
     result = sh(f"am start -W -n {APP}/local.phonent.MainActivity", wait=120)

@@ -39,7 +39,7 @@ printf 'Building. This takes a few minutes.\n'
 unset PHONENT_KEY_PASSWORD
 
 APK=app/build/outputs/apk/release/app-release.apk; OUT=build/release; [ -f "$APK" ] || stop "No APK was made."
-CERT=$("$SIGNER" verify --min-sdk-version 33 --print-certs "$APK") || stop "The signature is not valid."
+CERT=$("$SIGNER" verify --min-sdk-version 29 --print-certs "$APK") || stop "The signature is not valid."
 case $CERT in *"Android Debug"*) stop "This is signed with a test key, not with yours.";; esac
 SIGN=$(sed -n '0,/certificate SHA-256 digest: /s/.*certificate SHA-256 digest: //p' <<<"$CERT")
 MINE=$("$(dirname "$SIGNER")"/aapt2 dump badging "$APK") || stop "The APK can't be read."

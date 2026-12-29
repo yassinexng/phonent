@@ -2,13 +2,16 @@ package local.phonent
 
 import android.Manifest
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -17,6 +20,17 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+
+// Before predictive back, Activity tracks the initial down event and the IME gets first refusal.
+private fun KeyEvent.legacyBack() = Build.VERSION.SDK_INT < 33 && keyCode == KeyEvent.KEYCODE_BACK && isTracking && !isCanceled
+
+// Keep the callback type out of MainActivity's generated method signatures on older releases.
+private fun MainActivity.listenForBack(): (() -> Unit)? {
+    if (Build.VERSION.SDK_INT < 33) return null
+    val back = OnBackInvokedCallback { goBack() }
+    onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back)
+    return { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(back) }
+}
 
 /** Holds the screens, moves between them and passes the agent's news to the open conversation. */
 class MainActivity : Activity(), Brain.Listener {
@@ -30,7 +44,8 @@ class MainActivity : Activity(), Brain.Listener {
     private var voice: VoiceSheet? = null
     private var visible = false
     private var later: (() -> Unit)? = null
-    private val back = OnBackInvokedCallback { goBack() }
+    private var removeBack: (() -> Unit)? = null
+    private var credential: ((Boolean) -> Unit)? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -39,20 +54,25 @@ class MainActivity : Activity(), Brain.Listener {
         val look = Look(this)
         ui = Ui(this, look)
         window.setBackgroundDrawable(Backdrop(look))
-        window.setDecorFitsSystemWindows(false)
-        val bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         stage = FrameLayout(this).apply {
             layoutDirection = if (Words.rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
-            setOnApplyWindowInsetsListener { v, i ->
+            if (Build.VERSION.SDK_INT >= 30) setOnApplyWindowInsetsListener { v, i ->
                 val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout())
                 // On wide screens the page stays a comfortable width, in the middle.
                 val spare = ((windowManager.currentWindowMetrics.bounds.width() - b.left - b.right - ui.dp(WIDE)) / 2).coerceAtLeast(0)
                 v.setPadding(b.left + spare, b.top, b.right + spare, b.bottom)
                 WindowInsets.CONSUMED
+            } else addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                val spare = ((v.width - ui.dp(WIDE)) / 2).coerceAtLeast(0)
+                v.setPadding(spare, 0, spare, 0)
             }
         }
         setContentView(stage)
-        window.insetsController?.setSystemBarsAppearance(if (look.light) bars else 0, bars)
+        if (Build.VERSION.SDK_INT >= 30) {
+            val bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (look.light) bars else 0, bars)
+        } else if (look.light) window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         if (Look.prefs(this).getBoolean("welcomed", false)) {
             home()
             when (reopen.also { reopen = null }) { "looks" -> open { Screens.looks(this) }; "settings" -> open { Settings.page(this) } }
@@ -119,11 +139,20 @@ class MainActivity : Activity(), Brain.Listener {
             v.animate().alpha(1f).translationX(0f).setDuration(220).setInterpolator(Ui.EASE)
             old.forEach { o -> o.animate().alpha(0f).translationX(-slide / 2).setDuration(140).withEndAction { stage.removeView(o) } }
         }
-        onBackInvokedDispatcher.unregisterOnBackInvokedCallback(back)
-        if (trail.size > 1) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back)
+        removeBack?.invoke()
+        removeBack = if (trail.size > 1) listenForBack() else null
     }
 
-    fun hideKeyboard() { window.insetsController?.hide(WindowInsets.Type.ime()) }
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (!event.legacyBack()) return super.onKeyUp(keyCode, event)
+        goBack()
+        return true
+    }
+
+    fun hideKeyboard() {
+        if (Build.VERSION.SDK_INT >= 30) window.insetsController?.hide(WindowInsets.Type.ime())
+        else getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(stage.windowToken, 0)
+    }
     fun restyle(page: String = "looks") { reopen = page; recreate() }
 
     // Conversations
@@ -167,8 +196,9 @@ class MainActivity : Activity(), Brain.Listener {
                 extra = ui.column(ui.plain(item.number, 14f, ui.look.soft), ui.plain(item.text)), dismissed = Brain.NOT_SENT).let {}
         }
         if (i.action != Intent.ACTION_SEND) return
-        val file = i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)?.takeIf { it.scheme == "content" }
-        chat(draft = i.getStringExtra(Intent.EXTRA_TEXT), file = file)
+        val file = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            else i.getParcelableExtra<android.os.Parcelable>(Intent.EXTRA_STREAM) as? Uri
+        chat(draft = i.getStringExtra(Intent.EXTRA_TEXT), file = file?.takeIf { it.scheme == "content" })
         talk?.quoted = true
         i.action = null
     }
@@ -211,14 +241,16 @@ class MainActivity : Activity(), Brain.Listener {
         if (!allowed(Manifest.permission.RECORD_AUDIO)) { later = ::speak; return requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC) }
         hideKeyboard()
         val under = stage.getChildAt(stage.childCount - 1)
-        under.setRenderEffect(RenderEffect.createBlurEffect(ui.dp(14).toFloat(), ui.dp(14).toFloat(), Shader.TileMode.CLAMP))
-        voice = VoiceSheet(this, onClose = { under.setRenderEffect(null); voice = null }, onText = { said -> (talk ?: run { chat(); talk!! }).send(said) }, onSound = { pieces -> (talk ?: run { chat(); talk!! }).hear(pieces) })
+        if (Build.VERSION.SDK_INT >= 31) under.setRenderEffect(RenderEffect.createBlurEffect(ui.dp(14).toFloat(), ui.dp(14).toFloat(), Shader.TileMode.CLAMP))
+        voice = VoiceSheet(this, onClose = { if (Build.VERSION.SDK_INT >= 31) under.setRenderEffect(null); voice = null }, onText = { said -> (talk ?: run { chat(); talk!! }).send(said) }, onSound = { pieces -> (talk ?: run { chat(); talk!! }).hear(pieces) })
         stage.addView(voice!!.view)
         voice!!.begin()
     }
 
     fun allowed(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
-    fun allowNotifications() { if (!allowed(Manifest.permission.POST_NOTIFICATIONS)) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 9) }
+    fun allowNotifications() {
+        if (Build.VERSION.SDK_INT >= 33 && !allowed(Manifest.permission.POST_NOTIFICATIONS)) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 9)
+    }
 
     override fun onRequestPermissionsResult(request: Int, names: Array<String>, results: IntArray) {
         val yes = results.any { it == PackageManager.PERMISSION_GRANTED }
@@ -231,7 +263,14 @@ class MainActivity : Activity(), Brain.Listener {
 
     fun pickFile() = startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
         .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "application/pdf", "text/*", "application/json", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.presentationml.presentation")), 1)
-    fun pickMedia() = startActivityForResult(Intent(android.provider.MediaStore.ACTION_PICK_IMAGES), 1)
+    fun pickMedia(wallpaper: Boolean = false) {
+        val picker = if (Build.VERSION.SDK_INT >= 33) Intent(android.provider.MediaStore.ACTION_PICK_IMAGES)
+            else Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+        if (wallpaper) picker.type = "image/*"
+        else if (Build.VERSION.SDK_INT < 33) picker.setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*"))
+        try { startActivityForResult(picker, if (wallpaper) Screens.WALLPAPER_PHOTO else 1) }
+        catch (_: android.content.ActivityNotFoundException) { toast("No app can open that") }
+    }
     fun pickModel() = startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 6)
     /** Copies a model from anywhere on the phone into the models folder, then uses it. */
     private fun addModel(uri: Uri) {
@@ -264,10 +303,18 @@ class MainActivity : Activity(), Brain.Listener {
         if (save) i.putExtra(Intent.EXTRA_TITLE, "phonent-${java.time.LocalDate.now()}.backup")
         try { startActivityForResult(i, if (save) 8 else 9) } catch (e: Exception) { toast("No app can open that") }
     }
-    fun allowMedia() = requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO), 2)
+    fun allowMedia() {
+        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO), 2)
+    }
 
     @Deprecated("Enough for one picker")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
+        if (request == CREDENTIAL) {
+            val answer = credential
+            credential = null
+            answer?.invoke(result == RESULT_OK)
+            return
+        }
         if (request == 4) { shot?.let { if (result == RESULT_OK && it.length() > 0) (talk ?: run { chat(); talk!! }).hold(Shared.uri(this, it.name)) else it.delete() }; shot = null }
         else if (request == Screens.WALLPAPER_PHOTO) { if (result == RESULT_OK) data?.data?.let { Screens.photo(this, it) } }
         else if (request == 8 || request == 9) Settings.backup(this, if (result == RESULT_OK) data?.data else null, request == 8)
@@ -309,6 +356,17 @@ class MainActivity : Activity(), Brain.Listener {
     }
     /** Fingerprint, face or the phone's own PIN. Phonent never sees any of them. */
     private fun approve(person: People.Person, text: String, at: Long, answer: (Boolean) -> Unit) {
+        if (Build.VERSION.SDK_INT < 30) {
+            // Only the device credential can be required explicitly here; never accept a weak biometric.
+            if (credential != null) return answer(false)
+            val confirm = getSystemService(KeyguardManager::class.java).createConfirmDeviceCredentialIntent(
+                Words.say("Approve this message"), "${person.name} · ${Reminders.say(at)}\n$text")
+            if (confirm == null) { toast("Set a screen lock on this phone first"); return answer(false) }
+            credential = answer
+            try { startActivityForResult(confirm, CREDENTIAL) }
+            catch (_: Exception) { credential = null; toast("No app can open that"); answer(false) }
+            return
+        }
         val kinds = android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
         if (getSystemService(android.hardware.biometrics.BiometricManager::class.java).canAuthenticate(kinds) != android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS) {
             toast("Set a screen lock on this phone first"); return answer(false)
@@ -336,6 +394,7 @@ class MainActivity : Activity(), Brain.Listener {
         private const val SCAN_AGAIN = "No new connection was made; scan the code on your computer to try again."
         const val UNCHANGED = "Nothing changed; you can try again here later."
         private const val MIC = 3
+        private const val CREDENTIAL = 10
         const val WIDE = 760
         private var reopen: String? = null
     }

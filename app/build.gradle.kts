@@ -8,7 +8,7 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "local.phonent"
-        minSdk = 33
+        minSdk = 29
         targetSdk = 36
         versionCode = 3
         versionName = "1.1.1"

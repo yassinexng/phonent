@@ -2,6 +2,7 @@ package local.phonent
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -16,7 +17,7 @@ class Listen(private val c: Context, private val language: String, private val o
         fun unavailable(needsDownload: Boolean)
     }
 
-    private val recogniser = SpeechRecognizer.createOnDeviceSpeechRecognizer(c)
+    private val recogniser = if (Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(c) else null
     private var settled = ""
     private var active = true
     private var errors = 0
@@ -24,10 +25,11 @@ class Listen(private val c: Context, private val language: String, private val o
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
         .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        .putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
+        .apply { if (Build.VERSION.SDK_INT >= 33) putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY) }
         .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, c.packageName)
 
     fun start(extra: (Intent) -> Unit = {}) {
+        if (recogniser == null) return on.unavailable(false)
         extra(intent)
         recogniser.setRecognitionListener(object : RecognitionListener {
             private fun text(b: Bundle?) = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
@@ -54,12 +56,12 @@ class Listen(private val c: Context, private val language: String, private val o
         })
         recogniser.startListening(intent)
     }
-    private fun again() { if (active) recogniser.startListening(intent) }
-    fun download() = recogniser.triggerModelDownload(intent)
-    fun stop() { active = false; recogniser.cancel(); recogniser.destroy() }
+    private fun again() { if (active) recogniser?.startListening(intent) }
+    fun download() { if (Build.VERSION.SDK_INT >= 33) recogniser?.triggerModelDownload(intent) }
+    fun stop() { active = false; recogniser?.cancel(); recogniser?.destroy() }
 
     companion object {
-        fun possible(c: Context) = SpeechRecognizer.isOnDeviceRecognitionAvailable(c)
+        fun possible(c: Context) = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(c)
         val languages = listOf("en-US" to "English", "fr-FR" to "Français", "ar-MA" to "العربية", "es-ES" to "Español")
     }
 }

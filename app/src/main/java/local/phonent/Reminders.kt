@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -18,6 +19,15 @@ import org.json.JSONObject
 
 /** Reminders that arrive as a notification at the right time, also after a restart. */
 object Reminders {
+    const val BLOCKED = "Turn on notifications in the app's settings to receive reminders."
+    const val UNAVAILABLE = "Allow alarms and reminders for Phonent in the phone's settings."
+    fun warning(c: Context): String? = when {
+        Build.VERSION.SDK_INT >= 33 -> null
+        Build.VERSION.SDK_INT >= 31 && !c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms() -> UNAVAILABLE
+        !c.getSystemService(NotificationManager::class.java).areNotificationsEnabled() -> BLOCKED
+        else -> null
+    }
+
     data class Item(val id: Int, val text: String, val at: Long, val person: String = "", val number: String = "")
     private fun file(c: Context) = File(c.filesDir, "reminders.json")
 
@@ -34,8 +44,8 @@ object Reminders {
         var id = (System.currentTimeMillis() / 100 % Int.MAX_VALUE).toInt()
         while (id in taken) id++
         val item = Item(id, if (person.isEmpty()) text.trim().replaceFirstChar { it.uppercase() } else text, at, person, number)
-        save(c, all(c) + item)
-        schedule(c, item)
+        warning(c)?.let { error(it) }
+        check(store(c, item, all(c) + item)) { UNAVAILABLE }
         return item
     }
     @Synchronized fun cancel(c: Context, id: Int) {
@@ -43,9 +53,30 @@ object Reminders {
         save(c, all(c).filterNot { it.id == id })
         approvals(c).edit().remove(id.toString()).commit()
     }
-    private fun schedule(c: Context, item: Item) =
-        c.getSystemService(AlarmManager::class.java).setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.at, intent(c, "ring", item.id))
-    fun restore(c: Context) = all(c).forEach { schedule(c, it) }
+    private fun store(c: Context, item: Item, items: List<Item>): Boolean {
+        // On 12 access can be revoked between checking and scheduling. Don't save a failed request.
+        if (Build.VERSION.SDK_INT in 31..32) {
+            if (!schedule(c, item)) return false
+            save(c, items)
+        } else {
+            save(c, items)
+            schedule(c, item)
+        }
+        return true
+    }
+    private fun schedule(c: Context, item: Item): Boolean {
+        val alarms = c.getSystemService(AlarmManager::class.java)
+        if (Build.VERSION.SDK_INT >= 31 && Build.VERSION.SDK_INT < 33 && !alarms.canScheduleExactAlarms()) return false
+        try { alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.at, intent(c, "ring", item.id)) }
+        catch (e: SecurityException) { if (Build.VERSION.SDK_INT in 31..32) return false else throw e }
+        return true
+    }
+    fun restore(c: Context) {
+        for (item in all(c)) if (!schedule(c, item)) {
+            c.mainExecutor.execute { android.widget.Toast.makeText(c, Words.say(UNAVAILABLE), android.widget.Toast.LENGTH_LONG).show() }
+            break
+        }
+    }
 
     private fun intent(c: Context, what: String, id: Int) = PendingIntent.getBroadcast(c, id,
         Intent(c, ReminderReceiver::class.java).setAction(what).putExtra("id", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -98,10 +129,9 @@ object Reminders {
             .addAction(Notification.Action.Builder(null, "Done", intent(c, "done", id)).build())
             .addAction(Notification.Action.Builder(null, "In 10 minutes", intent(c, "later", id)).build()).build())
     }
-    @Synchronized fun snooze(c: Context, id: Int) {
-        val item = all(c).firstOrNull { it.id == id }?.copy(at = System.currentTimeMillis() + 600_000) ?: return
-        save(c, all(c).filterNot { it.id == id } + item)
-        schedule(c, item)
+    @Synchronized fun snooze(c: Context, id: Int): Boolean {
+        val item = all(c).firstOrNull { it.id == id }?.copy(at = System.currentTimeMillis() + 600_000) ?: return true
+        return store(c, item, all(c).filterNot { it.id == id } + item)
     }
 
     fun say(at: Long): String {
@@ -117,7 +147,9 @@ class ReminderReceiver : BroadcastReceiver() {
         val shade = c.getSystemService(NotificationManager::class.java)
         when (i.action) {
             "ring" -> Reminders.ring(c, id)
-            "later" -> { Reminders.snooze(c, id); shade.cancel(id) }
+            "later" -> if (Reminders.snooze(c, id)) shade.cancel(id)
+                else android.widget.Toast.makeText(c, Words.say(Reminders.UNAVAILABLE), android.widget.Toast.LENGTH_LONG).show()
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" -> if (Build.VERSION.SDK_INT in 31..32) Reminders.restore(c)
             "done" -> { Reminders.cancel(c, id); shade.cancel(id) }
             "decline", "dismiss" -> {
                 if (i.action == "decline") { Reminders.cancel(c, id); shade.cancel(id) }

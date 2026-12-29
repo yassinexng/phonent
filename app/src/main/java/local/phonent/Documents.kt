@@ -458,7 +458,7 @@ object Documents {
             val stream = resolver.openInputStream(uri) ?: throw IOException()
             return stream.use {
                 if (type == "text") {
-                    val bytes = it.readNBytes(LIMIT + 1)
+                    val bytes = if (Build.VERSION.SDK_INT >= 33) it.readNBytes(LIMIT + 1) else readTextBytes(it)
                     if (bytes.size > LIMIT) throw ReadFailure(LARGE)
                     Pages.sections(String(bytes, Charsets.UTF_8).removePrefix("\uFEFF"))
                 } else extract(it, type == PPTX)
@@ -466,6 +466,18 @@ object Documents {
         } catch (e: ReadFailure) { throw e }
         catch (_: SecurityException) { throw IOException("Access denied. Choose the document again.") }
         catch (_: Exception) { throw IOException("The document could not be read. It may be damaged. Try another copy.") }
+    }
+
+    private fun readTextBytes(input: InputStream): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (out.size() <= LIMIT) {
+            val n = input.read(buffer, 0, minOf(buffer.size, LIMIT + 1 - out.size()))
+            if (n < 0) break
+            if (out.size() + n > LIMIT) throw ReadFailure(LARGE)
+            out.write(buffer, 0, n)
+        }
+        return out.toByteArray()
     }
 
     private fun pdfPages(fd: android.os.ParcelFileDescriptor): List<Page> {
@@ -484,7 +496,7 @@ object Documents {
             if (Build.VERSION.SDK_INT >= 35) return PdfRenderer(fd).use { pdf ->
                 read(pdf.pageCount) { i -> pdf.openPage(i).use { it.textContents.joinToString("\n") { part -> part.text } } }
             }
-            if (android.os.ext.SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 13) {
+            if (Build.VERSION.SDK_INT >= 31 && android.os.ext.SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 13) {
                 return android.graphics.pdf.PdfRendererPreV(fd).use { pdf ->
                     read(pdf.pageCount) { i -> pdf.openPage(i).use { it.textContents.joinToString("\n") { part -> part.text } } }
                 }

@@ -47,7 +47,7 @@ main() {
 
     pick_phone
     sdk=$(prop ro.build.version.sdk)
-    [ "${sdk:-0}" -ge 33 ] || die "Phonent needs Android 13 or newer."
+    [ "${sdk:-0}" -ge 29 ] || die "Phonent needs Android 10 or newer."
     case ,$(prop ro.product.cpu.abilist), in
         *,arm64-v8a,*) ;;
         *) die "Phonent needs a 64-bit ARM phone (arm64-v8a)." ;;

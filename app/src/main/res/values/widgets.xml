@@ -1,0 +1,18 @@
+<resources>
+    <!-- Earlier notification listeners cannot exclude incoming messages. -->
+    <bool name="music_widget">false</bool>
+    <style name="WidgetClip" />
+    <color name="neutral1_10">#fcfcff</color>
+    <color name="neutral1_50">#f4f5fa</color>
+    <color name="neutral1_700">#44464c</color>
+    <color name="neutral1_800">#303136</color>
+    <color name="neutral1_900">#18191f</color>
+    <color name="neutral2_200">#ced2dd</color>
+    <color name="neutral2_300">#b6bbc8</color>
+    <color name="neutral2_700">#404550</color>
+    <color name="accent1_50">#f5f8ff</color>
+    <color name="accent1_100">#dae8ff</color>
+    <color name="accent1_200">#afcfff</color>
+    <color name="accent1_700">#164570</color>
+    <color name="accent1_900">#081e32</color>
+</resources>

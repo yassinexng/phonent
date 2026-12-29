@@ -121,7 +121,7 @@ class SystemWidget : AppWidgetProvider() {
             val s = Stats(c)
             RemoteViews(c.packageName, R.layout.w_system).apply {
                 dress(c, true, listOf(R.id.bat, R.id.ram, R.id.disk, R.id.temp), listOf(R.id.free))
-                setColorStateList(R.id.bar, "setProgressTintList", ColorStateList.valueOf(Vibe.accent(c)))
+                if (Build.VERSION.SDK_INT >= 31) setColorStateList(R.id.bar, "setProgressTintList", ColorStateList.valueOf(Vibe.accent(c)))
                 setTextViewText(R.id.bat, "${s.level}%")
                 setTextViewText(R.id.ram, "${s.ram}%")
                 setTextViewText(R.id.disk, "${s.used}%")
@@ -148,6 +148,14 @@ class TasksWidget : AppWidgetProvider() {
                     setTextColor(id, if (i == tab) Vibe.onAccent(c) else Vibe.text(c))
                     setOnClickPendingIntent(id, c.tap("tab", i))
                 }
+                setOnClickPendingIntent(R.id.add, c.screen(AddTaskActivity::class.java, 2))
+                setOnClickPendingIntent(R.id.ask, c.screen(MainActivity::class.java, 3))
+                if (Build.VERSION.SDK_INT < 31) {
+                    setViewVisibility(R.id.list, View.GONE)
+                    if (tasks.isNotEmpty()) setTextViewText(R.id.empty, tasks.take(4).joinToString("\n") { (if (it.done) "✓ " else "○ ") + it.text })
+                    setOnClickPendingIntent(R.id.empty, c.screen(AddTaskActivity::class.java, 2))
+                    return@apply
+                }
                 val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(false).setViewTypeCount(1)
                 tasks.forEachIndexed { i, t ->
                     items.addItem(i.toLong(), RemoteViews(c.packageName, R.layout.w_task).apply {
@@ -162,8 +170,6 @@ class TasksWidget : AppWidgetProvider() {
                 setViewVisibility(R.id.empty, if (tasks.isEmpty()) View.VISIBLE else View.GONE)
                 setPendingIntentTemplate(R.id.list, PendingIntent.getBroadcast(c, 1, Intent(c, WidgetTap::class.java).setAction("task:0"),
                     PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-                setOnClickPendingIntent(R.id.add, c.screen(AddTaskActivity::class.java, 2))
-                setOnClickPendingIntent(R.id.ask, c.screen(MainActivity::class.java, 3))
             }
         }
     }
@@ -206,7 +212,7 @@ class MusicWidget : AppWidgetProvider() {
                     if (playing && position >= 0 && lastPositionUpdateTime > 0) position + ((SystemClock.elapsedRealtime() - lastPositionUpdateTime) * playbackSpeed.toDouble()).toLong() else position
                 } ?: 0L
                 setProgressBar(R.id.bar, 1000, if (length > 0) (at * 1000 / length).toInt().coerceIn(0, 1000) else 0, false)
-                setColorStateList(R.id.bar, "setProgressTintList", ColorStateList.valueOf(tint))
+                if (Build.VERSION.SDK_INT >= 31) setColorStateList(R.id.bar, "setProgressTintList", ColorStateList.valueOf(tint))
                 setImageViewResource(R.id.play, if (playing) R.drawable.ic_pause else R.drawable.ic_play)
                 setInt(R.id.play, "setColorFilter", tint)
                 for ((id, what) in listOf(R.id.prev to "prev", R.id.play to "play", R.id.next to "next")) setOnClickPendingIntent(id, c.tap(what))
@@ -300,8 +306,8 @@ class AddTaskActivity : Activity() {
             hint = "Add a task to $list"
             textSize = 18f
             background = null
-            setTextColor(getColor(android.R.color.system_neutral1_50))
-            setHintTextColor(getColor(android.R.color.system_neutral2_300))
+            setTextColor(getColor(R.color.neutral1_50))
+            setHintTextColor(getColor(R.color.neutral2_300))
             setPadding(pad, pad, pad, pad)
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_DONE

@@ -51,7 +51,10 @@ class VoiceSheet(private val main: MainActivity, private val onClose: () -> Unit
     private fun start() {
         tongue.text = Listen.languages.first { it.first == language }.second
         note.text = "Listening"
-        if (!Listen.possible(main)) return record()
+        if (!Listen.possible(main)) {
+            if (android.os.Build.VERSION.SDK_INT < 31) tongue.visibility = View.GONE
+            return record()
+        }
         listen = Listen(main, language, object : Listen.Events {
             override fun words(text: String) { if (!words.hasFocus()) { words.setText(text); words.setSelection(text.length) } }
             override fun level(value: Float) = this@VoiceSheet.level(value)

@@ -17,9 +17,12 @@ import local.phonent.Tone as ColorUtils
 
 /** The app's own theme. It is separate from the wallpaper. */
 class Look(c: Context) {
-    val theme = prefs(c).getInt("theme", 0).coerceIn(themes.indices)
+    val theme = prefs(c).getInt("theme", 0).coerceIn(themes.indices).let {
+        if (android.os.Build.VERSION.SDK_INT < 31 && themes[it].second == null) 0 else it
+    }
     val light = prefs(c).getBoolean("light", false)
-    private val hue = themes[theme].second ?: FloatArray(3).also { ColorUtils.colorToHSL(c.getColor(android.R.color.system_accent1_500), it) }[0]
+    private val hue = if (android.os.Build.VERSION.SDK_INT >= 31 && themes[theme].second == null)
+        FloatArray(3).also { ColorUtils.colorToHSL(c.getColor(android.R.color.system_accent1_500), it) }[0] else themes[theme].second ?: 0f
     private val rich = if (theme == 0) 0f else 1f
     private fun tone(shift: Float, s: Float, l: Float) = ColorUtils.HSLToColor(floatArrayOf((hue + shift + 360) % 360, s * rich, l))
 

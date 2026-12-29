@@ -170,8 +170,8 @@ open class Ui(val a: Activity, val look: Look) {
             setBackgroundDrawable(ColorDrawable(0))
             setGravity(Gravity.BOTTOM)
             setLayout(a.resources.displayMetrics.widthPixels - dp(24), -2)
-            attributes = attributes.apply { y = dp(16); blurBehindRadius = dp(18) }
-            addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            attributes = attributes.apply { y = dp(16); if (android.os.Build.VERSION.SDK_INT >= 31) blurBehindRadius = dp(18) }
+            if (android.os.Build.VERSION.SDK_INT >= 31) addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             setDimAmount(.35f)
         }

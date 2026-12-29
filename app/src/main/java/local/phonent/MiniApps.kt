@@ -128,11 +128,12 @@ class MiniAppActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val id = intent.getStringExtra("id")?.let { MiniApps.find(this, it) } ?: return finish()
-        setTaskDescription(ActivityManager.TaskDescription.Builder().setLabel(MiniApps.title(id)).build())
+        setTaskDescription(if (android.os.Build.VERSION.SDK_INT >= 33) ActivityManager.TaskDescription.Builder().setLabel(MiniApps.title(id)).build()
+            else ActivityManager.TaskDescription(MiniApps.title(id)))
         web = MiniApps.view(this, id) {}
         val frame = FrameLayout(this)
         frame.addView(web, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        frame.setOnApplyWindowInsetsListener { v, i ->
+        if (android.os.Build.VERSION.SDK_INT >= 30) frame.setOnApplyWindowInsetsListener { v, i ->
             val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout())
             v.setPadding(b.left, b.top, b.right, b.bottom)
             WindowInsets.CONSUMED

@@ -83,11 +83,13 @@ object Access {
         Tool(t.id, Ability.WEB, question, Effect.TAP)
     }
 
-    fun tools(c: Context) = builtIn.values + connected(c)
+    // Without broad storage access, older releases can only read media chosen in the picker.
+    private fun supported(id: String) = id != "look_at_latest" || android.os.Build.VERSION.SDK_INT >= 33
+    fun tools(c: Context) = builtIn.values.filter { supported(it.id) } + connected(c)
     /** Where the choices are kept, for the backup. */
     internal val keys get() = builtIn.values.map { it.choice.key }
 
-    private fun find(c: Context, id: String) = builtIn[id] ?: if (id.startsWith("mcp_")) connected(c).find { it.id == id } else null
+    private fun find(c: Context, id: String) = builtIn[id]?.takeIf { supported(id) } ?: if (id.startsWith("mcp_")) connected(c).find { it.id == id } else null
 
     fun set(c: Context, tool: String, mode: Mode) {
         val t = find(c, tool) ?: return

@@ -22,6 +22,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {api: 29, ram: 2048, size: 720x1600,  density: 320, language: en, landscape: false, case: normal}
+          - {api: 29, ram: 3072, size: 720x1600,  density: 320, language: ar, landscape: false, case: reboot}
+          - {api: 31, ram: 3072, size: 1080x2400, density: 420, language: fr, landscape: true,  case: normal}
           - {api: 33, ram: 2048, size: 720x1600,  density: 320, language: en, landscape: false, case: normal}
           - {api: 33, ram: 3072, size: 720x1600,  density: 320, language: fr, landscape: true,  case: offline}
           - {api: 35, ram: 2048, size: 720x1600,  density: 320, language: es, landscape: false, case: storage}

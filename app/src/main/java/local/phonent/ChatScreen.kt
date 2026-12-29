@@ -84,7 +84,8 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
     private fun starters(): View = ui.column().apply {
         tag = "starters"
         addView(ui.text("What can I do for you?", 24f, bold = true), ui.size(-1, top = 24, bottom = 16))
-        for (s in listOf("Remind me to drink water in 30 minutes", "Make me a tip calculator app", "What's the weather tomorrow?", "Write a one-page PDF about healthy sleep"))
+        val reminder = if (Reminders.warning(main) == null) "Remind me to drink water in 30 minutes" else null
+        for (s in listOfNotNull(reminder, "Make me a tip calculator app", "What's the weather tomorrow?", "Write a one-page PDF about healthy sleep"))
             addView(ui.tap(ui.text(s).apply { background = ui.ripple(ui.glass(20)); setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14)) }) { send(Words.say(s)) }, ui.size(-1, bottom = 8))
         ui.enter(this)
     }
@@ -123,7 +124,7 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
     }
     private fun attach() {
         main.hideKeyboard()
-        val more = if (main.allowed(android.Manifest.permission.READ_MEDIA_IMAGES)) emptyArray() else arrayOf<Pair<String, () -> Unit>>("Let Phonent look up my newest photo or video" to { main.allowMedia() })
+        val more = if (android.os.Build.VERSION.SDK_INT < 33 || main.allowed(android.Manifest.permission.READ_MEDIA_IMAGES)) emptyArray() else arrayOf<Pair<String, () -> Unit>>("Let Phonent look up my newest photo or video" to { main.allowMedia() })
         ui.sheet("Show me something", null, "Take a photo" to { main.takePhoto() }, "Choose from the gallery" to { main.pickMedia() }, "Choose a sound or document" to { main.pickFile() }, *more,
             dismissed = "You can still attach a photo or file directly in the chat.")
     }

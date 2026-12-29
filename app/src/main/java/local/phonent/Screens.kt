@@ -2,6 +2,7 @@ package local.phonent
 
 import android.app.DatePickerDialog
 import android.graphics.Bitmap
+import android.os.Build
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -47,8 +48,10 @@ object Screens {
     private fun Ui.recent(m: MainActivity, body: LinearLayout, chats: List<Chat.Entry>) {
         if (chats.isEmpty()) {
             body.addView(heading("Try this"), size(-1, top = 28, bottom = 12))
-            for ((s, i) in listOf("Turn on the flashlight" to R.drawable.i_star, "Remind me to stretch in 20 minutes" to R.drawable.i_bell, "Make me a water tracker app" to R.drawable.i_apps))
+            for ((s, i) in listOf("Turn on the flashlight" to R.drawable.i_star, "Remind me to stretch in 20 minutes" to R.drawable.i_bell, "Make me a water tracker app" to R.drawable.i_apps)) {
+                if (i == R.drawable.i_bell && Reminders.warning(m) != null) continue
                 body.addView(tap(row(icon(i), text(s).apply { layoutParams = size(0, weight = 1f, start = 12) }).apply { background = ripple(glass(20)); setPadding(dp(16), dp(16), dp(16), dp(16)) }) { m.chat(say = s) }, size(-1, bottom = 8))
+            }
         } else {
             body.addView(row(heading("Pick up where you left off").apply { layoutParams = size(0, weight = 1f) }, tap(text("See all", 14f, look.soft, true).apply { gravity = Gravity.CENTER; minHeight = dp(48); minWidth = dp(64) }) { m.open { chats(m) } }), size(-1, top = 20))
             body.addView(HorizontalScrollView(m).apply {
@@ -83,7 +86,8 @@ object Screens {
         Memory.facts(m).forEach { f -> cards += Card(R.drawable.i_star, "Remember", f) { m.open { memories(m) } } }
         for ((key, label) in listOf("job" to "You do", "city" to "You live in", "birthday" to "Birthday", "about" to "About you"))
             Memory.get(m, key).takeIf { it.isNotEmpty() }?.let { v -> cards += Card(R.drawable.i_person, label, v) { m.open { personal(m) } } }
-        val empty = listOf(Card(R.drawable.i_star, "Remember", "Tell me something to keep") { m.chat(draft = Words.say("Remember that ")) }, Card(R.drawable.i_bell, "Remind", "Set a reminder") { m.chat(draft = "Remind me to ") },
+        val empty = listOf(Card(R.drawable.i_star, "Remember", "Tell me something to keep") { m.chat(draft = Words.say("Remember that ")) }, Card(R.drawable.i_bell, "Remind", "Set a reminder") {
+            Reminders.warning(m)?.let(m::toast) ?: m.chat(draft = "Remind me to ") },
             Card(R.drawable.i_person, "Profile", "Tell me about you") { m.open { personal(m) } }, Card(R.drawable.i_apps, "Build", "Make a small app") { m.chat(draft = Words.say("Make me an app that ")) })
         val shown = (cards.take(4) + empty).take(4)
         return column().apply {
@@ -271,7 +275,8 @@ object Screens {
         group(
             item(R.drawable.i_theme, "App theme", Look.themes[look.theme].first) { m.open { looks(m) } },
             item(R.drawable.i_image, "Wallpapers") { m.open { wallpapers(m) } },
-            item(R.drawable.i_home, "Home screen widgets") { sheet("Add a widget", null, *listOf("Clock" to ClockWidget::class.java, "Tasks" to TasksWidget::class.java, "Music" to MusicWidget::class.java, "System" to SystemWidget::class.java).map { (name, kind) ->
+            item(R.drawable.i_home, "Home screen widgets") { sheet("Add a widget", null, *listOf("Clock" to ClockWidget::class.java, "Tasks" to TasksWidget::class.java, "Music" to MusicWidget::class.java, "System" to SystemWidget::class.java)
+                .filter { Build.VERSION.SDK_INT >= 31 || it.second != MusicWidget::class.java }.map { (name, kind) ->
                 name to { android.appwidget.AppWidgetManager.getInstance(m).requestPinAppWidget(android.content.ComponentName(m, kind), null, null); Unit }
             }.toTypedArray()) },
             item(R.drawable.i_apps, "My apps", MiniApps.list(m).size.toString()) { m.open { apps(m) } },
@@ -320,9 +325,11 @@ object Screens {
 
     fun reminders(m: MainActivity): View = m.ui.run {
         val list = column()
-        if (!m.allowed(android.Manifest.permission.POST_NOTIFICATIONS)) list.addView(button("Allow notifications", true) { m.allowNotifications() }, size(-1, bottom = 16))
+        if (Build.VERSION.SDK_INT >= 33 && !m.allowed(android.Manifest.permission.POST_NOTIFICATIONS)) list.addView(button("Allow notifications", true) { m.allowNotifications() }, size(-1, bottom = 16))
+        val warning = Reminders.warning(m)
+        if (warning != null) list.addView(text(warning), size(-1, bottom = 16))
         val all = Reminders.all(m)
-        if (all.isEmpty()) list.addView(text("No reminders yet. Try “remind me to call home at 6”.", color = look.soft))
+        if (all.isEmpty() && warning == null) list.addView(text("No reminders yet. Try “remind me to call home at 6”.", color = look.soft))
         all.forEach { r -> list.addView(tap(card(text(r.text, bold = true), text(Reminders.say(r.at), 14f, look.soft), radius = 20)) { sheet(r.text, Reminders.say(r.at), "Delete this reminder" to { Reminders.cancel(m, r.id); m.refresh() }, dismissed = MainActivity.UNCHANGED, decline = "Keep it") }, size(-1, bottom = 8)) }
         page(m, "Reminders", list)
     }
@@ -344,6 +351,7 @@ object Screens {
         val p = Look.prefs(m)
         val list = column(row(button("Dark", !look.light) { p.edit().putBoolean("light", false).apply(); m.restyle() }.apply { layoutParams = size(0, weight = 1f, end = 4) }, button("Light", look.light) { p.edit().putBoolean("light", true).apply(); m.restyle() }.apply { layoutParams = size(0, weight = 1f, start = 4) }))
         Look.themes.forEachIndexed { i, (name, hue) ->
+            if (Build.VERSION.SDK_INT < 31 && hue == null) return@forEachIndexed
             val h = hue ?: 0f
             val dot = View(m).apply { background = Glass(look, 16 * density, density, Glass.Kind.PANE, Tone.HSLToColor(floatArrayOf(h, if (i == 0 || hue == null) 0f else .55f, .62f))) }
             list.addView(tap(row().apply {
@@ -365,11 +373,7 @@ object Screens {
 
     fun wallpapers(m: MainActivity): View = m.ui.run {
         val list = column()
-        list.addView(button("Choose your own photo", true) {
-            val picker = android.content.Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*")
-            try { m.startActivityForResult(picker, WALLPAPER_PHOTO) }
-            catch (_: android.content.ActivityNotFoundException) { m.toast("No app can open that") }
-        }, size(-1))
+        list.addView(button("Choose your own photo", true) { m.pickMedia(wallpaper = true) }, size(-1))
         val width = ((minOf(m.resources.displayMetrics.widthPixels, dp(MainActivity.WIDE)) - dp(56)) / 4).coerceAtLeast(1)
         for ((light, title) in listOf(false to "Dark", true to "Light")) {
             list.addView(heading(title), size(-1, top = 16, bottom = 12))
