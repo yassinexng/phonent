@@ -14,5 +14,5 @@ A donation does not buy features by a date, a vote or a share in anything.
 Other ways to help:
 
 - Try it on your phone and open an issue with the phone's model, Android version, and what you asked.
-- Correct the French, Arabic or Spanish texts in `app/src/main/assets/words.tsv`. Nobody who speaks them natively has checked the newest ones.
+- Correct the French, Arabic or Spanish texts in `app/src/main/assets/words.tsv` and `answers.tsv`. Nobody who speaks them natively has checked the newest ones.
 - Add requests to `tests/everyday.json` that it gets wrong.
