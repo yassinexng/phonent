@@ -302,37 +302,91 @@ class Handler(BaseHTTPRequestHandler):
         if not model:
             return self.fail(400, 'Choose a model first.')
         body['model'] = model
+        waiting = isinstance(self, Gate) and body.get('stream') is True
         started = False
+        writer = threading.Lock()
         done = threading.Event()
+        unreachable = 'Cannot reach the model. Check its server.'
+
+        def start():
+            nonlocal started
+            if not started:
+                started = True
+                self.send_response(200)
+                mime = 'text/event-stream' if body.get('stream') else 'application/json'
+                self.send_header('Content-Type', mime)
+                self.send_header('Cache-Control', 'no-store')
+                self.end_headers()
+
+        def failure(message):
+            with writer:
+                if done.is_set():
+                    return
+                done.set()
+                if not started:
+                    self.fail(502, message)
+                elif waiting:
+                    data = json.dumps({'error': {'message': message}})
+                    self.wfile.write(f'data: {data}\n\n'.encode())
+
         try:
             with closing(upstream(base, body)) as conn:
                 sock = conn.sock
+                if waiting:
+                    sock.settimeout(self.wait_limit)
                 # No more client reads: check decrypted bytes before streaming writes begin.
                 pending = isinstance(self.connection, ssl.SSLSocket) and self.connection.pending()
 
                 # Interrupt even a blocked getresponse() while the model is thinking.
                 def watch():
-                    with suppress(OSError, ValueError):
+                    if waiting:
+                        now = time.monotonic()
+                        deadline = now + self.wait_limit
+                        next_comment = now + self.wait_interval
+                    try:
                         while not done.wait(.05):
                             if pending or self.revoked() or select.select([self.connection], [], [], 0)[0]:
-                                sock.shutdown(socket.SHUT_RDWR)
+                                done.set()
                                 break
+                            with writer:
+                                if not waiting or done.is_set():
+                                    continue
+                                now = time.monotonic()
+                                if now >= deadline:
+                                    break
+                                if now >= next_comment:
+                                    start()
+                                    self.wfile.write(b': waiting\n\n')
+                                    next_comment = now + self.wait_interval
+                        else:
+                            return
+                    except (OSError, ValueError):
+                        done.set()
+                    with suppress(OSError):
+                        sock.shutdown(socket.SHUT_RDWR)
 
                 threading.Thread(target=watch, daemon=True).start()
                 with conn.getresponse() as response:
                     if response.status != 200:
-                        return self.fail(502, 'The model refused the request. Check the model.')
-                    started = True
-                    self.send_response(200)
-                    mime = 'text/event-stream' if body.get('stream') else 'application/json'
-                    self.send_header('Content-Type', mime)
-                    self.send_header('Cache-Control', 'no-store')
-                    self.end_headers()
+                        return failure('The model refused the request. Check the model.')
+                    # Some servers send headers long before the first body byte.
+                    first = response.read1(16384) if waiting else None
+                    if first == b'':
+                        return failure(unreachable)
+                    with writer:
+                        # Once waiting ends only this thread can write to the phone.
+                        waiting = False
+                        if done.is_set():
+                            return
+                        start()
+                    if first:
+                        if sock.fileno() != -1:
+                            sock.settimeout(conn.timeout)
+                        self.wfile.write(first)
                     while chunk := response.read1(16384):
                         self.wfile.write(chunk)
         except (http.HTTPException, OSError, RecursionError):
-            if not started:
-                self.fail(502, 'Cannot reach the model. Check its server.')
+            failure(unreachable)
         finally:
             done.set()
 
@@ -347,6 +401,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class Gate(Handler):
+    wait_interval = 10
+    wait_limit = 600
     # Limit read-ahead so a full-size TLS record leaves bytes visible to pending().
     rbufsize = 8192
 

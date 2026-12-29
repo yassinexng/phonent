@@ -21,6 +21,7 @@ MODEL = 'small & fast/1'
 CHAT = '/v1/chat/completions'
 FIRST = b'data: {"choices":[]}\n\n'
 LAST = b'data: [DONE]\n\n'
+WAITING = b': waiting\n\n'
 
 
 class Pinned(http.client.HTTPSConnection):
@@ -56,26 +57,40 @@ class Fake(BaseHTTPRequestHandler):
             return self.send_error(404)
         test = self.server.app
         test.received = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        if test.silent:
+            return self.wait_for_close(test)
+        if test.refuse:
+            if test.release.wait(2):
+                self.send_response(503)
+                self.end_headers()
+            return
         self.send_response(200)
         self.send_header('Content-Type', 'text/event-stream')
         self.end_headers()
+        if not test.first.wait(2):
+            return
         self.wfile.write(FIRST)
         if test.wait_close:
-            self.connection.settimeout(2)
-            try:
-                if not self.connection.recv(1):
-                    test.closed.set()
-            except ConnectionResetError:
-                test.closed.set()
+            self.wait_for_close(test)
         elif test.release.wait(2):
             self.wfile.write(LAST)
+
+    def wait_for_close(self, test):
+        self.connection.settimeout(2)
+        try:
+            if not self.connection.recv(1):
+                test.closed.set()
+        except ConnectionResetError:
+            test.closed.set()
 
 
 class Program(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.wait_close = False
+        self.wait_close = self.silent = self.refuse = False
+        self.first = threading.Event()
+        self.first.set()
         self.closed, self.release = threading.Event(), threading.Event()
         self.app = pc.App(Path(folder.name), 0)
         self.addCleanup(self.app.stop)
@@ -239,6 +254,80 @@ class Program(unittest.TestCase):
         self.assertEqual(stream.read(), LAST)
         self.assertEqual(self.request(self.window, '/api/chat', self.token, dict(messages=[])), FIRST+LAST)
         self.assertEqual(self.received, dict(messages=[], model=MODEL, stream=True))
+
+    def waiting_stream(self):
+        stream = self.request(self.gate, CHAT, self.auth, dict(stream=True), stream=True)
+        self.assertEqual(stream.getheader('Content-Type'), 'text/event-stream')
+        self.assertEqual(stream.read(len(WAITING)), WAITING)
+        return stream
+
+    @patch.object(pc.Gate, 'wait_interval', .05)
+    def test_late_first_byte(self):
+        self.start()
+        self.first.clear()
+        stream = self.waiting_stream()
+        self.assertEqual(stream.read(len(WAITING)), WAITING)
+        self.first.set()
+        self.assertEqual(stream.read(len(FIRST)), FIRST)
+        # Keep the model quiet again: no comments once its stream has begun.
+        self.assertFalse(self.release.wait(.15))
+        self.release.set()
+        self.assertEqual(stream.read(), LAST)
+
+    @patch.object(pc.Gate, 'wait_interval', .05)
+    def test_late_refusal(self):
+        self.start()
+        self.refuse = True
+        stream = self.waiting_stream()
+        self.release.set()
+        self.assertIn('refused', self.stream_error(stream))
+
+    def stream_error(self, stream):
+        event = stream.read()
+        while event.startswith(WAITING):
+            event = event[len(WAITING):]
+        self.assertTrue(event.startswith(b'data: ') and event.endswith(b'\n\n'))
+        return json.loads(event[6:])['error']['message']
+
+    @patch.object(pc.Gate, 'wait_interval', .05)
+    @patch.object(pc.Gate, 'wait_limit', .25)
+    def test_wait_limit(self):
+        self.start()
+        self.silent = True
+        self.assertIn('Cannot reach', self.stream_error(self.waiting_stream()))
+        self.assertTrue(self.closed.wait(1))
+
+    @patch.object(pc.Gate, 'wait_interval', .05)
+    def test_disconnect_while_waiting(self):
+        self.start()
+        self.silent = True
+        streams = [self.waiting_stream() for _ in range(4)]
+        self.request(self.gate, CHAT, self.auth, {}, 429)
+        streams[0].close()
+        self.assertTrue(self.closed.wait(1))
+        for stream in streams[1:]:
+            stream.close()
+
+    @patch.object(pc.Gate, 'wait_interval', .05)
+    def test_revoke_while_waiting(self):
+        self.start()
+        self.silent = True
+        for action, body in [('key', {}), ('share', {'on': False})]:
+            self.closed.clear()
+            stream = self.waiting_stream()
+            self.api(action, body)
+            self.assertTrue(self.closed.wait(1))
+            self.assertEqual(stream.read().replace(WAITING, b''), b'')
+            self.auth = {'Authorization': 'Bearer ' + self.app.key}
+
+    @patch.object(pc.Gate, 'wait_interval', .2)
+    def test_fast_reply_and_refusal(self):
+        self.start()
+        self.release.set()
+        body = dict(stream=True)
+        self.assertEqual(self.request(self.gate, CHAT, self.auth, body), FIRST + LAST)
+        self.refuse = True
+        self.request(self.gate, CHAT, self.auth, body, 502)
 
     def test_disconnect_and_limit(self):
         self.start()
