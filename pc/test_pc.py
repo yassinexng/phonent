@@ -331,6 +331,18 @@ class Program(unittest.TestCase):
         self.assertIsNone(state['key'])
         self.assertIsNone(state['link'])
 
+    def test_a_hanging_server_does_not_hold_up_phones(self):
+        def slow(custom):
+            free = threading.Thread(target=lambda: self.app.lock.acquire(timeout=2) and (freed.set(), self.app.lock.release()))
+            free.start()
+            free.join()
+            return []
+        freed = threading.Event()
+        self.app.refresh = 0
+        with patch.object(pc, 'discover', slow):
+            self.app.state()
+        self.assertTrue(freed.is_set())
+
     def test_long_model_name(self):
         self.start()
         self.app.model = 'maker/' + 'très-long ' * 40

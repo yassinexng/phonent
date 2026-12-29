@@ -774,6 +774,7 @@ async function change(route,body) {
     render(next);
     if(route==='custom') {
       const url=new URL(body.base);
+      if(url.hostname==='localhost') url.hostname='127.0.0.1'; // The program does the same.
       const found=next.servers.find(s=>s.base===url.href.replace(/\/+$/,'') || s.name==='Custom');
       text($('settingsError'),!found?t('notFound'):found.models.length?t('added'):t('restart'));
     }
@@ -1105,6 +1106,7 @@ function messages(file) {
   let space=4*1024*1024-16;
   for(let i=chat.turns.length-1;i>=0;i--) {
     const {question,filename,answer}=chat.turns[i];
+    if(!answer && i<chat.turns.length-1) continue; // Some models refuse two questions in a row.
     const attachment=i===chat.turns.length-1 && file?file:filename?{name:filename}:null;
     const content=attachment?question+'\n\n'+JSON.stringify(attachment):question;
     const pair=[{role:'user',content}];

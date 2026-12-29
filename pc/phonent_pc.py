@@ -70,7 +70,7 @@ def custom_base(base):
 
 def upstream(base, chat=None):
     url = urlsplit(base)
-    conn = http.HTTPConnection(url.hostname, url.port, timeout=1 if chat is None else 120)
+    conn = http.HTTPConnection(url.hostname, url.port, timeout=1 if chat is None else 600)
     try:
         if chat is None:
             conn.request('GET', url.path + '/models')
@@ -280,9 +280,15 @@ class App:
             if action == 'custom':
                 self.custom = custom_base(body.get('base'))
                 self.refresh = 0
-            if action in ('custom', 'state') and time.monotonic() >= self.refresh:
-                self.servers = discover(self.custom)
+            custom, due = self.custom, action in ('custom', 'state') and time.monotonic() >= self.refresh
+            if due:
                 self.refresh = time.monotonic() + 3
+        if due:  # Without the lock: a server that hangs must not hold up the phone.
+            servers = discover(custom)
+            with self.lock:
+                if custom == self.custom:
+                    self.servers = servers
+        with self.lock:
             if action == 'choose':
                 base, model = body.get('server'), body.get('model')
                 if not any(s['base'] == base and model in s['models'] for s in self.servers):
@@ -749,13 +755,13 @@ def main():
         # Only this terminal shows the address. A command line would show it to other users.
         print('Phonent:', app.invite(port), flush=True)
         print('This address opens the control window once. Press Enter here for a new one.', flush=True)
-        if not args.no_window:
-            app.launcher = desktop.launcher(args.config, app.invite(port))
-            desktop.open_window(app.launcher.as_uri())
+
         def reopen():
             app.forget_launcher()
             app.launcher = desktop.launcher(args.config, app.invite(port))
             desktop.open_window(app.launcher.as_uri())
+        if not args.no_window:
+            reopen()
         threading.Thread(target=desktop.answer, args=(args.config, reopen), daemon=True).start()
         if sys.stdin and sys.stdin.isatty():
             if hasattr(signal, 'SIGTTIN'):  # Started with &: don't stop for the keyboard.
