@@ -24,7 +24,11 @@ android {
     }
     buildTypes {
         // The test copy lives beside the real app and never touches its data.
-        debug { applicationIdSuffix = ".test" }
+        debug {
+            applicationIdSuffix = ".test"
+            // Virtual phones on a PC need this one: ./gradlew assembleDebug -PvirtualPhone
+            if (providers.gradleProperty("virtualPhone").isPresent) ndk { abiFilters += "x86_64" }
+        }
         release { signingConfig = signingConfigs.findByName("release") }
     }
     lint { checkReleaseBuilds = false }
