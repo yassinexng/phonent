@@ -221,14 +221,31 @@ class Program(unittest.TestCase):
         for minutes in (True, -1, 0, 1441):
             self.api('share', dict(on=True, minutes=minutes), 400)
         state = self.api('share', dict(on=True, minutes=2))
-        timer = self.app.timer
-        self.assertEqual(timer.interval, 120)
-        self.assertGreater(state['expires'], pc.time.time())
-        timer.function(*timer.args)
+        old = self.app.gate
+        self.assertAlmostEqual(state['expires'], pc.time.time() + 120, delta=5)
+        self.app.expires = self.app.ends = 0  # As after a night asleep.
+        self.app.expire(old)
         self.assertFalse(self.api('state')['sharing'])
         self.api('share', dict(on=True))
-        timer.function(*timer.args)
+        self.app.expire(old)
         self.assertTrue(self.api('state')['sharing'])
+
+    def test_no_answers_after_the_end(self):
+        self.start()
+        self.request(self.gate, '/v1/models', self.auth)
+        with patch.object(self.app, 'expire'):
+            self.app.ends = 0
+            self.request(self.gate, '/v1/chat/completions', self.auth, dict(messages=[]), 401)
+
+    def test_second_start_reopens_the_window(self):
+        folder, opened = Path(tempfile.mkdtemp()), threading.Event()
+        self.addCleanup(folder.rmdir)
+        threading.Thread(target=pc.desktop.answer, args=(folder, opened.set), daemon=True).start()
+        self.assertTrue(pc.desktop.ask_running(folder))
+        self.assertTrue(opened.wait(3))
+        with tempfile.TemporaryDirectory() as empty, patch.object(pc.desktop.time, 'sleep'):
+            self.assertFalse(pc.desktop.ask_running(Path(empty)))
+            self.assertEqual(list(Path(empty).iterdir()), [])
 
     @patch.object(pc.Window, 'read_limit', .1)
     def test_input_limits(self):

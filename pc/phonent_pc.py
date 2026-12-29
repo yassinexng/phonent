@@ -199,6 +199,7 @@ class App:
         self.gate = self.seen = self.server = self.model = self.custom = None
         self.recent = {}
         self.expires = None
+        self.ends = 0
         self.servers = []
         self.refresh = 0
         self.addresses = addresses()
@@ -247,6 +248,9 @@ class App:
             self.launcher = None
 
     def expire(self, gate):
+        # The wall clock also counts the time a computer sleeps.
+        while gate is self.gate and time.time() < self.ends:
+            time.sleep(1)
         with self.lock:
             if gate is self.gate:
                 self.stop()
@@ -254,7 +258,6 @@ class App:
     def stop(self):
         with self.lock:
             if self.gate:
-                self.timer.cancel()
                 self.expires = None
                 self.gate.shutdown()
                 self.gate.server_close()
@@ -320,9 +323,8 @@ class App:
                                 f'El puerto {self.port} ya está en uso. Cierra el otro programa o inicia Phonent con otro --port.')
                         raise ValueError('Cannot share. Check the address and port.')
                     self.expires = int(time.time()) + minutes * 60
-                    self.timer = threading.Timer(minutes * 60, self.expire, (self.gate,))
-                    self.timer.daemon = True
-                    self.timer.start()
+                    self.ends = self.expires
+                    threading.Thread(target=self.expire, args=(self.gate,), daemon=True).start()
             return dict(servers=self.servers, server=self.server, model=self.model,
                         sharing=bool(self.gate), address=self.address(), addresses=self.addresses,
                         expires=self.expires, recent=list(reversed(self.recent.values())),
@@ -403,7 +405,7 @@ class Handler(BaseHTTPRequestHandler):
         return len(values) == 1 and secrets.compare_digest(values[0].encode(), expected.encode())
 
     def revoked(self):
-        return isinstance(self, Gate) and (self.server is not self.app.gate or
+        return isinstance(self, Gate) and (self.server is not self.app.gate or time.time() >= self.app.ends or
                                            not self.authorized('Authorization', 'Bearer ' + self.app.key))
 
     def chat(self, body, base, model):
@@ -568,10 +570,10 @@ class Window(Handler):
 
     def refuse(self):
         text = dict(
-            fr='Appuyez sur Entrée dans le terminal de Phonent et ouvrez l’adresse affichée. Chaque adresse ne fonctionne qu’une fois.',
-            ar='اضغط Enter في نافذة Phonent الطرفية وافتح العنوان الذي يظهر. يعمل كل عنوان مرة واحدة فقط.',
-            es='Pulsa Intro en el terminal de Phonent y abre la dirección que aparece. Cada dirección funciona una sola vez.').get(
-                self.language(), 'Press Enter in Phonent’s terminal and open the address it shows. Each address works only once.')
+            fr='Relancez Phonent pour ouvrir une nouvelle fenêtre. Chaque adresse ne fonctionne qu’une fois.',
+            ar='شغّل Phonent مرة أخرى لفتح نافذة جديدة. يعمل كل عنوان مرة واحدة فقط.',
+            es='Vuelve a iniciar Phonent para abrir una ventana nueva. Cada dirección funciona una sola vez.').get(
+                self.language(), 'Start Phonent again to open a new window. Each address works only once.')
         self.reply(403, f'<!doctype html><meta charset="utf-8"><title>Phonent</title><p dir="auto">{text}</p>',
                    'text/html; charset=utf-8')
 
@@ -726,6 +728,9 @@ def main():
         app = App(args.config, args.port)
         window = serve(app, LOCAL, args.window_port)
     except (ValueError, OSError, OverflowError) as error:
+        if taken(error) and desktop.ask_running(args.config):
+            print('Phonent is already running. Its window opens again.')
+            return
         parser.error(f'Port {args.window_port} is already in use. Close the other Phonent or choose another '
                      '--window-port.' if taken(error) else str(error))
     try:
@@ -736,6 +741,11 @@ def main():
         if not args.no_window:
             app.launcher = desktop.launcher(args.config, app.invite(port))
             desktop.open_window(app.launcher.as_uri())
+        def reopen():
+            app.forget_launcher()
+            app.launcher = desktop.launcher(args.config, app.invite(port))
+            desktop.open_window(app.launcher.as_uri())
+        threading.Thread(target=desktop.answer, args=(args.config, reopen), daemon=True).start()
         if sys.stdin and sys.stdin.isatty():
             if hasattr(signal, 'SIGTTIN'):  # Started with &: don't stop for the keyboard.
                 signal.signal(signal.SIGTTIN, signal.SIG_IGN)

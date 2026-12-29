@@ -38,6 +38,7 @@ object Settings {
             item(R.drawable.i_settings, Options.appLock.name, if (Options.on(m, Options.appLock)) "On" else "Off") {
                 m.authenticate("App lock") { ok -> if (ok) {
                     Options.flip(m, Options.appLock)
+                    m.secure()
                     TasksWidget.refresh(m)
                     Reminders.refreshPrivacy(m)
                     m.refresh()
@@ -108,7 +109,7 @@ object Settings {
         }
         list.addView(text("Anyone with the code can use the model but can't access your files.", 16f, look.soft), size(-1, top = 16))
         list.addView(button("Paste a link") {
-            ask("Paste a link", "", "phonent://connect", "Continue") { m.offer(android.net.Uri.parse(it)) }
+            ask("Paste a link", "", "phonent://connect", "Continue", secret = true) { m.offer(android.net.Uri.parse(it)) }
         }, size(-1, top = 16))
         val base = Api.load(m).base
         if (Computer.legacy(base)) list.addView(text(Computer.outdated), size(-1, top = 16))

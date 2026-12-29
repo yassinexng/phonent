@@ -298,7 +298,7 @@ object Screens {
             f.contentDescription = Words.say(label)
             if (key == "birthday") { f.isFocusable = false; f.setOnClickListener {
                 val d = runCatching { LocalDate.parse(f.text, DAY) }.getOrDefault(LocalDate.of(2000, 1, 1))
-                DatePickerDialog(m, { _, y, mo, da -> f.setText(LocalDate.of(y, mo + 1, da).format(DAY)) }, d.year, d.monthValue - 1, d.dayOfMonth).show()
+                m.showSheet(DatePickerDialog(m, { _, y, mo, da -> f.setText(LocalDate.of(y, mo + 1, da).format(DAY)) }, d.year, d.monthValue - 1, d.dayOfMonth))
             } }
             inputs[key] = f
             form.addView(f, size(-1, bottom = 16))

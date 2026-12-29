@@ -21,7 +21,7 @@ Use **Report a vulnerability** under the repository's **Security** tab. GitHub k
 - Sharing is off at first and turns itself off after the time you choose. It accepts only the address of your home network that you select.
 - The phone checks the certificate from the code and uses TLS 1.3. Without the key nobody can use the model. **New code** replaces the key at once.
 - Size, time, number of connections and wrong keys are limited for each address.
-- The control window opens only with an address that works once. Another user of the computer cannot open it or read the key.
+- The control window opens only with an address that works once. Another user of the computer cannot open it or read the key, though they could keep it busy.
 - The key and certificate are readable only by your account.
 
 ## What is not protected

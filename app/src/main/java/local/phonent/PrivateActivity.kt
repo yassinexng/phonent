@@ -27,7 +27,7 @@ abstract class PrivateActivity : Activity() {
     /** Pages with a password or key on screen now. */
     private var secrets = 0
     /** No screenshots, recordings or recent-apps preview while the lock is on or a secret is on the page. */
-    private fun secure() {
+    internal fun secure() {
         val flag = WindowManager.LayoutParams.FLAG_SECURE
         if (secrets > 0 || Options.on(this, Options.appLock)) window.addFlags(flag) else window.clearFlags(flag)
     }
@@ -95,7 +95,10 @@ abstract class PrivateActivity : Activity() {
                     result(ok)
                 }
                 override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) = complete(true)
-                override fun onAuthenticationError(code: Int, why: CharSequence) = complete(false)
+                override fun onAuthenticationError(code: Int, why: CharSequence) {
+                    // Android itself stops the prompt when the screen turns off. Ask again on return.
+                    if (code == BiometricPrompt.BIOMETRIC_ERROR_CANCELED) { if (signal === prompt) prompt = null } else complete(false)
+                }
             })
     }
 

@@ -197,7 +197,11 @@ def run(args):
     screenshot("home")
     if args.case in ("kill", "reboot"):
         restart(args.case)
-        check("Returns to home", home())
+        ok = home()
+        for _ in range(4):  # Android's own start screens can still cover the app just after a restart.
+            if ok: break
+            time.sleep(5); sh(f"am start -W -n {APP}/local.phonent.MainActivity", wait=120); ok = home()
+        check("Returns to home", ok, "" if ok else [t for *_, t in screen()][:12])
     answers()
     for landscape in (not args.landscape, args.landscape):
         rotate(landscape)

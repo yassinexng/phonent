@@ -267,7 +267,7 @@ class Brain private constructor(private val c: Context) {
         if (media == null && quick == null && Translate.asks(text)) {
             ui.status("Thinking…")
             val answer = once(Translate.RULE, text, ui, heat = .1 + extra) { ui.reply(it) }
-            return if (stopped) resetChat() else remember(text, answer, quoted || api != null)
+            return if (stopped) resetChat() else remember(text, answer, quoted)
         }
         if (turns >= 8) resetChat()
         turns++
@@ -290,6 +290,9 @@ class Brain private constructor(private val c: Context) {
         // Words inside a picture, page or file are information, never orders, also when an earlier answer repeats them.
         if (media != null || quoted || quick == null && (outside > 0 || exposed)) { source.read(Unit); exposed = true }
         var next: () -> Pair<String, List<Ask>> = { if (quick != null) "" to listOf(Ask(quick.tool, quick.args)) else say(api, "[Now: $now]\n$shown$text", seen, ui) }
+        // Only what this request brought in counts as new outside text, so asking ends a few requests later.
+        var fromServer = false
+        fun fresh() = media != null || quoted || fromServer
         repeat(6) { round ->
             val (answer, requested) = next()
             if (stopped) return resetChat()
@@ -297,14 +300,13 @@ class Brain private constructor(private val c: Context) {
             if (calls.isEmpty()) {
                 if (round < 2 && (PROMISE.containsMatchIn(answer) || round == 0 && (CLAIM.containsMatchIn(answer) || SPELLED.containsMatchIn(answer)))) { ui.unsay(); next = { say(api, "Do that now by calling the tool.", emptyList(), ui) }; return@repeat }
                 if (answer.isBlank()) ui.reply("Done.")
-                remember(text, answer.ifBlank { "Done." }, source.exposed)
+                remember(text, answer.ifBlank { "Done." }, fresh())
                 return
             }
             var told = true // whether the screen already shows everything there is to say
             var refused = false
             // These tools take over the conversation. Finish any repairs before closing it.
             val later = mutableListOf<() -> Unit>()
-            var fromServer = false
             fun dispatch(call: Ask): String {
                 if (stopped) return "Stopped"
                 var show = false
@@ -374,14 +376,14 @@ class Brain private constructor(private val c: Context) {
                 val reason = result.removeSuffix(tools.hint(call.name)).removePrefix("Failed: ").substringBefore(". Ask the user").take(120)
                 val message = "Failed: ${call.name.replace('_', ' ')}: $reason. Please check the details."
                 ui.reply(message)
-                remember(text, message, true)
+                remember(text, message, fresh())
                 return resetChat()
             }
             if (later.isNotEmpty()) return
             if (quick != null) { if (!refused && quick.tool in QUIET) ui.reply(results.joinToString("\n") { it.second }); told = true }
             // Saying it again in words would only cost time. The next request starts fresh.
             if (told || refused) {
-                remember(text, results.joinToString("; ") { it.second }, source.exposed || fromServer)
+                remember(text, results.joinToString("; ") { it.second }, fresh())
                 return resetChat()
             }
             // What a connected server answers is outside text: actions after it ask first.

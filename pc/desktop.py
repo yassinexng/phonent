@@ -1,4 +1,5 @@
 """Per-user files and the local control window."""
+from contextlib import suppress
 from functools import cache
 import os
 from pathlib import Path
@@ -7,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import webbrowser
 
 
@@ -109,6 +111,28 @@ def launcher(folder, url):
         page.write('<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
                    f'<title>Phonent</title><meta http-equiv="refresh" content="0;url={url}">')
     return Path(page.name).absolute()
+
+
+# A second start by the same person asks the first through this file. The folder is private to them.
+def ask_running(folder):
+    asked = folder / 'reopen'
+    asked.touch(mode=0o600)
+    for _ in range(50):
+        if not asked.exists():
+            return True
+        time.sleep(.1)
+    with suppress(OSError):
+        asked.unlink()
+    return False
+
+
+def answer(folder, reopen):
+    asked = folder / 'reopen'
+    while True:
+        with suppress(OSError):
+            asked.unlink()
+            reopen()
+        time.sleep(1)
 
 
 def system_libraries():

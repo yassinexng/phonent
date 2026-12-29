@@ -54,6 +54,12 @@ class PrivacyTest {
         assertEquals(View.INVISIBLE, fresh.requireViewById<View>(android.R.id.content).visibility)
     }
 
+    @Test fun namesWithAnUnderscoreWork() {
+        assertEquals("my_pc.local", Api.serverUrl("http://my_pc.local:1234/v1").host)
+        for (bad in listOf("http://my_pc.example/v1", "http://a" + "@my_pc.local/v1", "http://my_pc.local:99999/v1"))
+            assertThrows(bad, Exception::class.java) { Api.serverUrl(bad) }
+    }
+
     @Test fun deleteNeedsConfirmation() {
         val m = main()
         val file = Shared.fresh(c, "test").apply { writeText("keep") }
@@ -110,7 +116,19 @@ class PrivacyTest {
         val kept = Shared.fresh(c, "test").apply { writeText("keep") }
         assertFalse(Shared.granted(c, Shared.uri(c, kept.name)))
         assertFalse(Shared.granted(c, Uri.fromFile(kept)))
-        assertFalse(Shared.granted(c, android.provider.ContactsContract.Contacts.CONTENT_URI))
+        // Robolectric allows every address, so answer as Android would.
+        var answer = android.content.pm.PackageManager.PERMISSION_DENIED
+        val asked = mutableListOf<Int>()
+        val phone = object : android.content.ContextWrapper(c) {
+            override fun checkUriPermission(uri: Uri, pid: Int, uid: Int, flags: Int): Int { asked.add(flags); return answer }
+        }
+        val contacts = android.provider.ContactsContract.Contacts.CONTENT_URI
+        assertFalse(Shared.granted(phone, contacts))
+        answer = android.content.pm.PackageManager.PERMISSION_GRANTED
+        assertTrue(Shared.granted(phone, contacts))
+        assertTrue(Shared.granted(phone, contacts, write = true))
+        val read = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+        assertEquals(listOf(read, read, android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION), asked)
         assertThrows(IOException::class.java) { Shared.file(c, "../test") }
         val old = Shared.temporary(c, "test")
         val fresh = Shared.temporary(c, "test")

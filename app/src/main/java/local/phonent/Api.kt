@@ -72,7 +72,12 @@ object Api {
 
     /** Both manual connection forms use the same cleartext exception. No URL credentials. */
     internal fun serverUrl(address: String, query: Boolean = false): URL {
-        val url = try { java.net.URI(address).parseServerAuthority().toURL() }
+        val url = try { 
+            val uri = java.net.URI(address)
+            // Home computers may have an underscore in their name, which URI doesn't take as a host.
+            if (uri.host == null && uri.rawAuthority?.matches(Regex("[A-Za-z0-9._-]+(:\\d{1,5})?")) == true) uri.toURL()
+            else uri.parseServerAuthority().toURL()
+        }
         catch (_: Exception) { throw ClientError("Enter a valid server address.") }
         val host = url.host.lowercase(java.util.Locale.ROOT)
         val octets = host.split('.')
