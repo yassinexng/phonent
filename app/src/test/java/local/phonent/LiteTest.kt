@@ -116,7 +116,7 @@ class LiteTest {
     @Test fun lowMemoryBlocksLoadingButNotTheRules() {
         val brain = phone(8, low = true)
         File(Options.folder(c), "small.litertlm").writeText("test")
-        assertTrue(brain.request("Explain rain").replies.single().contains("RAM"))
+        assertTrue(brain.request("Explain rain").replies.single().contains("enough free memory"))
         assertEquals("Result: 14", brain.request("2 + 3 × 4").replies.single())
     }
 }

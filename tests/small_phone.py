@@ -49,6 +49,7 @@ def screenshot(name):
     return width > height
 
 def screen():
+    keep_almost_full()
     sh(f"rm -f {DIR}/tree.txt; {SERVICE} -a tree")
     for _ in range(30):
         time.sleep(.5)
@@ -65,10 +66,19 @@ def tap(label):
     return False
 
 def memory():
-    found = re.search(r"TOTAL PSS:\s+(\d+)", sh(f"dumpsys meminfo {APP}"))
+    found = re.search(r"TOTAL(?: PSS)?:?\s+(\d+)", sh(f"dumpsys meminfo {APP}"))
     return int(found[1]) // 1024 if found else None
 
+def keep_almost_full():
+    """Google's apps can use up the last space. The test needs a little of it for its own files."""
+    if not sh(f"ls {DIR}/filler 2>/dev/null").strip(): return
+    left = free_mb()
+    if left < 80:
+        size = int(sh(f"stat -c %s {DIR}/filler", check=True)) // 1048576
+        sh(f"truncate -s {max(0, size - 120 + left)}M {DIR}/filler", check=True)
+
 def requests(tests):
+    keep_almost_full()
     sh(f"cat > {DIR}/tests.json", input=json.dumps(tests), check=True)
     sh(f"rm -f {DIR}/results.jsonl; {SERVICE}", check=True)
     rows = []
@@ -110,7 +120,8 @@ def rotate(landscape):
 
 def start():
     result = sh(f"am start -W -n {APP}/local.phonent.MainActivity", wait=120)
-    check("Starts", "Status: ok" in result and bool(sh(f"pidof {APP}").strip()))
+    ok = "Status: ok" in result and bool(sh(f"pidof {APP}").strip())
+    check("Starts", ok, "" if ok else " ".join(result.split())[:300])
 
 def logcat():
     log = adb("logcat", "-d", "-v", "brief", check=True)
@@ -139,6 +150,10 @@ def restart(case):
             if sh("getprop sys.boot_completed").strip() == "1": break
         after = sh("settings get global boot_count").strip()
         check("Rebooted", before.isdigit() and after.isdigit() and int(after) > int(before) and sh("getprop sys.boot_completed").strip() == "1")
+        for _ in range(60):  # Android opens the user's storage a little after "boot completed"; no app can start before.
+            if sh("getprop sys.user.0.ce_available").strip() == "true": break
+            time.sleep(2)
+        check("Storage unlocked after the restart", sh("getprop sys.user.0.ce_available").strip() == "true")
         sh("input keyevent WAKEUP; wm dismiss-keyguard", check=True)
     start()
 
@@ -168,6 +183,7 @@ def run(args):
         count = free_mb() - 160
         if 0 < count <= 6144:
             sh(f"dd if=/dev/zero of={DIR}/filler bs=1048576 count={count}", wait=240, check=True)
+        keep_almost_full()
         left = free_mb()
         check("Almost full storage", 0 < left <= 256, f"{left} MB free")
 
