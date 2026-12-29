@@ -24,6 +24,15 @@ object Exact {
     fun sum(expression: String): String? = Query(Locale.ROOT, true).run(expression, null)?.text
 
     private const val N = "[+-]?(?:[0-9]+(?:[.,٫٬][0-9]+)*|[.,٫][0-9]+)"
+    private val percentWords = Regex(" (?:percent|per cent|pour cent|por ciento|بالمئة|بالمائة|في المئة|في المائة)(?= |$)")
+    private val ask = Regex("^(?:what is|what'?s|how much is|calculate|compute|combien font|combien fait|combien vaut|[cç]a fait combien|calcule|cu[aá]nto (?:es|son|da)(?: el)?|calcula(?: el)?|كم يساوي|كم تساوي|احسب|ما هو|كم|كام) ")
+    private const val AMOUNT = "([€$£]?)($N) ?([€$£]?)"
+    private const val RATE = "($N) ?%"
+    private const val TIP = "tip|de pourboire|de propina|إكرامية|اكرامية|بقشيش"
+    private val tipFirst = Regex("(?:(?:a |un |una )?$RATE (?:$TIP)|(?:tip(?: of)?|pourboire(?: de)?|propina(?: de| del)?|إكرامية|اكرامية|بقشيش) $RATE) (?:on|for|sur|de|sobre|على|من) $AMOUNT")
+    private val total = Regex("(?:total (?:on |de )?)?$AMOUNT (?:with|plus|avec|con|más|مع|زائد|\\+) (?:a |un |una )?$RATE (?:$TIP)")
+    private val add = Regex("(?:add|(?:the )?sum of|sum|additionne|(?:la )?somme de|(?:la )?suma de|suma|اجمع|مجموع) (.+?) (?:and |to |et |y |و ?)(.+)")
+    private val plus = Regex("(.+?) (?:plus|más|mas|زائد|\\+) (.+)")
     private fun String.parts(pattern: String) = Regex(pattern).matchEntire(this)?.groupValues
 
     private data class Measure(val family: String, val factor: BigDecimal, val symbol: String)
@@ -147,8 +156,8 @@ object Exact {
                     .replace('−', '-').replace('٪', '%').replace(Regex("[\\s\\p{Zs}]+"), " ").trim()
                 if (today == null) return arithmetic(clean)
                 val question = clean.removePrefix("¿").trimEnd('?', '؟', ' ')
-                val s = question.lowercase(Locale.ROOT)
-                calendar(s, today) ?: bill(s) ?: conversion(question) ?: arithmetic(s)
+                val s = question.lowercase(Locale.ROOT).replace('’', '\'')
+                calendar(s, today) ?: bill(s.replace(percentWords, "%")) ?: conversion(question) ?: arithmetic(s)
             } catch (_: IllegalArgumentException) { null }
             catch (_: DateTimeException) { null }
             catch (_: ArithmeticException) { null }
@@ -157,20 +166,32 @@ object Exact {
         private fun bill(s: String): Result? {
             val start = "(?:split|share|partager|partage|dividir|divide|reparte|اقسم|قسم) (?:(?:a |the |la |l')?(?:bill|addition|cuenta|فاتورة|الفاتورة)(?: of| de| بقيمة)? )?"
             val people = "(?:between|among|for|entre|على|بين) ([0-9]+)(?: people| persons| ways| personnes| personas| أشخاص)?"
-            val tip = "(?:with|plus|avec|con|مع) (?:a |un |una |إكرامية )?($N) ?%(?: tip| de pourboire| de propina| إكرامية)?"
-            val amount = "([€$£]?)($N) ?([€$£]?)"
-            val m = s.parts("$start$amount $people $tip")
-            val fields = m ?: s.parts("$start$amount $tip $people") ?: return null
+            val tip = "(?:with|plus|avec|con|مع) (?:a |un |una |إكرامية )?$RATE(?: (?:$TIP))?"
+            val m = s.parts("$start$AMOUNT $people $tip")
+            val fields = m ?: s.parts("$start$AMOUNT $tip $people") ?: return null
             val count = fields[if (m == null) 5 else 4]
             val rate = fields[if (m == null) 4 else 5]
             val currency = fields[1] + fields[3]
             require(currency.length <= 1 && number(fields[2]).signum() >= 0 && number(rate).signum() >= 0)
-            val total = number(fields[2]) * (BigDecimal.ONE + number(rate).movePointLeft(2))
-            val share = divide(total, number(count))
+            val billTotal = number(fields[2]) * (BigDecimal.ONE + number(rate).movePointLeft(2))
+            val share = divide(billTotal, number(count))
             val cents = share.setScale(2, RoundingMode.HALF_UP)
             if (share.compareTo(cents) != 0) approximate = true
-            return result("${fields[2]} × (1 + $rate%) ÷ $count = ${fmt(total)} ÷ $count", cents, currency,
+            return result("${fields[2]} × (1 + $rate%) ÷ $count = ${fmt(billTotal)} ÷ $count", cents, currency,
                 words("Per person", "Par personne", "لكل شخص", "Por persona"))
+        }
+
+        // A tip on a bill asks for the extra amount; a bill with a tip asks for the total.
+        private fun tip(s: String): Result? {
+            val withTip = total.matchEntire(s)
+            val f = (withTip ?: tipFirst.matchEntire(s))?.groupValues ?: return null
+            val offset = if (withTip == null) 2 else 0
+            val amount = number(f[offset + 2])
+            val currency = f[offset + 1] + f[offset + 3]
+            val rate = number(if (withTip == null) f[1].ifEmpty { f[2] } else f[4])
+            require(amount.signum() >= 0 && rate.signum() >= 0 && currency.length <= 1)
+            val factor = rate.movePointLeft(2) + if (withTip == null) BigDecimal.ZERO else BigDecimal.ONE
+            return result("${fmt(amount)} × ${fmt(factor)}", amount * factor, currency)
         }
 
         private fun measure(name: String): Measure? {
@@ -321,13 +342,26 @@ object Exact {
         }
 
         private fun arithmetic(s: String): Result? {
-            s.parts("(?:what percent(?:age)? is|quel pourcentage représente|qué porcentaje es|كم نسبة|ما نسبة) ($N) (?:of|de|sur|من) ($N)")?.let {
+            s.parts("(?:what percent(?:age)? is|quel pourcentage représente|qué porcentaje (?:es|representa)|كم نسبة|ما نسبة) ($N) (?:of|de|sur|من) ($N)")?.let {
                 return result("${it[1]} ÷ ${it[2]} × 100", divide(number(it[1]).movePointRight(2), number(it[2])), "%")
             }
-            val body = s.replaceFirst(Regex("^(?:what is|what's|how much is|calculate|combien font|combien fait|calcule|cuánto es(?: el)?|calcula(?: el)?|كم يساوي|كم تساوي|احسب|ما هو|كم) "), "").removeSuffix("=").trim()
+            val request = if (tool) s else Instant.stripPoliteness(s)
+            val body = request.replaceFirst(ask, "").removeSuffix("=").trim()
             if (!tool && (body.matches(Regex("[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}|[0-9]{1,2}[-/][0-9]{1,2}[-/][0-9]{2,4}")) ||
                     body.matches(Regex("\\+?[0-9]{3,}-[0-9]{3,}-[0-9]+")))) return null
-            val normalized = body.replace(Regex(" (?:percent|pour cent|por ciento|بالمئة)(?= |$)"), "%")
+            val normalized = body.replace(percentWords, "%")
+            if (!tool) {
+                tip(normalized)?.let { return it }
+                val pair = add.matchEntire(body) ?: plus.matchEntire(body)
+                if (pair != null) {
+                    fun operand(word: String) = Instant.spokenNumber(word)?.toBigDecimal()
+                        ?: word.parts(N)?.let { number(word) }
+                    val a = operand(pair.groupValues[1])
+                    val b = operand(pair.groupValues[2])
+                    if (a != null && b != null) return result("${fmt(a)} + ${fmt(b)}", a + b)
+                }
+                if (normalized.parts(RATE) != null) return null
+            }
             normalized.parts("($N) ?% (?:off|de réduction sur|de descuento (?:en|sobre)|خصم من) ($N)")?.let {
                 val factor = BigDecimal.ONE - number(it[1]).movePointLeft(2)
                 return result("$body = ${fmt(factor)} × ${it[2]}", factor * number(it[2]))

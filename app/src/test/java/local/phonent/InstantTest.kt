@@ -7,10 +7,137 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.Suite
 import org.robolectric.RobolectricTestRunner
 
+@RunWith(Suite::class)
+@Suite.SuiteClasses(SimpleRequestsTest::class, InstantJsonTest::class)
+class InstantTest
+
+class SimpleRequestsTest {
+    private val now = LocalDateTime.parse("2026-12-31T10:15:45")
+
+    private fun expect(s: String, tool: String, vararg fields: Pair<String, Any>) {
+        val result = Instant.read(s, now)
+        assertEquals(s, tool, result?.tool)
+        assertEquals(s, mapOf(*fields), result?.fields)
+    }
+
+    private fun four(tool: String, field: Pair<String, Any>, en: String, fr: String, ar: String, es: String) {
+        for (s in listOf(en, fr, ar, es)) expect(s, tool, field)
+    }
+
+    @Test fun alarmAndTimerForms() {
+        four("set_alarm", "time" to "18:15", "Wake me up at quarter past six pm", "Réveille-moi à six heures et quart du soir",
+            "أيقظني عند الساعة السادسة والربع مساءً", "Despiértame a las seis y cuarto de la tarde")
+        four("set_alarm", "time" to "05:42", "Set my alarm for 5:42 am", "Réveil à 5 h 42", "صحيني الساعة ٥:٤٢ ص", "Alarma para las 05:42")
+        four("set_timer", "minutes" to 90.0, "Timer for an hour and a half", "Minuteur d’une heure et demie",
+            "مؤقت لمدة ساعة ونصف", "Temporizador de una hora y media")
+        four("set_timer", "minutes" to 135.0, "Start a timer for 2 hours and 15 minutes", "Lance un minuteur de 2 heures et 15 minutes",
+            "شغل مؤقت لمدة ٢ ساعة و١٥ دقيقة", "Programa un temporizador de 2 horas y 15 minutos")
+        four("set_timer", "minutes" to 130.0, "Set a timer for two hours and ten minutes", "Minuteur de deux heures et dix minutes",
+            "مؤقت لمدة ساعتين وعشر دقائق", "Temporizador de dos horas y diez minutos")
+        four("set_timer", "minutes" to 65.0, "Set a timer for an hour and 5 minutes", "Minuteur 1h05",
+            "اضبط المؤقت لمدة ۱ ساعة و ۵ دقائق", "Temporizador de una hora y 5 minutos")
+        four("set_timer", "minutes" to 15.0, "Start a 15 minute timer", "Minuteur pour un quart d’heure",
+            "ابدأ مؤقتا لمدة ربع ساعة", "Temporizador de un cuarto de hora")
+        four("set_timer", "minutes" to 1440.0, "Set a 24 hour timer", "Minuteur de 24h", "مؤقت ٢٤ ساعة", "Temporizador 24 horas")
+    }
+
+    @Test fun shortcuts() {
+        four("set_volume", "percent" to 35, "Set the music volume to 35 percent", "Fixe le volume multimédia à 35 %",
+            "اضبط صوت الوسائط على ٣٥ بالمائة", "Fija el volumen de la música al 35%")
+        four("set_volume", "percent" to 100, "Media volume one hundred percent", "Volume à cent pour cent",
+            "الصوت مئة بالمئة", "Volumen al cien por ciento")
+        four("flashlight", "on" to true, "Switch the flashlight on", "Allume le flash", "أنر المصباح", "Prende la linterna")
+        four("flashlight", "on" to false, "Turn the torch off", "Désactive la torche", "أغلق الكشاف", "Apaga el flash")
+        four("media", "action" to "play_pause", "Pause playback", "Mets la musique en pause", "أوقف التشغيل مؤقتًا", "Pon la música en pausa")
+        four("media", "action" to "next", "Skip to the next track", "Passe à la chanson suivante", "شغّل الأغنية التالية", "Pon la siguiente canción")
+        four("media", "action" to "previous", "Play the previous song", "Reviens au morceau précédent", "شغّل الأغنية السابقة", "Vuelve a la canción anterior")
+        four("open_app", "name" to "Spotify", "Open the app Spotify", "Lance l’appli Spotify", "افتح تطبيق Spotify", "Inicia la aplicación Spotify")
+        four("open_app", "name" to "YouTube Music", "Launch YouTube Music", "Ouvre l'application YouTube Music",
+            "افتح تطبيق YouTube Music", "Abre la app YouTube Music, por favor")
+    }
+
+    @Test fun preserveThePersonsWords() {
+        fun task(s: String, text: String) = expect(s, "add_task", "text" to text)
+        task("Note: Pack socks", "Pack socks")
+        task("Note : Réviser le français", "Réviser le français")
+        task("ملاحظة: ترتيب الغُرفة", "ترتيب الغُرفة")
+        task("Nota:Regar el jardín", "Regar el jardín")
+        task("Please add Green tea to my list", "Green tea")
+        task("Ajoute du café à ma liste, s’il te plaît", "du café")
+        task("أضف الخُبز إلى قائمتي", "الخُبز")
+        task("Añade jabón a mi lista", "jabón")
+        fun later(s: String, text: String) = expect(s, "set_reminder", "text" to text, "in_minutes" to 80.0)
+        later("Remind me to check the oven in 1 hour 20 minutes", "check the oven")
+        later("Rappelle-moi dans 1 h 20 min de vérifier le four", "vérifier le four")
+        later("ذكرني بعد ١ ساعة و٢٠ دقيقة بفحص الفرن", "بفحص الفرن")
+        later("Recuérdame revisar el horno dentro de 1 hora y 20 minutos", "revisar el horno")
+        fun soon(s: String, text: String) = expect(s, "set_reminder", "text" to text, "in_minutes" to 15.0)
+        soon("Set a reminder in a quarter of an hour to rest", "rest")
+        soon("Mets un rappel dans un quart d'heure pour respirer", "pour respirer")
+        soon("اضبط تذكيرا بعد ربع ساعة لشرب الماء", "لشرب الماء")
+        soon("Pon un recordatorio en un cuarto de hora para descansar", "descansar")
+        fun at(s: String, text: String) = expect(s, "set_reminder", "text" to text, "time" to "2027-01-01T14:15")
+        at("Remind me tomorrow at quarter past two pm to read", "read")
+        at("Rappelle-moi de lire demain à 14 h 15", "lire")
+        at("ذكرني بالقراءة غدًا عند الساعة الثانية والربع مساءً", "بالقراءة")
+        at("Recuérdame mañana a las dos y cuarto de la tarde leer", "leer")
+    }
+
+    private fun refuse(vararg phrases: String) {
+        val accepted = phrases.filter { Instant.read(it, now) != null }
+        assertTrue(accepted.toString(), accepted.isEmpty())
+    }
+
+    @Test fun neverShortenASpokenReminder() = refuse(
+        "Remind me in an hour and a half to rest", "Rappelle-moi dans une heure et demie de lire",
+        "ذكرني بعد ساعة ونصف بالقراءة", "Recuérdame en una hora y media leer")
+
+    @Test fun englishFallback() = refuse(
+        "Don't wake me up at 8 am", "Should I switch on the torch", "Wake me up at 7 pm?", "‘Note: wash towels’",
+        "Timer for an hour and", "Start a 25 hour timer", "Timer for 2 hours and 65 minutes", "Timer for 1h10 twice",
+        "Wake me up at 9:45 tomorrow", "Set my alarm for 13 pm", "Open the app", "Launch Spotify then pause",
+        "Mute the music unless I'm driving", "Set music volume to -5%", "Note:", "Note: don't buy salt", "Note: turn on flashlight",
+        "Add milk or juice to my list", "Add soap to my list tomorrow", "Remind me in 2 hours to buy", "Remind me in 2 hours to rest and read",
+        "Remind me to rest at 13:00 or at 14:00", "Send my list", "Call the office", "Buy milk", "Delete my alarm")
+
+    @Test fun frenchFallback() = refuse(
+        "Ne me réveille pas à 7h", "Comment lancer un minuteur", "Réveille-moi à midi ?", "« Note : laver le linge »",
+        "Minuteur de deux heures et", "Minuteur de 25h", "Minuteur 1h67", "Minuteur 15 min sauf dimanche",
+        "Réveil demain à 06:30", "Alarme à 14h99", "Lance l'appli", "Lance Spotify et reprends la lecture",
+        "Allume le flash si nécessaire", "Fixe le volume à -4", "Note :", "Note : ne pas acheter de sel", "Note : ouvre la galerie",
+        "Ajoute thé ou café à ma liste", "Ajoute du pain à ma liste demain", "Rappelle-moi de faire dans un quart d'heure",
+        "Rappelle-moi de lire puis dormir dans 20 minutes", "Rappelle-moi de lire à midi ou à minuit",
+        "Envoie ma liste", "Appelle le bureau", "Achète du pain", "Supprime mon réveil")
+
+    @Test fun arabicFallback() = refuse(
+        "لا توقظني الساعة الخامسة", "كيف أشغل المؤقت", "أيقظني عند السابعة؟", "«ملاحظة: غسل الملابس»",
+        "مؤقت ساعة و", "مؤقت ٢٥ ساعة", "مؤقت ٢ ساعة و٦٣ دقيقة", "مؤقت لمدة ٥ دقائق مرتين",
+        "أيقظني غدا الساعة ٧", "صحيني الساعة ٣٣:٠٠", "افتح تطبيق", "افتح تطبيق Spotify ثم شغل الموسيقى",
+        "أنر المصباح إذا احتجت", "اضبط صوت الموسيقى على ١٥٠٪", "ملاحظة:", "ملاحظة: لا تشتر الحليب", "ملاحظة: افتح المعرض",
+        "أضف الشاي أو القهوة إلى قائمتي", "أضف الخبز إلى قائمتي غدا", "ذكرني بعد ربع ساعة أن", "ذكرني بعد ربع ساعة بالقراءة وأطفئ المصباح",
+        "ذكرني بالمشي الساعة ١٦:٠٠ أو الساعة ١٨:٠٠", "أرسل القائمة", "اتصل بالمكتب", "اشتر الخبز", "احذف المنبه")
+
+    @Test fun spanishFallback() = refuse(
+        "No me despiertes a las 9", "Cómo inicio un temporizador", "¿Despiértame a las ocho?", "«Nota: lavar ropa»",
+        "Temporizador de una hora y", "Temporizador de 30 horas", "Temporizador de 1 hora y 77 minutos", "Temporizador 15 min dos veces",
+        "Despiértame mañana a las seis", "Alarma a las 26:15", "Abre la aplicación", "Abre Spotify y pausa la música",
+        "Prende la linterna si hace falta", "Fija el volumen al 102%", "Nota:", "Nota: no comprar sal", "Nota: abre la cámara",
+        "Añade té o café a mi lista", "Agrega queso a mi lista mañana", "Recuérdame comprar en un cuarto de hora",
+        "Recuérdame lavar y cocinar en 1 hora", "Recuérdame leer a las 14:00 o a las 15:00",
+        "Envía mi lista", "Llama a la oficina", "Compra leche", "Borra la alarma")
+
+    @Test fun thousandReads() {
+        val phrases = listOf("Set an alarm for 7:30 pm", "Rappelle-moi demain à 7h30 de courir", "شغل مؤقت لمدة خمس دقائق", "Abre YouTube")
+        val elapsed = measureNanoTime { repeat(1000) { assertNotNull(Instant.read(phrases[it % phrases.size], now)) } }
+        assertTrue("$elapsed ns", elapsed < 1_000_000_000L)
+    }
+}
+
 @RunWith(RobolectricTestRunner::class)
-class InstantTest {
+class InstantJsonTest {
     private val now = LocalDateTime.parse("2026-12-31T10:15:45")
 
     private fun expect(phrase: String, tool: String, vararg fields: Pair<String, Any>) {
@@ -135,9 +262,4 @@ class InstantTest {
         text("Text 0600000000 that bread and milk are at home", "0600000000", "bread and milk are at home")
     }
 
-    @Test fun thousandReads() {
-        val phrases = listOf("Set an alarm for 7:30 pm", "Rappelle-moi demain à 7h30 de courir", "شغل مؤقت لمدة خمس دقائق", "Abre YouTube")
-        val elapsed = measureNanoTime { repeat(1000) { assertNotNull(Instant.read(phrases[it % phrases.size], now)) } }
-        assertTrue("$elapsed ns", elapsed < 1_000_000_000L)
-    }
 }

@@ -68,6 +68,57 @@ class ExactTest {
         "split 19.99 with 10% tip between 2" to "Per person: ≈ 10.99"
     )
 
+    @Test fun everydaySumsAndTips() {
+        answers(
+            "Add 12.75 and 2.25" to "Result: 15",
+            "What’s the sum of sixteen and nine?" to "Result: 25",
+            "Twenty-five plus 4" to "Result: 29",
+            "What is a 15 percent tip on $46?" to "Result: 6.9$",
+            "Tip of 12.5% on 40" to "Result: 5",
+            "$46 with a 15% tip" to "Result: 52.9$",
+            "Split 45 between 3 with a 10 percent tip" to "Per person: 16.5"
+        )
+        answers(
+            "Additionne 4,25 et 8" to "Résultat: 12,25",
+            "Calcule la somme de huit et onze" to "Résultat: 19",
+            "Combien vaut 35 pour cent de 40 ?" to "Résultat: 14",
+            "Pourboire de 12,5 % sur 80 €" to "Résultat: 10€",
+            "60 € avec 15 pour cent de pourboire" to "Résultat: 69€",
+            "Partage 45 entre 3 avec 10 pour cent de pourboire" to "Par personne: 16,5",
+            locale = Locale.FRANCE
+        )
+        answers(
+            "اجمع ١١٫٥ و٢" to "النتيجة: 13.5",
+            "ما هو مجموع خمسة وسبعة؟" to "النتيجة: 12",
+            "كم ۱۲ في المائة من ۵۰؟" to "النتيجة: 6",
+            "احسب إكرامية ١٥٪ على ٨٠" to "النتيجة: 12",
+            "٨٠ مع ١٥ بالمئة إكرامية" to "النتيجة: 92",
+            "اقسم ٤٥ على ٣ مع ١٠ بالمائة إكرامية" to "لكل شخص: 16.5",
+            locale = ar
+        )
+        answers(
+            "Suma 17,5 y 2,5" to "Resultado: 20",
+            "¿Cuánto es la suma de siete y ocho?" to "Resultado: 15",
+            "¿Qué porcentaje representa 4 de 20?" to "Resultado: 20%",
+            "Propina del 15 por ciento sobre 50 €" to "Resultado: 7,5€",
+            "50 € con 15% de propina" to "Resultado: 57,5€",
+            "Divide 45 entre 3 con 10 por ciento de propina" to "Por persona: 16,5",
+            locale = es
+        )
+    }
+
+    @Test fun noPartialCalculations() {
+        fun refuse(locale: Locale, vararg requests: String) {
+            for (s in requests) assertNull(s, Exact.answer(s, now, locale))
+        }
+        refuse(Locale.US, "Tip on 75", "15% tip", "Add 45 and", "'add 45 and 3'", "Don't add 3 and 8",
+            "15% tip on 80 and text it", "Tip of -20% on 70", "Add five and nine tomorrow", "15% of")
+        refuse(Locale.FRANCE, "Pourboire de 10 sur 65", "Somme de 14 et", "Ne calcule pas 15 % de 40",
+            "« additionne 3 et 4 »", "Pourboire de 10 % sur 40 puis appelle", "10 % de pourboire sur -50")
+        refuse(ar, "إكرامية ٥٪", "اجمع ٨ و", "لا تجمع ٢ و٤", "«اجمع ٣ و٤»", "إكرامية ١٠٪ على ٥٠ ثم افتح الخرائط", "إكرامية -١٠٪ على ٥٠")
+        refuse(es, "Propina de 10", "Suma 4 y", "No sumes 7 y 2", "«suma 3 y 4»", "Propina del 5% sobre 20 y llama", "Propina del -5% sobre 30")
+    }
+
     @Test fun measures() = answers(
         "convert 2.5 km to meters" to "Result: 2500 m",
         "1 mile in km" to "Result: 1.609344 km",

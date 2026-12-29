@@ -2,6 +2,7 @@ package local.phonent
 
 import android.Manifest
 import android.app.Activity
+import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.RenderEffect
@@ -70,10 +71,14 @@ class MainActivity : Activity(), Brain.Listener {
     }
 
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); receive(i) }
-    override fun onStart() { super.onStart(); visible = true; brain.stayAwake(); brain.warm(); if (!brain.busy) launch() }
+    override fun onStart() { super.onStart(); visible = true; if (!brain.busy) launch() }
     override fun onDestroy() { if (brain.busy && asked != null) brain.stop(); super.onDestroy() }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putString("shot", shot?.path) }
-    override fun onStop() { super.onStop(); visible = false; voice?.close(); if (!brain.busy) brain.restIn(60_000) }
+    override fun onStop() { super.onStop(); visible = false; voice?.close() }
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level != ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) brain.trim()
+    }
 
     // Moving around
 
@@ -324,7 +329,7 @@ class MainActivity : Activity(), Brain.Listener {
         asked?.finished()
         if (talk !== asked) talk?.face()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        if (visible) launch() else brain.restIn(60_000)
+        if (visible) launch()
     }
 
     companion object {

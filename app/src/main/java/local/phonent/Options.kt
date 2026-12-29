@@ -33,7 +33,8 @@ object Options {
     /** Any LiteRT-LM file in this folder can be chosen. */
     fun folder(c: Context): File = c.getExternalFilesDir(null)!!
     fun models(c: Context) = folder(c).listFiles { f -> f.extension == "litertlm" }.orEmpty().sortedBy { it.name }
-    fun model(c: Context): File = models(c).let { all -> all.firstOrNull { it.name == prefs(c).getString("model", "") } ?: all.firstOrNull() ?: File(folder(c), "model.litertlm") }
+    internal fun preferred(c: Context) = prefs(c).getString("model", "")
+    fun model(c: Context): File = models(c).let { all -> all.firstOrNull { it.name == preferred(c) } ?: all.firstOrNull() ?: File(folder(c), "model.litertlm") }
     fun model(c: Context, f: File) = prefs(c).edit().putString("model", f.name).apply()
 
     fun temperature(c: Context) = listOf(.05, .2, .8)[get(c, creativity)]
