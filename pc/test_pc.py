@@ -189,6 +189,12 @@ class Program(unittest.TestCase):
         self.assertEqual(self.api('state')['seen']['requests'], 1)
         self.request(self.gate, CHAT, dict(self.auth, **{'Content-Length': str(pc.LIMIT+1)}), {}, 413)
 
+    def test_refusal_reaches_a_phone_that_is_still_sending(self):
+        self.start()
+        question = dict(messages=[dict(role='user', content='x' * 3_000_000)])
+        for _ in range(4):
+            self.request(self.gate, CHAT, {'Authorization': 'Bearer replaced'}, question, 401)
+
     def test_browser_and_headers(self):
         self.start()
         for extra in (dict(Host='bad'), dict(Origin='null'), {'Sec-Fetch-Site': 'cross-site'}):

@@ -334,6 +334,7 @@ class App:
 class Handler(BaseHTTPRequestHandler):
     timeout = 15
     read_limit = 30
+    unread = True
 
     def handle(self):
         # Idle timeouts alone don't bound a request arriving a byte at a time.
@@ -380,7 +381,16 @@ class Handler(BaseHTTPRequestHandler):
     def fail(self, code, text):
         self.reply(code, {'error': text})
 
+    def drain(self):
+        """Closing with unread data resets the connection, and the client can lose the answer."""
+        size = self.headers.get('Content-Length', '')
+        if self.unread and re.fullmatch('[0-9]{1,9}', size) and int(size) <= LIMIT:
+            left = int(size)
+            while left and (part := self.rfile.read(min(left, 65536))):
+                left -= len(part)
+
     def body(self):
+        self.unread = False
         try:
             lengths = self.headers.get_all('Content-Length', [])
             if len(lengths) != 1 or not re.fullmatch('[0-9]+', lengths[0]) or 'Transfer-Encoding' in self.headers:
@@ -505,6 +515,7 @@ class Handler(BaseHTTPRequestHandler):
         self.app = self.server.app
         try:
             self.route()
+            self.drain()
         except OSError:
             pass  # The client disconnected.
 
