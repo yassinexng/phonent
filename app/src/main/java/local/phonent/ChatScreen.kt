@@ -18,6 +18,10 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import java.io.File
 
+internal fun sensitiveClip(text: String) = ClipData.newPlainText("Phonent", text).apply {
+    description.extras = android.os.PersistableBundle().apply { putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true) }
+}
+
 /** One conversation: the lines, what is happening now, and the box to write in. */
 class ChatScreen(private val main: MainActivity, val chat: Chat) {
     private val ui = main.ui
@@ -116,6 +120,7 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
     var quoted = false
     fun draft(text: String) { input.setText(text); input.setSelection(input.text.length); input.requestFocus() }
     fun hold(uri: Uri?) {
+        if (uri != file) Shared.discard(main, file)
         file = uri
         attached.visibility = if (uri == null) View.GONE else View.VISIBLE
         if (uri != null) attached.text = Words.say(when (Media.kind(main, uri)) { "image" -> "Photo"; "video" -> "Video"; "audio" -> "Sound"; else -> "Document" }) + "  ✕"
@@ -136,6 +141,7 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
         }
         val sent = file
         val from = quoted
+        file = null // The worker keeps the camera picture with this chat.
         hold(null)
         input.setText("")
         begin()
@@ -273,9 +279,9 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
     // Changing what was said
 
     private fun mine(line: Chat.Line) = ui.sheet("Your message", null, "Edit and send again" to {
-        ui.ask("Edit your message", line.text, "", "Send") { if (it.isNotEmpty() && !main.brain.busy) { cut(chat.lines.indexOf(line)); send(it) } }
+        ui.ask("Edit your message", line.text, "", "Send") { if (it.isNotEmpty() && !main.brain.busy) { cut(chat.lines.indexOf(line)); quoted = true; send(it) } }
     }, "Copy" to { copy(line.text) })
-    private fun copy(text: String) = main.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Phonent", text))
+    private fun copy(text: String) = main.getSystemService(ClipboardManager::class.java).setPrimaryClip(sensitiveClip(text))
     /** Drops everything from this line on, on screen and for the model. */
     private fun cut(from: Int) {
         while (chat.lines.size > from) chat.lines.removeAt(from)

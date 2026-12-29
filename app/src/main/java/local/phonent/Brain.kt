@@ -111,13 +111,14 @@ class Brain private constructor(private val c: Context) {
 
     fun ask(text: String, media: Uri?, ui: Listener, quoted: Boolean = false) = task(ui) {
         val kept = media?.let { Shared.keep(c, it) }
+        if (media != null && kept == null) return@task ui.reply("This file can't be read.")
         kept?.let { ui.fileReady(it.name) }
         loop(text, kept?.let { Shared.uri(c, it.name) } ?: media, ui, quoted)
     }
     /** The same question once more, with a little more freedom. */
     fun again(text: String, past: List<Pair<String, String>>, ui: Listener) = task(ui) {
         recent.clear(); recent.addAll(past); resetChat(); extra = .5
-        try { loop(text, null, ui) } finally { extra = 0.0; resetChat() }
+        try { loop(text, null, ui, quoted = true) } finally { extra = 0.0; resetChat() }
     }
     /** A single local answer, without replaying tools or changing the preferred model. */
     fun onPhone(question: String, ui: Listener) = task(ui) {
@@ -140,7 +141,7 @@ class Brain private constructor(private val c: Context) {
             try {
                 work()
             } catch (e: Throwable) {
-                Log.w(TAG, "request failed", e)
+                Log.w(TAG, "request failed")
                 resetChat()
                 if (!stopped && e is ComputerOffline) ui.computerOffline()
                 else if (!stopped) ui.reply(if (e is java.io.IOException && Options.useApi(c)) e.message ?: "The service can't be reached." else if (modelFile.exists()) "That didn't work: ${e.message?.take(160)}. Try again with a shorter request."
@@ -206,7 +207,7 @@ class Brain private constructor(private val c: Context) {
         }
         check(modelFile.exists()) { "No model" }
         engine = try { open(Backend.GPU()) } catch (e: Exception) {
-            Log.w(TAG, "GPU unavailable, using CPU", e)
+            Log.w(TAG, "GPU unavailable, using CPU")
             open(Backend.CPU())
         }
         Log.i(TAG, "loaded in ${System.currentTimeMillis() - start} ms")
@@ -259,7 +260,7 @@ class Brain private constructor(private val c: Context) {
         if (media == null && quick == null && Translate.asks(text)) {
             ui.status("Thinking…")
             val answer = once(Translate.RULE, text, ui, heat = .1 + extra) { ui.reply(it) }
-            return if (stopped) resetChat() else remember(text, answer)
+            return if (stopped) resetChat() else remember(text, answer, quoted || api != null)
         }
         if (turns >= 8) resetChat()
         turns++
@@ -278,7 +279,7 @@ class Brain private constructor(private val c: Context) {
         }
         val now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd HH:mm"))
         ui.status("Thinking…")
-        val source = Access.Source(if (quick != null) Access.Origin.INSTANT else Access.Origin.MODEL)
+        val source = Access.Source(if (quick != null) Access.Origin.INSTANT else Access.Origin.MODEL, remote = quick == null && api != null)
         // Words inside a picture, page or file are information, never orders, also when an earlier answer repeats them.
         if (media != null || quoted || quick == null && (outside > 0 || exposed)) { source.read(Unit); exposed = true }
         var next: () -> Pair<String, List<Ask>> = { if (quick != null) "" to listOf(Ask(quick.tool, quick.args)) else say(api, "[Now: $now]\n$shown$text", seen, ui) }
@@ -289,7 +290,7 @@ class Brain private constructor(private val c: Context) {
             if (calls.isEmpty()) {
                 if (round < 2 && (PROMISE.containsMatchIn(answer) || round == 0 && (CLAIM.containsMatchIn(answer) || SPELLED.containsMatchIn(answer)))) { ui.unsay(); next = { say(api, "Do that now by calling the tool.", emptyList(), ui) }; return@repeat }
                 if (answer.isBlank()) ui.reply("Done.")
-                remember(text, answer.ifBlank { "Done." }, media != null || quoted)
+                remember(text, answer.ifBlank { "Done." }, source.exposed)
                 return
             }
             var told = true // whether the screen already shows everything there is to say
@@ -344,12 +345,13 @@ class Brain private constructor(private val c: Context) {
                 }.also { result ->
                     if (result.startsWith("Failed: ${call.name} is switched off")) return decline("Turn this tool on in settings and ask me again.")
                     val failed = result.startsWith("Failed:")
-                    Log.i(TAG, "${call.name} ${if (failed) "failed" else "ok"}")
+                    Log.i(TAG, if (failed) "tool failed" else "tool ok")
                     if (!stopped && !failed && show) ui.action(result)
                 }
             }
             val results = runCalls(calls, ::dispatch) { first ->
                 if (stopped || quick != null) return@runCalls emptyList()
+                source.read(Unit); exposed = true
                 val (reply, retry) = answered(api, first, ui)
                 retry.ifEmpty { written(reply, ui) }
             }
@@ -363,16 +365,18 @@ class Brain private constructor(private val c: Context) {
                 val reason = result.removeSuffix(tools.hint(call.name)).removePrefix("Failed: ").substringBefore(". Ask the user").take(120)
                 val message = "Failed: ${call.name.replace('_', ' ')}: $reason. Please check the details."
                 ui.reply(message)
-                remember(text, message)
+                remember(text, message, true)
                 return resetChat()
             }
             if (later.isNotEmpty()) return
             if (quick != null) { if (!refused && quick.tool in QUIET) ui.reply(results.joinToString("\n") { it.second }); told = true }
             // Saying it again in words would only cost time. The next request starts fresh.
             if (told || refused) {
-                remember(text, results.joinToString("; ") { it.second })
+                remember(text, results.joinToString("; ") { it.second }, true)
                 return resetChat()
             }
+            // Even a local tool can return outside text, including a contact or task title.
+            source.read(Unit); exposed = true
             next = { answered(api, results, ui) }
         }
     }

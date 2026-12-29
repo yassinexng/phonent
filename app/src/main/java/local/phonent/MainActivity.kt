@@ -1,7 +1,6 @@
 package local.phonent
 
 import android.Manifest
-import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.RenderEffect
@@ -18,7 +17,7 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 
 /** Holds the screens, moves between them and passes the agent's news to the open conversation. */
-class MainActivity : Activity(), Brain.Listener {
+class MainActivity : PrivateActivity(), Brain.Listener {
     lateinit var ui: Ui
     val brain by lazy { Brain.get(this) }
     private lateinit var stage: FrameLayout
@@ -55,10 +54,10 @@ class MainActivity : Activity(), Brain.Listener {
         if (Look.prefs(this).getBoolean("welcomed", false)) {
             home()
             when (reopen.also { reopen = null }) { "looks" -> open { Screens.looks(this) }; "settings" -> open { Settings.page(this) } }
-            receive(intent)
+            afterUnlock { receive(intent) }
         } else {
             open { Welcome.page(this, 0) }
-            if (intent.action == Intent.ACTION_VIEW) receive(intent)
+            if (intent.action == Intent.ACTION_VIEW) afterUnlock { receive(intent) }
         }
     }
 
@@ -69,8 +68,11 @@ class MainActivity : Activity(), Brain.Listener {
         if (talk == null && voice == null && trail.size == 1) stage.post { refresh() }
     }
 
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); receive(i) }
-    override fun onStart() { super.onStart(); visible = true; brain.stayAwake(); brain.warm(); if (!brain.busy) launch() }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); afterUnlock { receive(i) } }
+    override fun onStart() {
+        super.onStart()
+        afterUnlock { visible = true; brain.stayAwake(); brain.warm(); if (!brain.busy) launch() }
+    }
     override fun onDestroy() { if (brain.busy && asked != null) brain.stop(); super.onDestroy() }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putString("shot", shot?.path) }
     override fun onStop() { super.onStop(); visible = false; voice?.close(); if (!brain.busy) brain.restIn(60_000) }
@@ -139,6 +141,7 @@ class MainActivity : Activity(), Brain.Listener {
         if (i.action == Intent.ACTION_VIEW) {
             i.action = null
             val uri = i.data ?: return
+            i.data = null
             if (Computer.legacyLink(uri)) {
                 ui.sheet("Not connected", Computer.outdated, "Got it" to {})
                 return
@@ -149,20 +152,25 @@ class MainActivity : Activity(), Brain.Listener {
                 dismissed = SCAN_AGAIN, decline = "Not now")
             return
         }
+        if ((i.action == "seen" || i.action == "send") && !Reminders.fromNotification(this, i)) return
         if (i.action == "seen") {
             i.action = null
             // Any app can open this screen, so only a reminder that already rang may be cleared this way.
-            Reminders.all(this).firstOrNull { it.id == i.getIntExtra("id", 0) && it.person.isEmpty() && it.at <= System.currentTimeMillis() }?.let { Reminders.cancel(this, it.id) }
+            Reminders.all(this).firstOrNull { it.id == i.getIntExtra("id", 0) && it.person.isEmpty() && it.at <= System.currentTimeMillis() }?.let {
+                if (Options.on(this, Options.appLock)) ui.sheet("Reminders", null, "Done" to { Reminders.cancel(this, it.id) }, extra = ui.plain(it.text))
+                else Reminders.cancel(this, it.id)
+            }
             return
         }
         if (i.action == "send") {
             i.action = null
-            val item = Reminders.all(this).firstOrNull { it.id == i.getIntExtra("id", 0) } ?: return
+            val item = Reminders.all(this).firstOrNull { it.id == i.getIntExtra("id", 0) && it.person.isNotEmpty() && it.at <= System.currentTimeMillis() } ?: return
             return ui.sheet("Send to ${item.person}?", null, "Send message" to { deliver(item) }, "Don't send" to { Reminders.cancel(this, item.id); toast(Brain.NOT_SENT) },
                 extra = ui.column(ui.plain(item.number, 14f, ui.look.soft), ui.plain(item.text)), dismissed = Brain.NOT_SENT).let {}
         }
         if (i.action != Intent.ACTION_SEND) return
-        val file = i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)?.takeIf { it.scheme == "content" }
+        val file = i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        if (file != null && !Shared.granted(this, file)) return toast("This file can't be read.")
         chat(draft = i.getStringExtra(Intent.EXTRA_TEXT), file = file)
         talk?.quoted = true
         i.action = null
@@ -231,7 +239,7 @@ class MainActivity : Activity(), Brain.Listener {
     /** Copies a model from anywhere on the phone into the models folder, then uses it. */
     private fun addModel(uri: Uri) {
         val (name, size) = contentResolver.query(uri, arrayOf("_display_name", "_size"), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) to it.getLong(1) else null } ?: return toast("This file can't be read.")
-        if (!name.endsWith(".litertlm", true)) return toast("Only .litertlm model files work.")
+        if (name == null || name != java.io.File(name).name || !name.endsWith(".litertlm", true)) return toast("Only .litertlm model files work.")
         val folder = Options.folder(this)
         if (folder.usableSpace < size + 500_000_000) return toast("There isn't enough free space for this model.")
         toast("Copying the model. This can take a few minutes.")
@@ -248,22 +256,30 @@ class MainActivity : Activity(), Brain.Listener {
     }
     private var shot: java.io.File? = null
     fun takePhoto() {
-        val f = Shared.fresh(this, "Photo.jpg").also { shot = it }
+        val f = Shared.temporary(this, "Photo.jpg").also { shot = it }
         val at = Shared.uri(this, f.name)
         val i = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT, at).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         i.clipData = android.content.ClipData.newRawUri("", at)
-        try { startActivityForResult(i, 4) } catch (e: Exception) { toast("No camera app is available") }
+        try { startActivityForResult(i, 4) } catch (e: Exception) { shot = null; f.delete(); toast("No camera app is available") }
     }
     fun pickBackup(save: Boolean) {
         val i = Intent(if (save) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(if (save) "application/octet-stream" else "*/*")
         if (save) i.putExtra(Intent.EXTRA_TITLE, "phonent-${java.time.LocalDate.now()}.backup")
-        try { startActivityForResult(i, if (save) 8 else 9) } catch (e: Exception) { toast("No app can open that") }
+        try { startActivityForResult(i, if (save) 8 else 9) } catch (e: Exception) { Settings.backup(this, null, save); toast("No app can open that") }
     }
     fun allowMedia() = requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO), 2)
 
     @Deprecated("Enough for one picker")
-    override fun onActivityResult(request: Int, result: Int, data: Intent?) {
-        if (request == 4) { shot?.let { if (result == RESULT_OK && it.length() > 0) (talk ?: run { chat(); talk!! }).hold(Shared.uri(this, it.name)) else it.delete() }; shot = null }
+    override fun onActivityResult(request: Int, result: Int, data: Intent?) = afterUnlock {
+        if (request == 4) { shot?.let {
+            val uri = Shared.uri(this, it.name)
+            revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            if (result == RESULT_OK && it.length() > 0) (talk ?: run { chat(); talk!! }).hold(uri) else it.delete()
+        }; shot = null }
+        else if (result == RESULT_OK && data?.data?.let { !Shared.granted(this, it, request == 8) } == true) {
+            if (request == 8 || request == 9) Settings.backup(this, null, request == 8)
+            toast("This file can't be read.")
+        }
         else if (request == Screens.WALLPAPER_PHOTO) { if (result == RESULT_OK) data?.data?.let { Screens.photo(this, it) } }
         else if (request == 8 || request == 9) Settings.backup(this, if (result == RESULT_OK) data?.data else null, request == 8)
         else if (request == 6) { if (result == RESULT_OK) data?.data?.let(::addModel) }

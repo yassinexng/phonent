@@ -19,8 +19,8 @@ object Access {
     enum class Origin { MODEL, INSTANT, ROUTINE, MINI_APP, MCP }
 
     /** One per request, shared by all its rounds and nested calls. Never parse or keep outside text. */
-    class Source(val origin: Origin) {
-        @Volatile var exposed = false
+    class Source(val origin: Origin, val remote: Boolean = false) {
+        @Volatile var exposed = remote
             private set
 
         fun <T> read(value: T): T { exposed = true; return value }
@@ -36,7 +36,7 @@ object Access {
 
         internal fun decide(mode: Mode, source: Source): Verdict = when {
             mode == Mode.OFF -> Verdict.Blocked("This tool is off. Turn it on in settings to use it.")
-            limit(mode) == Mode.ASK || (effect == Effect.ACT && source.exposed) -> Verdict.Ask(question)
+            limit(mode) == Mode.ASK || source.remote || (effect == Effect.ACT && source.exposed) -> Verdict.Ask(question)
             else -> Verdict.Run
         }
     }
