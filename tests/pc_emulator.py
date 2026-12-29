@@ -91,10 +91,10 @@ def test(program, apk):
 
         pc.stop()
         ask('Why is water clear', OFFLINE)
-        pc.check(2, 2)
+        pc.check(2, 0)
         pc.restart()
         ask(QUESTIONS[2], ANSWERS[2])
-        pc.check(3, 3)
+        pc.check(3, 1)
     print('Android connected, refused the wrong certificate, lost access, re-paired and resumed.')
 
 

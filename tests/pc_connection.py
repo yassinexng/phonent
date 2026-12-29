@@ -227,10 +227,10 @@ def jvm(window, offer):
             window.check(2, 2)
             window.stop()
         elif stage == 'offline':
-            window.check(2, 2)
+            window.check(2, 0)  # Stopping forgets the activity. No request got through.
             window.restart()
         else:
-            window.check(3, 3)
+            window.check(3, 1)
 
 
 if __name__ == '__main__':
