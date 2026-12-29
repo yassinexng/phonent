@@ -4,6 +4,10 @@ An assistant that runs on an Android phone, without a cloud account. It handles 
 
 The language model runs on the phone by default. Chats, memories and your profile are stored there. An optional connected service receives your messages when you use it.
 
+<img src="docs/demo.gif" width="280" alt="Phonent is asked for an app that splits a dinner bill, builds it, and the finished app splits 86.40 between two people">
+
+A real recording on Android. The build took about a minute and is sped up here.
+
 ## What it does
 
 - **Acts on the phone**: opens apps, sets alarms, timers and reminders, controls music, volume and the flashlight, prepares calendar events, calls and texts.
