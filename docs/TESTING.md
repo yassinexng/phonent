@@ -115,9 +115,10 @@ the signature, checksum and version of the draft APK, and never publishes it.
 
 [Firebase low-memory phones](../.github/workflows/realphones.yml) is started by hand and
 skips itself until an account is connected. [Nightly small models](../.github/workflows/nightly.yml)
-skips itself until small-model tests exist.
+runs the ten requests of `tests/everyday.json` three times with a 0.6B model on GitHub's processor. It is not a
+phone, so the time says nothing; it shows how often a very small model chooses the right action.
 
-No model runs on GitHub. A virtual phone uses the computer's processor and can't
+The virtual phones have no real model. A virtual phone uses the computer's processor and can't
 show how the app will run on a real phone. These checks don't measure phone
 speed, heat or battery use.
 
