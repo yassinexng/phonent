@@ -68,16 +68,6 @@ jobs:
           cache: gradle
       - name: Install Android SDK 36
         run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0"
-<<<<<<< HEAD:.github/workflows/test.yml
-      - run: ./gradlew assembleDebug -PvirtualPhone
-      - name: Allow fast virtual phones
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Test on a small phone
-        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
-=======
       - run: ./gradlew lintDebug
 
   words:
@@ -85,7 +75,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
->>>>>>> x-ci:.github/workflows/ci.yml
         with:
           persist-credentials: false
       - run: python3 tests/check_words.py
