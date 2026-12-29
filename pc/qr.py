@@ -38,7 +38,7 @@ def encode(text):
         if len(raw) + width // 8 + 1 <= size:
             break
     else:
-        raise ValueError('The link is too long for a QR code. Enter the details manually.')
+        raise ValueError('The link is too long for a QR code. Copy it instead.')
     bits = '0100' + format(len(raw), f'0{width}b') + ''.join(f'{b:08b}' for b in raw) + '0000'
     data = bytes(int(bits[i:i+8], 2) for i in range(0, len(bits), 8))
     data = (data + b'\xec\x11' * size)[:size]

@@ -8,14 +8,17 @@ from pathlib import Path
 import re
 import socket
 import ssl
+import subprocess
+import sys
 import tempfile
 import threading
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 from xml.etree import ElementTree
 
-from pc import phonent_pc as pc, qr
+from pc import desktop, phonent_pc as pc, qr
 
 MODEL = 'small & fast/1'
 CHAT = '/v1/chat/completions'
@@ -100,8 +103,18 @@ class Program(unittest.TestCase):
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)
         self.base = f'http://127.0.0.1:{self.fake.server_port}/v1'
-        self.token = {'X-Phonent': self.app.token}
+        self.cookie, token = self.open()
+        self.token = {'Cookie': self.cookie, 'X-Phonent': token}
         self.auth = {'Authorization': 'Bearer ' + self.app.key}
+
+    def open(self):
+        path = self.app.invite(self.window.server_port).partition(str(self.window.server_port))[2]
+        page = self.request(self.window, path, {}, stream=True)
+        cookie, *flags = page.getheader('Set-Cookie').split('; ')
+        self.assertEqual(flags, ['HttpOnly', 'SameSite=Strict', 'Path=/'])
+        token = re.search(r"'phonent\.token','([\w-]+)'", page.read().decode())[1]
+        self.request(self.window, path, {}, status=403)
+        return cookie, token
 
     def request(self, server, path, headers, body=None, status=200, stream=False):
         if server is self.window:
@@ -135,11 +148,20 @@ class Program(unittest.TestCase):
         return state
 
     def test_window(self):
-        self.assertTrue(self.app.token.encode() in self.request(self.window, '/', {}))
-        for headers in ({}, {'X-Phonent': 'wrong'}, dict(self.token, Host='bad.example'),
+        page = {'Cookie': 'other=1; ' + self.cookie}
+        for _ in range(2):  # A reload works. The page itself holds no secret.
+            text = self.request(self.window, '/', page)
+            for secret in (self.app.token, self.app.cookie, self.app.key):
+                self.assertNotIn(secret.encode(), text)
+        for headers in ({}, {'Cookie': self.cookie + 'x'}, {'X-Phonent': self.app.token}):
+            self.assertNotIn(b'<script', self.request(self.window, '/', headers, status=403))
+        for path in ('/open', '/open?', '/open?wrong'):
+            self.request(self.window, path, page, status=403)
+        for headers in ({}, page, {'X-Phonent': self.app.token}, dict(self.token, **{'X-Phonent': 'wrong'}),
+                        dict(self.token, Host='bad.example'),
                         dict(self.token, Origin='https://bad.example')):
             self.request(self.window, '/api/state', headers, status=403)
-        self.request(self.window, '/', {'Host': 'bad.example'}, status=403)
+        self.request(self.window, '/', dict(page, Host='bad.example'), status=403)
         self.request(self.window, '/api/qr', self.token, status=404)
         self.api('share', {'on': True}, 400)
         for host in ('0.0.0.0', '8.8.8.8', '::', 'example.org', '169.254.1.1'):
@@ -165,6 +187,136 @@ class Program(unittest.TestCase):
         self.assertEqual([m['id'] for m in result['data']], [MODEL])
         self.assertEqual(self.api('state')['seen']['requests'], 1)
         self.request(self.gate, CHAT, dict(self.auth, **{'Content-Length': str(pc.LIMIT+1)}), {}, 413)
+
+    def test_browser_and_headers(self):
+        self.start()
+        for extra in (dict(Host='bad'), dict(Origin='null'), {'Sec-Fetch-Site': 'cross-site'}):
+            self.request(self.gate, '/v1/models', dict(self.auth, **extra), status=403)
+        page = self.request(self.window, '/', self.token, stream=True)
+        nonce = re.search('nonce="([^"]+)"', page.read().decode())[1]
+        self.assertIn("'nonce-" + nonce + "'", page.getheader('Content-Security-Policy'))
+        self.assertNotIn(nonce, self.token.values())
+        for result in (page, self.request(self.gate, '/v1/models', self.auth, stream=True)):
+            self.assertEqual(result.getheader('Referrer-Policy'), 'no-referrer')
+            self.assertEqual(result.getheader('Cache-Control'), 'no-store')
+            self.assertEqual(result.getheader('X-Content-Type-Options'), 'nosniff')
+        self.assertEqual(self.gate.context.minimum_version, ssl.TLSVersion.TLSv1_3)
+
+    def test_key_limit_and_recent(self):
+        self.start()
+        for _ in range(5):
+            self.request(self.gate, '/v1/models', {}, status=401)
+        self.request(self.gate, '/v1/models', self.auth, status=429)
+        self.assertEqual(self.api('state')['recent'], [])
+        self.gate.failures[pc.LOCAL] = [pc.time.monotonic() - 61] * 5
+        for _ in range(2):
+            self.request(self.gate, '/v1/models', self.auth)
+        recent = self.api('state')['recent']
+        self.assertEqual([p['requests'] for p in recent], [2])
+        self.assertNotIn(pc.LOCAL, str(recent))
+        self.assertEqual(self.api('key', {})['recent'], [])
+
+    def test_expiry(self):
+        self.choose()
+        for minutes in (True, -1, 0, 1441):
+            self.api('share', dict(on=True, minutes=minutes), 400)
+        state = self.api('share', dict(on=True, minutes=2))
+        timer = self.app.timer
+        self.assertEqual(timer.interval, 120)
+        self.assertGreater(state['expires'], pc.time.time())
+        timer.function(*timer.args)
+        self.assertFalse(self.api('state')['sharing'])
+        self.api('share', dict(on=True))
+        timer.function(*timer.args)
+        self.assertTrue(self.api('state')['sharing'])
+
+    @patch.object(pc.Window, 'read_limit', .1)
+    def test_input_limits(self):
+        with socket.create_connection(self.window.server_address, timeout=1) as sock:
+            sock.sendall(b'GET / HTTP/1.1\r\n')
+            self.assertEqual(sock.recv(1), b'')
+        for length in ('+2', '2,2', '3_0'):
+            self.request(self.window, '/api/share', dict(self.token, **{'Content-Length': length}), {}, 400)
+        self.start()
+        with self.gate.guard:
+            self.gate.peers[pc.LOCAL] = 8
+        with socket.create_connection(self.gate.server_address, timeout=1) as sock:
+            self.assertEqual(sock.recv(1), b'')
+
+    def test_silent_phones_leave_the_window_free(self):
+        self.start()
+        sockets = [socket.create_connection(self.gate.server_address, timeout=1) for _ in range(60)]
+        for sock in sockets:
+            self.addCleanup(sock.close)
+        # More than the limit are closed at once, long before the handshake deadline.
+        for sock in sockets[8:]:
+            try:
+                self.assertEqual(sock.recv(1), b'')
+            except ConnectionError:
+                pass
+        with self.gate.guard:
+            self.assertEqual(self.gate.peers, {pc.LOCAL: 8})
+        self.assertTrue(self.api('state')['sharing'])
+
+    @patch.object(pc.Gate, 'timeout', .3)
+    @patch.object(pc.Gate, 'read_limit', .3)
+    def test_slow_handshake_and_headers_end(self):
+        self.start()
+        with socket.create_connection(self.gate.server_address, timeout=2) as sock:
+            closed = threading.Event()
+            threading.Thread(target=lambda: (sock.recv(1), closed.set()), daemon=True).start()
+            # The start of a TLS record, one byte at a time: each byte is in time, the whole is not.
+            for byte in b'\x16\x03\x01\x02\x00' + b'\x01' * 95:
+                if closed.wait(.02):
+                    break
+                try:
+                    sock.sendall(bytes([byte]))
+                except OSError:
+                    break
+            self.assertTrue(closed.wait(1))
+        conn = Pinned(self.gate, self.pin)
+        self.addCleanup(conn.close)
+        conn.connect()
+        conn.sock.sendall(b'GET /v1/models HTTP/1.1\r\n')
+        try:
+            self.assertEqual(conn.sock.recv(1), b'')
+        except ssl.SSLEOFError:
+            pass
+
+    def test_port_has_one_owner(self):
+        for handler in (pc.Window, pc.Gate):
+            first = pc.serve(self.app, pc.LOCAL, 0, handler)
+            self.addCleanup(first.server_close)
+            self.addCleanup(first.shutdown)
+            with self.assertRaises(OSError) as caught:
+                pc.serve(self.app, pc.LOCAL, first.server_port, handler).server_close()
+            self.assertTrue(pc.taken(caught.exception))
+        self.choose()
+        self.app.port = first.server_port
+        error = self.api('share', {'on': True}, 400)['error']
+        self.assertIn(f'Port {first.server_port} is already in use', error)
+
+    def test_key_only_while_sharing(self):
+        self.assertIsNone(self.api('state')['key'])
+        self.assertEqual(self.start()['key'], self.app.key)
+        state = self.api('share', {'on': False})
+        self.assertIsNone(state['key'])
+        self.assertIsNone(state['link'])
+
+    def test_long_model_name(self):
+        self.start()
+        self.app.model = 'maker/' + 'très-long ' * 40
+        link = parse_qs(urlsplit(self.api('state')['link']).query)
+        name = link['model'][0]
+        self.assertRegex(name, r'^[A-Za-z0-9._-]{1,40}\Z')
+        self.assertEqual(decode(self.request(self.window, '/api/qr', self.token)), self.app.link())
+        models = json.loads(self.request(self.gate, '/v1/models', self.auth))
+        self.assertEqual([m['id'] for m in models['data']], [name])
+        self.release.set()
+        self.request(self.gate, CHAT, self.auth, dict(model=name))
+        self.assertEqual(self.received['model'], self.app.model)
+        for model in ('\u202e', ' ', '\u4f60' * 90):
+            self.assertRegex(pc.alias(model), r'^[A-Za-z0-9._-]{1,40}\Z')
 
     def test_wrong_pin_sends_nothing(self):
         self.start()
@@ -359,6 +511,72 @@ class Program(unittest.TestCase):
         self.api('share', {'on': False})
         self.assertTrue(self.closed.wait(1))
         self.assertEqual(stream.read(), b'')
+
+
+class Desktop(unittest.TestCase):
+    def test_launcher_is_private_and_used_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = pc.App(Path(folder), 0)
+            url = app.invite(1234)
+            with patch.object(desktop.Path, 'is_dir', return_value=False):
+                app.launcher = page = desktop.launcher(Path(folder), url)
+            self.assertIn(url, page.read_text(encoding='utf-8'))
+            if os.name == 'posix':
+                self.assertEqual(page.stat().st_mode & 0o777, 0o600)
+            secret = url.partition('?')[2]
+            self.assertNotIn(secret, page.as_uri())
+            self.assertTrue(app.admit(secret))
+            self.assertFalse(page.exists())
+            self.assertFalse(app.admit(secret))
+
+    def test_browser_gets_the_system_libraries(self):
+        for original in ('/usr/lib/other', None):
+            changed = dict(LD_LIBRARY_PATH='/tmp/bundle')
+            if original:
+                changed['LD_LIBRARY_PATH_ORIG'] = original
+            with patch.dict(os.environ, changed), patch.object(desktop, 'browsers', return_value=[Path(sys.executable)]), \
+                    patch.object(desktop.subprocess, 'Popen') as started:
+                desktop.open_window('about:blank')
+                self.assertEqual(os.environ['LD_LIBRARY_PATH'], '/tmp/bundle')
+                with patch.object(sys, 'frozen', True, create=True):
+                    desktop.open_window('about:blank')
+                self.assertEqual(os.environ.get('LD_LIBRARY_PATH'), original)
+                self.assertNotIn('LD_LIBRARY_PATH_ORIG', os.environ)
+                self.assertEqual(started.call_count, 2)
+
+    def test_windows_folder_checks(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            with patch.object(desktop, 'os', SimpleNamespace(name='nt')), \
+                    patch.object(desktop, 'user_sid', return_value='S-1-5-21-1'), \
+                    patch.object(desktop, 'owner', return_value='S-1-5-21-1') as owner, \
+                    patch.object(desktop, 'restrict') as restrict:
+                desktop.private_folder(folder)
+                restrict.assert_called_once_with(folder)
+                owner.return_value = 'S-1-5-21-2'
+                with self.assertRaisesRegex(OSError, 'belongs to your account'):
+                    desktop.private_folder(folder)
+                owner.return_value = 'S-1-5-21-1'
+                with patch.object(Path, 'is_junction', create=True):
+                    del Path.is_junction
+                    with self.assertRaisesRegex(OSError, 'Python 3.12'):
+                        desktop.private_folder(folder)
+                restrict.assert_called_once_with(folder)
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows only')
+    def test_windows_owner(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertIn(desktop.owner(Path(folder)), (desktop.user_sid(), 'S-1-5-32-544'))
+
+    def test_taken_window_port_is_named(self):
+        with tempfile.TemporaryDirectory() as folder, socket.socket() as used:
+            used.bind((pc.LOCAL, 0))
+            used.listen()
+            port = str(used.getsockname()[1])
+            result = subprocess.run([sys.executable, pc.__file__, '--no-window', '--window-port', port, '--config', folder],
+                                    stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8', timeout=30)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(f'Port {port} is already in use', result.stderr)
 
 
 def decode(image):

@@ -34,13 +34,66 @@ object Settings {
             sheet(o.name, null, *o.values.mapIndexed { i, v -> v to { Options.set(m, o, i); after() } }.toTypedArray())
         }
         group(list, "Control",
+            item(R.drawable.i_info, "Privacy") { m.open { privacy(m) } },
+            item(R.drawable.i_settings, Options.appLock.name, if (Options.on(m, Options.appLock)) "On" else "Off") {
+                m.authenticate("App lock") { ok -> if (ok) {
+                    Options.flip(m, Options.appLock)
+                    TasksWidget.refresh(m)
+                    Reminders.refreshPrivacy(m)
+                    m.refresh()
+                } }
+            },
             item(R.drawable.i_settings, "What Phonent may do") { m.open { access(m) } },
             item(R.drawable.i_again, "What Phonent did") { m.open { history(m) } },
             item(R.drawable.i_file, "Backup") { m.open { backup(m) } })
         group(list, "Replies", pick(R.drawable.i_chat, Options.tone, ::changed), pick(R.drawable.i_edit, Options.length, ::changed), pick(R.drawable.i_star, Options.creativity, ::changed),
             pick(R.drawable.i_info, Options.language) { m.restyle("settings") })
         group(list, "Features", *Options.switches.map { s -> toggle(m, s) }.toTypedArray())
+        group(list, null, item(R.drawable.i_close, "Delete everything") {
+            sheet("Delete everything?", "This clears all Phonent data on this phone, including chats, models, keys and settings. Copies you saved or sent elsewhere will stay.",
+                "Delete everything" to {
+                    if (!runCatching { m.getSystemService(android.app.ActivityManager::class.java).clearApplicationUserData() }.getOrDefault(false))
+                        m.toast("Couldn't clear the app. Try clearing storage in phone settings.")
+                }, decline = "Keep it")
+        })
         Screens.page(m, "Settings", list)
+    }
+
+    internal const val SEARCH = "Searches send your search words or a place for weather. On metered networks, Phonent asks first."
+
+    internal fun privacy(m: MainActivity): View = m.ui.run {
+        val config = Api.load(m)
+        val paired = Computer.accepts(config.base) && config.cert.isNotEmpty()
+        val active = Options.useApi(m) && !Computer.legacy(config.base)
+        val list = column()
+        fun line(icon: Int, title: String, state: String, detail: String, action: () -> Unit) {
+            group(list, null, item(icon, title, state, action))
+            list.addView(text(detail, 16f, look.soft), size(-1, top = 8, bottom = 24))
+        }
+        val web = Access.mode(m, "web_search")
+        line(R.drawable.i_search, "Web search", web.label, SEARCH) {
+            sheet("Web search", SEARCH, *Access.Mode.entries.map { mode ->
+                mode.label to { Access.set(m, "web_search", mode); m.brain.relearn(); m.refresh() }
+            }.toTypedArray())
+        }
+        val sent = "When you ask for an answer, this service can read your message, recent chat, saved facts, attachments and tool results."
+        fun model(pc: Boolean) {
+            val on = active && paired == pc
+            val label = if (pc) "Your computer" else "API connection"
+            line(if (pc) R.drawable.i_apps else R.drawable.i_send, label, if (on) "On" else "Off",
+                if (on) sent else "No chat is sent here for answers.") {
+                if (!on && (!config.ready || paired != pc || Computer.legacy(config.base))) {
+                    m.open { if (pc) computer(m) else connection(m) }
+                } else sheet(label, sent, (if (on) "Turn off" else "Turn on") to {
+                    Options.useApi(m, !on); m.brain.switched(); m.refresh()
+                })
+            }
+        }
+        model(true); model(false)
+        val enabled = runCatching { Mcp.servers(m).any { it.on } }.getOrNull()
+        line(R.drawable.i_apps, "MCP servers", when (enabled) { true -> "On"; false -> "Off"; null -> "Unknown" },
+            "Phonent checks available tools when you change servers. It sends a tool request only after you approve it.") { m.open { servers(m) } }
+        Screens.page(m, "Privacy", list)
     }
 
     private fun computer(m: MainActivity): View = m.ui.run {
@@ -51,6 +104,9 @@ object Settings {
             list.addView(text(step), size(-1, top = 16))
         }
         list.addView(text("Anyone with the code can use the model but can't access your files.", 16f, look.soft), size(-1, top = 16))
+        list.addView(button("Paste a link") {
+            ask("Paste a link", "", "phonent://connect", "Continue") { m.offer(android.net.Uri.parse(it)) }
+        }, size(-1, top = 16))
         val base = Api.load(m).base
         if (Computer.legacy(base)) list.addView(text(Computer.outdated), size(-1, top = 16))
         if (Options.useApi(m) && (Computer.accepts(base) || Computer.legacy(base))) {
@@ -173,6 +229,11 @@ object Settings {
 
     private fun Ui.entry(form: android.widget.LinearLayout, label: String, value: String, hint: String = "", kind: Int = InputType.TYPE_CLASS_TEXT) = field(value, hint).apply {
         inputType = kind; contentDescription = Words.say(label)
+        if (kind and InputType.TYPE_MASK_VARIATION == InputType.TYPE_TEXT_VARIATION_PASSWORD) {
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            (context as? PrivateActivity)?.hideFromScreenshots(this)
+            isSaveEnabled = false
+        }
         form.addView(text(label, 14f, look.soft), size(-1, bottom = 6)); form.addView(this, size(-1, bottom = 14))
     }
 
@@ -184,6 +245,14 @@ object Settings {
         form.addView(text("Works with any service that offers an OpenAI-compatible API, also one on your own network.", 16f, look.soft), size(-1, bottom = 16))
         val base = entry(form, "Address", a.base, "https://api.example.com/v1", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         val key = entry(form, "API key", a.key, "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        // A saved key belongs to this address, not the next one typed into the field.
+        base.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                if (s.toString() != a.base && a.key.isNotEmpty() && key.text.toString() == a.key) key.text.clear()
+            }
+        })
         val model = entry(form, "Model", a.model)
         val pin = entry(form, "Price per million input tokens ($)", show(a.priceIn), "0", number)
         val pout = entry(form, "Price per million output tokens ($)", show(a.priceOut), "0", number)

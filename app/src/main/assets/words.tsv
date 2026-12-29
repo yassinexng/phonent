@@ -497,3 +497,7 @@ Read battery and storage	Lire la batterie et le stockage	قراءة البطار
 The computer can't be reached. Check that both are on the same network, sharing is on, and the computer's firewall lets Phonent in.	Ordinateur injoignable. Vérifie que les deux sont sur le même réseau, que le partage est activé et que le pare-feu de l’ordinateur laisse passer Phonent.	تعذّر الوصول إلى الحاسوب. تأكد من أن الجهازين على الشبكة نفسها وأن المشاركة مفعّلة وأن جدار حماية الحاسوب يسمح لـ Phonent بالاتصال.	No se puede acceder al ordenador. Comprueba que ambos están en la misma red, que se está compartiendo y que el cortafuegos del ordenador deja pasar a Phonent.
 Not connected	Non connecté	غير متصل	No conectado
 Try again	Réessayer	حاول مجددًا	Reintentar
+The code on your computer was replaced. Scan the new one to connect again.	Le code de ton ordinateur a été remplacé. Scanne le nouveau pour te reconnecter.	استُبدل الرمز على حاسوبك. امسح الرمز الجديد للاتصال مجددًا.	El código de tu ordenador ha cambiado. Escanea el nuevo para volver a conectar.
+The answer was cut off before the end. Try again.	La réponse a été coupée avant la fin. Réessaie.	انقطع الرد قبل نهايته. حاول مجددًا.	La respuesta se cortó antes del final. Inténtalo de nuevo.
+Paste a link	Coller un lien	لصق رابط	Pegar un enlace
+Continue	Continuer	متابعة	Continuar

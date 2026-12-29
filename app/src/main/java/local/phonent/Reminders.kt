@@ -41,11 +41,20 @@ object Reminders {
     @Synchronized fun cancel(c: Context, id: Int) {
         c.getSystemService(AlarmManager::class.java).cancel(intent(c, "ring", id))
         save(c, all(c).filterNot { it.id == id })
-        approvals(c).edit().remove(id.toString()).commit()
+        approvals(c).edit().remove(id.toString()).remove("tap.$id").commit()
     }
     private fun schedule(c: Context, item: Item) =
         c.getSystemService(AlarmManager::class.java).setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.at, intent(c, "ring", item.id))
     fun restore(c: Context) = all(c).forEach { schedule(c, it) }
+
+    fun refreshPrivacy(c: Context) {
+        val manager = c.getSystemService(NotificationManager::class.java)
+        val items = all(c).associateBy { it.id }
+        for (note in manager.activeNotifications) {
+            val item = items[note.id]
+            if (item != null) show(c, item) else if (Options.on(c, Options.appLock)) manager.cancel(note.id)
+        }
+    }
 
     private fun intent(c: Context, what: String, id: Int) = PendingIntent.getBroadcast(c, id,
         Intent(c, ReminderReceiver::class.java).setAction(what).putExtra("id", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -74,26 +83,46 @@ object Reminders {
         if (!going) show(c, item)
     }
 
+    // MainActivity is exported. Only the immutable notification intent gets this ticket.
+    private fun review(c: Context, action: String, id: Int): PendingIntent {
+        val ticket = java.util.UUID.randomUUID().toString()
+        approvals(c).edit().putString("tap.$id", ticket).apply()
+        val open = Intent(c, MainActivity::class.java).setAction(action).putExtra("id", id).putExtra("ticket", ticket)
+        return PendingIntent.getActivity(c, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    internal fun fromNotification(c: Context, i: Intent): Boolean {
+        val ticket = i.getStringExtra("ticket") ?: return false
+        return ticket == approvals(c).getString("tap.${i.getIntExtra("id", 0)}", null)
+    }
+
+    private fun notification(c: Context) = Notification.Builder(c, "reminders").setVisibility(Notification.VISIBILITY_SECRET)
+
     private fun told(c: Context, item: Item) {
         val manager = c.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("reminders", "Reminders", NotificationManager.IMPORTANCE_HIGH))
-        manager.notify(item.id, Notification.Builder(c, "reminders").setSmallIcon(R.drawable.i_chat).setContentTitle("Sent to ${item.person} on WhatsApp").setContentText(item.text).setAutoCancel(true).build())
+        val note = notification(c).setSmallIcon(R.drawable.i_chat).setContentTitle("Phonent").setAutoCancel(true)
+        if (!Options.on(c, Options.appLock)) note.setContentTitle("Sent to ${item.person} on WhatsApp").setContentText(item.text)
+        manager.notify(item.id, note.build())
     }
 
     private fun show(c: Context, item: Item) {
         val id = item.id
         val manager = c.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("reminders", "Reminders", NotificationManager.IMPORTANCE_HIGH))
-        val open = PendingIntent.getActivity(c, id, Intent(c, MainActivity::class.java).setAction("seen").putExtra("id", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open = review(c, if (item.person.isEmpty()) "seen" else "send", id)
+        if (Options.on(c, Options.appLock)) {
+            val note = notification(c).setSmallIcon(R.drawable.i_bell).setContentTitle("Phonent").setContentIntent(open).setAutoCancel(true)
+            return manager.notify(id, note.build())
+        }
         if (item.person.isNotEmpty()) {
-            val send = PendingIntent.getActivity(c, id, Intent(c, MainActivity::class.java).setAction("send").putExtra("id", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            return manager.notify(id, Notification.Builder(c, "reminders").setSmallIcon(R.drawable.i_chat).setContentTitle("Send to ${item.person} on WhatsApp?").setContentText(item.text)
-                .setStyle(Notification.BigTextStyle().bigText(item.text)).setContentIntent(send).setAutoCancel(true)
-                .addAction(Notification.Action.Builder(null, "Review and send", send).build())
+            return manager.notify(id, notification(c).setSmallIcon(R.drawable.i_chat).setContentTitle("Send to ${item.person} on WhatsApp?").setContentText(item.text)
+                .setStyle(Notification.BigTextStyle().bigText(item.text)).setContentIntent(open).setAutoCancel(true)
+                .addAction(Notification.Action.Builder(null, "Review and send", open).build())
                 .setDeleteIntent(intent(c, "dismiss", id))
                 .addAction(Notification.Action.Builder(null, "Don't send", intent(c, "decline", id)).build()).build())
         }
-        manager.notify(id, Notification.Builder(c, "reminders").setSmallIcon(R.drawable.i_bell).setContentTitle(item.text).setContentText("You asked me to remind you")
+        manager.notify(id, notification(c).setSmallIcon(R.drawable.i_bell).setContentTitle(item.text).setContentText("You asked me to remind you")
             .setCategory(Notification.CATEGORY_REMINDER).setContentIntent(open).setAutoCancel(true).setDeleteIntent(intent(c, "done", id))
             .addAction(Notification.Action.Builder(null, "Done", intent(c, "done", id)).build())
             .addAction(Notification.Action.Builder(null, "In 10 minutes", intent(c, "later", id)).build()).build())

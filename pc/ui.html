@@ -3,9 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-__TOKEN__'; style-src 'nonce-__TOKEN__'; connect-src 'self'; img-src blob:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-__NONCE__'; style-src 'nonce-__NONCE__'; connect-src 'self'; img-src blob:; font-src data:; base-uri 'none'; form-action 'none'">
 <title>Phonent</title>
-<style nonce="__TOKEN__">
+<style nonce="__NONCE__">
 /* Look and Glass, monochrome. */
 :root {
   color-scheme:dark; --back:#0e0e0e; --glow:#4d4d4d; --side:#333; --low:#3d3d3d;
@@ -355,11 +355,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div class="line"><h2 id="pairTitle" tabindex="-1" data-t="connect"></h2><button class="round" data-icon="close" data-label="close"></button></div>
     <div><span data-t="model"></span> · <bdi id="pairModel"></bdi></div>
     <div role="status"><strong id="status"></strong><p id="info"></p><small id="seen"></small></div>
+    <ul id="recent" hidden></ul>
     <img id="qr" hidden alt="">
     <p class="error" role="alert" id="pairError"></p>
     <button id="retryQR" hidden data-t="retryQR"></button>
     <label id="network" hidden><span data-t="network"></span><select id="ip" dir="ltr"></select></label>
+    <label id="duration"><span data-t="duration"></span><select id="minutes">
+      <option value="60" data-t="hour1"></option><option value="240" data-t="hour4"></option><option value="1440" data-t="hour24"></option>
+    </select></label>
     <p id="instructions"></p>
+    <button id="copyLink" class="glass" hidden data-t="copyLink"></button>
+    <p id="linkStatus" role="status"></p>
     <p class="soft" data-t="warning"></p>
     <div class="row"><button class="primary" id="share" disabled></button>
       <button id="rotate" hidden data-icon="again"><span data-t="rotate"></span></button></div>
@@ -384,10 +390,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <button class="primary" id="resendButton" data-icon="send"><span data-t="send"></span></button>
   </form>
 </dialog>
-<script nonce="__TOKEN__">
+<script nonce="__NONCE__">
 'use strict';
 const $ = id => document.getElementById(id);
-const token = document.currentScript.nonce;
+// Kept for this tab and this port only, so a reload still works.
+const token = sessionStorage.getItem('phonent.token') || '';
 const words = {
   chats:'All chats|Toutes les discussions|كل المحادثات|Todos los chats',
   chat:'Chat|Discussion|محادثة|Chat',
@@ -465,8 +472,19 @@ const words = {
   scan:'Scan the code with your phone’s camera and tap Connect.|Scanne le code avec l’appareil photo de ton téléphone et appuie sur Connecter.|امسح الرمز بكاميرا هاتفك واضغط على اتصال.|Escanea el código con la cámara del teléfono y toca Conectar.',
   connected:'Phone connected|Téléphone connecté|تم توصيل الهاتف|Teléfono conectado',
   seen:'Last seen|Dernière activité|آخر نشاط|Última actividad',
+  copyLink:'Copy link|Copier le lien|نسخ الرابط|Copiar enlace',
+  linkCopied:'Link copied. In the app, open Settings → Your computer → Paste a link. Share it with nobody else.|Lien copié. Dans l’appli, ouvre Paramètres → Ton ordinateur → Coller un lien. Ne le partage avec personne d’autre.|نُسخ الرابط. في التطبيق افتح الإعدادات ← حاسوبك ← لصق رابط. لا تشاركه مع أي شخص آخر.|Enlace copiado. En la app, abre Ajustes → Tu ordenador → Pegar un enlace. No lo compartas con nadie más.',
+  duration:'Turn off by itself after|Désactivation automatique après|إيقاف تلقائي بعد|Desactivar automáticamente después de',
+  hour1:'1 hour|1 heure|ساعة واحدة|1 hora',
+  hour4:'4 hours|4 heures|4 ساعات|4 horas',
+  hour24:'24 hours|24 heures|24 ساعة|24 horas',
+  until:'Turns off at|Se désactive à|تتوقف عند|Se desactiva a las',
+  recent:'Phone|Téléphone|هاتف|Teléfono',
+  reopen:'This window is no longer valid. Press Enter in Phonent’s terminal and open the address it shows.|Cette fenêtre n’est plus valable. Appuie sur Entrée dans le terminal de Phonent et ouvre l’adresse affichée.|لم تعد هذه النافذة صالحة. اضغط Enter في نافذة Phonent الطرفية وافتح العنوان الذي يظهر.|Esta ventana ya no es válida. Pulsa Intro en el terminal de Phonent y abre la dirección que aparece.',
+  cut:'This reply may be cut off.|Cette réponse est peut-être incomplète.|قد يكون هذا الرد غير مكتمل.|Es posible que esta respuesta esté cortada.',
+  linkError:'Could not copy the link. Try again or scan the code.|Copie du lien impossible. Réessaie ou scanne le code.|تعذّر نسخ الرابط. حاول مجددًا أو امسح الرمز.|No se pudo copiar el enlace. Inténtalo de nuevo o escanea el código.',
   retryQR:'Reload code|Recharger le code|إعادة تحميل الرمز|Volver a cargar el código',
-  qrLong:'The link is too long for a QR code. Choose a model with a shorter ID.|Le lien est trop long pour un code QR. Choisis un modèle dont l’identifiant est plus court.|الرابط أطول مما يتّسع له رمز QR. اختر نموذجًا بمعرّف أقصر.|El enlace es demasiado largo para un código QR. Elige un modelo con un identificador más corto.',
+  qrLong:'The link is too long for a QR code. Use Copy link instead.|Le lien est trop long pour un code QR. Utilise plutôt Copier le lien.|الرابط أطول مما يتّسع له رمز QR. استخدم نسخ الرابط بدلًا منه.|El enlace es demasiado largo para un código QR. Usa Copiar enlace.',
   qrFailed:'Could not load the QR code. Try reloading it.|Impossible de charger le code QR. Essaie de le recharger.|تعذّر تحميل رمز QR. حاول إعادة تحميله.|No se pudo cargar el código QR. Intenta volver a cargarlo.',
   network:'Home network address|Adresse du réseau domestique|عنوان الشبكة المنزلية|Dirección de red doméstica',
   rotate:'New code|Nouveau code|رمز جديد|Código nuevo',
@@ -555,7 +573,7 @@ $('settings').onclick=$('configure').onclick=()=>{
   text($('settingsError'),''); $('preferences').showModal();
 };
 $('connect').onclick=$('pairStep').onclick=()=>{
-  text($('pairError'),''); $('pair').showModal(); pair(); loadQR();
+  text($('pairError'),''); text($('linkStatus'),''); $('pair').showModal(); pair(); loadQR();
 };
 $('pair').onclose=()=>{
   $('firewall').open=false;
@@ -565,7 +583,7 @@ $('pair').onclose=()=>{
 
 let state,ready=false,busy=false,polling=false,revision=0,choices=[],stream;
 let qrURL,qrVersion=0,seenBefore=0,actionError='';
-let guiding=!preference('guide');
+let guiding=!preference('guide'),denied=false;
 async function api(route,body,signal) {
   const response=await fetch('/api/'+route,{
     method:body?'POST':'GET', headers:{'X-Phonent':token,'Content-Type':'application/json','Accept-Language':languages[index]},
@@ -574,7 +592,7 @@ async function api(route,body,signal) {
   if(!response.ok) {
     const data=await response.json().catch(()=>null);
     const message=data?.error?.message || data?.error || '';
-    if(response.status===403) throw new Error(t('offline'));
+    if(response.status===403) throw new Error(t('reopen'));
     if(route==='qr') {
       if(response.status===400 && message.includes('too long')) throw new Error(t('qrLong'));
       if(response.status>=500 || [408,429].includes(response.status)) throw new Error(t('qrFailed'));
@@ -616,6 +634,15 @@ async function loadQR() {
   }
 }
 $('retryQR').onclick=loadQR;
+$('copyLink').onclick=async()=>{
+  text($('linkStatus'),'');
+  try {
+    const {link}=await (await api('state')).json();
+    if(!link) throw new Error();
+    await navigator.clipboard.writeText(link);
+    text($('linkStatus'),t('linkCopied'));
+  } catch(e) { text($('linkStatus'),e.message===t('reopen')?e.message:t('linkError')) }
+};
 function picker(id,entries,value,placeholder) {
   const el=$(id);
   if(!entries.some(([v])=>v===value)) entries.unshift(['',placeholder]);
@@ -628,17 +655,23 @@ function picker(id,entries,value,placeholder) {
   el.title=el.selectedOptions[0]?.text || placeholder;
 }
 function phoneState() {
-  if(!state) return state===null?t('offline'):t('finding');
+  if(!state) return state===null?t(denied?'reopen':'offline'):t('finding');
   if(!state.sharing) return t('off');
   return state.seen?.requests>seenBefore?t('connected'):t('wait');
 }
 function pair() {
-  const {sharing=false,addresses=[],address,seen,model}=state || {};
+  const {sharing=false,addresses=[],address,seen,model,expires,recent=[]}=state || {};
+  const clock=time=>new Date(time*1000).toLocaleTimeString(languages[index],{hour:'2-digit',minute:'2-digit'});
   const url=address && new URL(address);
   text($('connect').querySelector('span'),!sharing?t('connect'):seen?.requests>seenBefore?t('connected'):t('on'));
   text($('pairModel'),model || t('choose'));
   text($('status'),state?(sharing?t('on'):t('off')):phoneState());
-  text($('info'),sharing?phoneState():'');
+  text($('info'),sharing?phoneState()+' · '+t('until')+' '+clock(expires):'');
+  $('duration').hidden=sharing;
+  $('copyLink').hidden=!sharing;
+  if(!sharing) text($('linkStatus'),'');
+  $('recent').hidden=!recent.length;
+  $('recent').replaceChildren(...recent.map(p=>element('li',t('recent')+' '+p.phone+' · '+clock(p.time))));
   text($('seen'),sharing && seen?.time?t('seen')+' · '+new Date(seen.time*1000).toLocaleString(languages[index]):'');
   text($('instructions'),!state?'':sharing?t('scan'):!ready?t('choose'):!address?t('noNetwork'):t('home'));
   text($('share'),sharing?t('unshare'):t('share'));
@@ -692,7 +725,7 @@ function controls() {
   $('attach').disabled=reading || !!chat.file;
   $('resendButton').disabled=locked || !ready || !$('edited').value.trim();
   document.querySelectorAll('.resubmit').forEach(button=>button.disabled=locked || reading || !ready);
-  const issue=actionError || (state===null?t('offline'):state===undefined?t('finding'):
+  const issue=actionError || (state===null?t(denied?'reopen':'offline'):state===undefined?t('finding'):
     ready || guiding && !chat.turns.length?'':choices.length && !state.model?t('choose'):t('restart'));
   text($('failure'),issue); $('notice').hidden=!issue;
   text($('editError'),ready?'':issue);
@@ -727,7 +760,7 @@ async function poll() {
   try {
     const next=await readState(await api('state'));
     if(stamp===revision && JSON.stringify(state)!==JSON.stringify(next)) render(next);
-  } catch { if(stamp===revision && state!==null) render(null) }
+  } catch(e) { if(stamp===revision && state!==null) {denied=e.message===t('reopen'); render(null)} }
   finally { polling=false; $('again').disabled=busy }
 }
 async function change(route,body) {
@@ -763,7 +796,7 @@ $('model').onchange=()=>{
 };
 $('custom').onsubmit=e=>{e.preventDefault(); change('custom',{base:$('base').value.trim()})};
 $('ip').onchange=()=>change('address',{address:$('ip').value});
-$('share').onclick=()=>change('share',{on:!state.sharing});
+$('share').onclick=()=>change('share',{on:!state.sharing,minutes:Number($('minutes').value)});
 $('rotate').onclick=()=>{if(confirm(t('revoke'))) change('key',{})};
 
 function action(parent,name,run,symbol) {
@@ -855,8 +888,8 @@ function persist() {
     // Never serialize the UI state, file objects or request bodies.
     const items=$('keep').checked?[chat,...chats.filter(c=>c!==chat)].filter(c=>c.turns.length || c.draft):[];
     const value=!$('keep').checked?'off':!items.length?null:JSON.stringify(items.map(c=>({
-      draft:c.draft,turns:c.turns.map(({question,answer,model,error,filename,edit,removed})=>
-        ({question,answer,model,error,filename,edit,removed}))
+      draft:c.draft,turns:c.turns.map(({question,answer,model,error,cut,filename,edit,removed})=>
+        ({question,answer,model,error,cut,filename,edit,removed}))
     })));
     if(value===null) localStorage.removeItem(historyKey);
     else localStorage.setItem(historyKey,value);
@@ -986,6 +1019,7 @@ function draw() {
       if(turn.answer) markdown(output,turn.answer);
       else output.hidden=true;
       if(turn.error) reply.append(element('p',t(turn.error),'error'));
+      else if(turn.cut) reply.append(element('small',t('cut')));
       const actions=element('div','','row tools');
       if(turn.answer) action(actions,t('copy'),()=>copy(turn.answer));
       action(actions,t('retry'),()=>{
@@ -1042,7 +1076,7 @@ $('compose').onsubmit=e=>{
 };
 async function readReply(response,append) {
   const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer='';
+  let buffer='',finished=false;
   try {
     while(true) {
       const {done,value}=await reader.read();
@@ -1052,15 +1086,16 @@ async function readReply(response,append) {
       for(const line of lines) {
         if(!line.startsWith('data:')) continue;
         const data=line.slice(5).trim();
-        if(data==='[DONE]') return;
+        if(data==='[DONE]') return true;
         if(!data) continue;
         let chunk;
         try { chunk=JSON.parse(data) } catch { continue }
         if(chunk?.error) throw new Error(t('failed'));
         const choice=chunk?.choices?.[0];
         if(typeof choice?.delta?.content==='string') append(choice.delta.content);
+        if(choice?.finish_reason) finished=true;
       }
-      if(done) return; // send() still rejects an empty reply.
+      if(done) return finished; // send() still rejects an empty reply.
     }
   } finally { reader.cancel().catch(()=>{}) }
 }
@@ -1092,7 +1127,7 @@ async function send(question,file,filename=file?.name) {
     const request=api('chat',{messages:messages(file)},controller.signal);
     file=null;
     const response=await request;
-    await readReply(response,part=>{
+    const finished=await readReply(response,part=>{
       if(!part) return;
       if(!turn.answer) stream.output.replaceChildren();
       turn.answer+=part;
@@ -1106,16 +1141,17 @@ async function send(question,file,filename=file?.name) {
     });
     if(!turn.answer.trim()) throw new Error(t('failed'));
     delete turn.error;
+    if(!finished) turn.cut=true;
   } catch(err) {
     turn.error=controller.signal.aborted?'stopped':err.message===t('long')?'long':
-      err.message===t('refused')?'refused':err.message===t('offline') || err instanceof TypeError ||
+      err.message===t('refused')?'refused':err.message===t('reopen') || err instanceof TypeError ||
       err.name==='AbortError' && !turn.answer?'offline':'failed';
   } finally {
     cancelAnimationFrame(frame);
     const follow=following();
     if(document.activeElement===$('stop')) input.focus();
     stream=null; persist(); guide(); draw(); controls();
-    text($('live'),turn.error?t(turn.error):t('received'));
+    text($('live'),turn.error?t(turn.error):t(turn.cut?'cut':'received'));
     if(follow) bottom();
     else scrollBox.onscroll();
   }

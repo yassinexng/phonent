@@ -13,11 +13,32 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
+/** A blocked network load alone doesn't stop a link from opening another app. */
+@SuppressLint("SetJavaScriptEnabled")
+@Suppress("DEPRECATION")
+internal fun WebView.offline(crashed: (() -> Unit)? = null) {
+    settings.javaScriptEnabled = true
+    settings.blockNetworkLoads = true
+    settings.allowFileAccess = false
+    settings.allowContentAccess = false
+    settings.allowFileAccessFromFileURLs = false
+    settings.allowUniversalAccessFromFileURLs = false
+    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+    importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+    webViewClient = object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(v: WebView, request: android.webkit.WebResourceRequest) = true
+        override fun shouldOverrideUrlLoading(v: WebView, url: String) = true
+        override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean {
+            crashed?.invoke() ?: return super.onRenderProcessGone(v, d)
+            return true
+        }
+    }
+}
+
 /** Runs JavaScript in a worker without internet, files or anything else from the phone, for at most five seconds. */
 object Sandbox {
     private const val MARK = "phonent-result:"
 
-    @SuppressLint("SetJavaScriptEnabled")
     fun run(c: Context, code: String): String {
         val done = CompletableFuture<String>()
         val main = Handler(Looper.getMainLooper())
@@ -33,13 +54,7 @@ object Sandbox {
             w.postMessage($source);</script>"""
         main.post {
             view = WebView(c).apply {
-                settings.javaScriptEnabled = true
-                settings.blockNetworkLoads = true
-                settings.allowFileAccess = false
-                settings.allowContentAccess = false
-                webViewClient = object : WebViewClient() {
-                    override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { done.complete("Failed: the code used too much memory"); return true }
-                }
+                offline { done.complete("Failed: the code used too much memory") }
                 webChromeClient = object : WebChromeClient() {
                     override fun onConsoleMessage(m: ConsoleMessage): Boolean {
                         if (m.message().startsWith(MARK)) done.complete(m.message().removePrefix(MARK))

@@ -49,7 +49,12 @@ object Api {
     )
 
     private const val ALIAS = "local.phonent.api.key"
-    private class ClientError(message: String) : IOException(message)
+    internal open class ClientError(message: String) : IOException(message)
+    /** Kept apart, because for a paired computer it means that its code was replaced. */
+    internal class KeyRejected : ClientError("The server rejected the API key. Check your key.")
+    internal const val CUT = "The answer was cut off before the end. Try again."
+    /** The connection ended without a finish marker. The text may be shown, but its tool calls are gone. */
+    internal class CutOff(val answer: Answer) : IOException(CUT)
     private val lock = Any()
     private class Running {
         @Volatile var cancelled = false
@@ -65,20 +70,21 @@ object Api {
     private fun normalized(base: String): String = base.trim().trimEnd('/')
         .removeSuffix("/chat/completions").trimEnd('/')
 
-    private fun endpoint(config: ApiConfig, path: String): URL {
-        val url = try { URL(normalized(config.base) + path) }
+    /** Both manual connection forms use the same cleartext exception. No URL credentials. */
+    internal fun serverUrl(address: String, query: Boolean = false): URL {
+        val url = try { java.net.URI(address).parseServerAuthority().toURL() }
         catch (_: Exception) { throw ClientError("Enter a valid server address.") }
         val host = url.host.lowercase(java.util.Locale.ROOT)
         val octets = host.split('.')
         val ipv4 = octets.size == 4 && octets.all {
-            it.isNotEmpty() && it.all { ch -> ch in '0'..'9' } &&
+            it.isNotEmpty() && it == it.toIntOrNull()?.toString() && it.all { ch -> ch in '0'..'9' } &&
                 (it.toIntOrNull() ?: -1) in 0..255
         }
         val privateV4 = ipv4 && (octets[0] == "10" ||
             (octets[0] == "192" && octets[1] == "168") ||
             (octets[0] == "172" && (octets[1].toIntOrNull() ?: 0) in 16..31))
         val local = host == "localhost" || (host.endsWith(".local") && host.length > 6) || privateV4
-        if (host.isBlank() || url.userInfo != null || url.query != null || url.ref != null ||
+        if (host.isBlank() || url.userInfo != null || (url.query != null && !query) || url.ref != null || url.port == 0 || url.port > 65535 ||
             !(url.protocol == "https" || (url.protocol == "http" && local))) {
             throw ClientError("Use HTTPS, or HTTP with a local server address.")
         }
@@ -108,7 +114,7 @@ object Api {
     }
 
     private fun connect(config: ApiConfig, path: String, post: Boolean): HttpURLConnection {
-        val url = endpoint(config, path)
+        val url = serverUrl(normalized(config.base) + path)
         val base = url.toExternalForm().removeSuffix(path)
         if (Computer.legacy(base)) throw Computer.ScanAgain(Computer.outdated)
         val connection = url.openConnection() as HttpURLConnection
@@ -185,8 +191,9 @@ object Api {
             val values = listOf(config.priceIn, config.priceOut, config.dayLimit, config.monthLimit)
             if (values.any { !it.isFinite() || it < 0 })
                 throw IOException("Prices and limits must be nonnegative numbers.")
-            val encrypted = encrypt(config.key)
             val base = normalized(config.base)
+            if (base.isNotEmpty()) serverUrl(base)
+            val encrypted = encrypt(config.key)
             val ok = c.getSharedPreferences("api", Context.MODE_PRIVATE).edit()
                 .putString("base", base).putString("model", config.model.trim())
                 .putString("cert", if (Computer.accepts(base)) config.cert else "")
@@ -213,19 +220,10 @@ object Api {
         }
     }
 
-    private fun serverMessage(body: String): String = try {
-        val json = JSONObject(body)
-        val error = json.opt("error")
-        when (error) {
-            is JSONObject -> error.optString("message", "")
-            is String -> error
-            else -> json.optString("message", "")
-        }
-    } catch (_: Exception) { body }
-
-    private fun httpError(status: Int, body: String, key: String): IOException {
+    // A server error can echo credentials or the entire request.
+    private fun httpError(status: Int): IOException {
         val message = when (status) {
-            401 -> "The server rejected the API key. Check your key."
+            401 -> return KeyRejected()
             402 -> "Your server account needs credit."
             404 -> "The server address or model was not found."
             429 -> "The server is busy or your quota was reached. Try again later."
@@ -233,10 +231,7 @@ object Api {
             in 300..399 -> "The server redirected the request. Check the server address."
             else -> "The server could not complete the request (HTTP $status)."
         }
-        var detail = serverMessage(body)
-        if (key.isNotEmpty()) detail = detail.replace(key, "[hidden]")
-        detail = detail.replace(Regex("[\\p{Cntrl}\\s]+"), " ").trim().take(160)
-        return ClientError(message + if (detail.isEmpty()) "" else " $detail")
+        return ClientError(message)
     }
 
     private fun failure(e: Exception, unreadable: String): IOException {
@@ -254,7 +249,7 @@ object Api {
             val conn = connect(config, "/models", false)
             connection = conn
             val status = conn.responseCode
-            if (status !in 200..299) throw httpError(status, readLimited(conn.errorStream), config.key)
+            if (status !in 200..299) throw httpError(status)
             val root = conn.inputStream.bufferedReader(StandardCharsets.UTF_8).use { JSONObject(it.readText()) }
             val data = root.optJSONArray("data") ?: throw ClientError("The server sent an invalid model list.")
             return (0 until data.length()).mapNotNull {
@@ -285,6 +280,8 @@ object Api {
         val fragments = sortedMapOf<Int, Fragment>()
         var inputTokens: Int? = null
         var outputTokens: Int? = null
+        var done = false
+        var reason = ""
         try {
             if (!config.ready) throw ClientError("Enter a server address and model first.")
             if (!temperature.isFinite() || maxTokens <= 0)
@@ -316,12 +313,12 @@ object Api {
                             }
                             if (changed) continue
                         }
-                        throw httpError(status, body, config.key)
+                        throw httpError(status)
                     }
                     conn.inputStream.bufferedReader(StandardCharsets.UTF_8).use { reader ->
-                        readEvents(reader, state) { data ->
+                        done = readEvents(reader, state) { data ->
                             val event = JSONObject(data)
-                            if (!event.isNull("error")) throw httpError(400, data, config.key)
+                            if (!event.isNull("error")) throw httpError(400)
                             event.optJSONObject("usage")?.let { usage ->
                                 if (usage.has("prompt_tokens") && !usage.isNull("prompt_tokens"))
                                     inputTokens = usage.optInt("prompt_tokens").coerceAtLeast(0)
@@ -332,6 +329,7 @@ object Api {
                             for (i in 0 until (choices?.length() ?: 0)) {
                                 val choice = choices?.optJSONObject(i) ?: continue
                                 if (choice.optInt("index", 0) != 0) continue
+                                if (!choice.isNull("finish_reason")) reason = choice.optString("finish_reason", "").ifEmpty { reason }
                                 val delta = choice.optJSONObject("delta") ?: continue
                                 if (!delta.isNull("content")) {
                                     val part = delta.optString("content", "")
@@ -365,7 +363,9 @@ object Api {
         } finally {
             synchronized(lock) { if (running === state) running = null }
         }
-        val calls = fragments.values.map {
+        // A length limit also ends a tool call halfway.
+        val cut = !state.cancelled && (!done && reason.isEmpty() || reason == "length" && fragments.isNotEmpty())
+        val calls = if (cut) emptyList() else fragments.values.map {
             val args = try { JSONObject(it.arguments.toString()) } catch (_: Exception) { JSONObject() }
             Call(it.id.toString().ifBlank { "call_" + UUID.randomUUID() }, it.name.toString(), args)
         }
@@ -373,13 +373,16 @@ object Api {
             it.name.length.toLong() + it.arguments.length
         }
         fun estimate(length: Long): Int = ((length + 3) / 4).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        return Answer(text.toString(), thinking.toString(), calls,
+        val answer = Answer(text.toString(), thinking.toString(), calls,
             inputTokens ?: estimate(messages.toString().length.toLong() +
                 (if (tools.length() > 0) tools.toString().length else 0)),
             outputTokens ?: estimate(outputLength))
+        if (cut) throw CutOff(answer)
+        return answer
     }
 
-    private fun readEvents(reader: BufferedReader, state: Running, consume: (String) -> Unit) {
+    /** True when the server said that it was done. */
+    private fun readEvents(reader: BufferedReader, state: Running, consume: (String) -> Unit): Boolean {
         val data = StringBuilder()
         var first = true
         fun dispatch(): Boolean {
@@ -394,7 +397,7 @@ object Api {
             var line = reader.readLine() ?: break
             if (first) { line = line.removePrefix("\uFEFF"); first = false }
             if (line.isEmpty()) {
-                if (!dispatch()) return
+                if (!dispatch()) return !state.cancelled
             } else if (!line.startsWith(":")) {
                 val colon = line.indexOf(':')
                 val field = if (colon < 0) line else line.substring(0, colon)
@@ -404,7 +407,7 @@ object Api {
                 }
             }
         }
-        if (!state.cancelled) dispatch()
+        return !state.cancelled && !dispatch() && !state.cancelled
     }
 }
 

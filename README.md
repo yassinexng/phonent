@@ -70,7 +70,7 @@ A window for a model you already run on Linux or Windows with Ollama, LM Studio 
 
 ### Start it
 
-You need Python 3.10 or newer and Git. Start your model server first, then run these lines. Phonent opens in Edge, Chrome or your default browser. Keep the terminal open; Ctrl+C stops it.
+You need Git and Python: 3.10 or newer on Linux, 3.12 or newer on Windows. Start your model server first, then run these lines. Phonent opens in Edge, Chrome or your default browser. Keep the terminal open; Ctrl+C stops it.
 
 **Linux**, in a terminal:
 

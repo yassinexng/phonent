@@ -1,6 +1,7 @@
 """Phonent's local control window and optional home-network model gateway."""
 import argparse
 import base64
+import errno
 import hashlib
 import http.client as http
 import ipaddress
@@ -10,6 +11,7 @@ from pathlib import Path
 import re
 import secrets
 import select
+import signal
 import socket
 import ssl
 import sys
@@ -106,6 +108,13 @@ def discover(custom):
     return [results[b] for b in sources if b in results]
 
 
+def alias(model):
+    """The name in the link: short enough for the QR code and plain enough for the phone."""
+    if model.strip() and model.isprintable() and len(quote(model, safe='')) <= 100:
+        return model
+    return re.sub('[^A-Za-z0-9._-]+', '-', model).strip('-')[:40] or 'model'
+
+
 class SharingError(ValueError):
     def __init__(self, en, fr, ar, es):
         super().__init__(en)
@@ -153,14 +162,19 @@ def phone_tls(folder):
                 'No se pudo crear el certificado para compartir. Revisa los permisos de la carpeta de configuración.')
 
     try:
+        if folder.is_symlink():
+            raise ValueError
+        folder.chmod(0o700)
         for path in (cert, key, checksum):
+            if path.is_symlink() or not path.is_file():
+                raise ValueError
             path.chmod(0o600)
         pem = cert.read_bytes()
         # OpenSSL can load a damaged signature if the public key still matches.
         if hashlib.sha256(pem + key.read_bytes()).digest() != checksum.read_bytes():
             raise ValueError
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        context.minimum_version = ssl.TLSVersion.TLSv1_3
         context.load_cert_chain(cert, key, password=b'')
         der = ssl.PEM_cert_to_DER_cert(pem.decode('ascii'))
     except (OSError, ValueError):
@@ -177,8 +191,14 @@ class App:
         self.port = port
         self.lock = threading.RLock()
         self.slots = threading.BoundedSemaphore(4)
-        self.token = secrets.token_urlsafe(24)
+        # A page needs the cookie and every request the token too. The browser sends
+        # the cookie to all ports of this computer, but never the token.
+        self.token, self.cookie = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
+        self.invites = []
+        self.launcher = None
         self.gate = self.seen = self.server = self.model = self.custom = None
+        self.recent = {}
+        self.expires = None
         self.servers = []
         self.refresh = 0
         self.addresses = addresses()
@@ -187,6 +207,8 @@ class App:
         if (config / 'tls').exists():
             desktop.private_folder(config / 'tls', ('cert.pem', 'key.pem', 'sha256'))
         self.path = config / 'key'
+        if self.path.is_symlink():
+            raise ValueError('Invalid saved key. Move the key file and restart.')
         if self.path.exists():
             self.path.chmod(0o600)
             self.key = self.path.read_text(encoding='utf-8').strip()
@@ -201,17 +223,48 @@ class App:
             f.write(key.encode())
         os.replace(f.name, self.path)
         self.key, self.seen = key, None
+        self.recent.clear()
+
+    def invite(self, port):
+        """An address that opens the control window once."""
+        secret = secrets.token_urlsafe(24)
+        with self.lock:
+            self.invites = self.invites[-3:] + [secret]
+        return f'http://{LOCAL}:{port}/open?{secret}'
+
+    def admit(self, secret):
+        with self.lock:
+            found = [s for s in self.invites if secrets.compare_digest(s.encode(), secret.encode())]
+            self.invites = [s for s in self.invites if s not in found]
+            if found:
+                self.forget_launcher()
+            return bool(found)
+
+    def forget_launcher(self):
+        if self.launcher:
+            with suppress(OSError):
+                self.launcher.unlink()
+            self.launcher = None
+
+    def expire(self, gate):
+        with self.lock:
+            if gate is self.gate:
+                self.stop()
 
     def stop(self):
         with self.lock:
             if self.gate:
+                self.timer.cancel()
+                self.expires = None
                 self.gate.shutdown()
                 self.gate.server_close()
                 self.gate = None
+                self.recent.clear()
+                self.seen = None
 
     def link(self):
         if self.gate:
-            params = dict(address=self.address(), key=self.key, model=self.model, cert=self.gate.cert)
+            params = dict(address=self.address(), key=self.key, model=alias(self.model), cert=self.gate.cert)
             return 'phonent://connect?' + urlencode(params, quote_via=quote)
 
     def address(self):
@@ -250,19 +303,66 @@ class App:
                 elif body.get('on') is not True:
                     raise ValueError('Choose whether to share.')
                 elif not self.gate:
+                    minutes = body.get('minutes', 60)
+                    if type(minutes) is not int or not 1 <= minutes <= 1440:
+                        raise SharingError('Choose 1 to 1440 minutes.', 'Choisissez entre 1 et 1440 minutes.',
+                                           'اختر من دقيقة إلى ١٤٤٠ دقيقة.', 'Elige entre 1 y 1440 minutos.')
                     if not self.model or not private(self.host):
                         raise ValueError('Choose a model and a private address first.')
                     try:
                         self.gate = serve(self, self.host, self.port, Gate)
-                    except (OSError, OverflowError):
+                    except (OSError, OverflowError) as error:
+                        if taken(error):
+                            raise SharingError(
+                                f'Port {self.port} is already in use. Close the other program or start Phonent with another --port.',
+                                f'Le port {self.port} est déjà utilisé. Fermez l’autre programme ou lancez Phonent avec un autre --port.',
+                                f'المنفذ {self.port} مستخدم بالفعل. أغلق البرنامج الآخر أو شغّل Phonent بقيمة أخرى لـ --port.',
+                                f'El puerto {self.port} ya está en uso. Cierra el otro programa o inicia Phonent con otro --port.')
                         raise ValueError('Cannot share. Check the address and port.')
+                    self.expires = int(time.time()) + minutes * 60
+                    self.timer = threading.Timer(minutes * 60, self.expire, (self.gate,))
+                    self.timer.daemon = True
+                    self.timer.start()
             return dict(servers=self.servers, server=self.server, model=self.model,
                         sharing=bool(self.gate), address=self.address(), addresses=self.addresses,
-                        key=self.key, link=self.link(), seen=self.seen, error=None)
+                        expires=self.expires, recent=list(reversed(self.recent.values())),
+                        key=self.key if self.gate else None, link=self.link(), seen=self.seen, error=None)
 
 
 class Handler(BaseHTTPRequestHandler):
     timeout = 15
+    read_limit = 30
+
+    def handle(self):
+        # Idle timeouts alone don't bound a request arriving a byte at a time.
+        def interrupt():
+            with suppress(OSError):
+                self.connection.shutdown(socket.SHUT_RDWR)
+        self.deadline = threading.Timer(self.read_limit, interrupt)
+        self.deadline.start()
+        try:
+            with suppress(ConnectionError, ssl.SSLError):
+                super().handle()
+        finally:
+            self.deadline.cancel()
+
+    def send_error(self, code, *args):
+        self.fail(404 if code == 501 else code, 'Request not supported.')
+
+    def end_headers(self):
+        if hasattr(self, 'set_cookie'):
+            self.send_header('Set-Cookie', self.set_cookie)
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Frame-Options', 'DENY')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
+        policy = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        if hasattr(self, 'nonce'):
+            policy += (f"; script-src 'nonce-{self.nonce}'; style-src 'nonce-{self.nonce}'; "
+                       "connect-src 'self'; img-src blob:; font-src data:")
+        self.send_header('Content-Security-Policy', policy)
+        super().end_headers()
 
     def log_message(self, *args):
         pass
@@ -272,8 +372,6 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header('Content-Type', mime)
         self.send_header('Content-Length', str(len(raw)))
-        self.send_header('Cache-Control', 'no-store')
-        self.send_header('X-Frame-Options', 'DENY')
         self.end_headers()
         self.wfile.write(raw)
 
@@ -282,11 +380,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def body(self):
         try:
-            size = int(self.headers.get('Content-Length', '0'))
+            lengths = self.headers.get_all('Content-Length', [])
+            if len(lengths) != 1 or not re.fullmatch('[0-9]+', lengths[0]) or 'Transfer-Encoding' in self.headers:
+                raise ValueError
+            size = int(lengths[0])
             if size > LIMIT:
                 return self.fail(413, 'Send a shorter message.')
-            if size > 0 and 'Transfer-Encoding' not in self.headers:
-                data = json.loads(self.rfile.read(size))
+            if size > 0:
+                raw = self.rfile.read(size)
+                if len(raw) != size:
+                    raise ValueError
+                self.deadline.cancel()
+                data = json.loads(raw)
                 if isinstance(data, dict):
                     return data
         except (ValueError, RecursionError):
@@ -294,7 +399,8 @@ class Handler(BaseHTTPRequestHandler):
         self.fail(400, 'Send a JSON object.')
 
     def authorized(self, name, expected):
-        return secrets.compare_digest(self.headers.get(name, '').encode(), expected.encode())
+        values = self.headers.get_all(name, [])
+        return len(values) == 1 and secrets.compare_digest(values[0].encode(), expected.encode())
 
     def revoked(self):
         return isinstance(self, Gate) and (self.server is not self.app.gate or
@@ -319,7 +425,6 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_response(200)
                 mime = 'text/event-stream' if body.get('stream') else 'application/json'
                 self.send_header('Content-Type', mime)
-                self.send_header('Cache-Control', 'no-store')
                 self.end_headers()
 
         def failure(message):
@@ -410,29 +515,41 @@ class Gate(Handler):
     # Limit read-ahead so a full-size TLS record leaves bytes visible to pending().
     rbufsize = 8192
 
-    def handle(self):
-        # A client rejecting our certificate can disconnect before the first line.
-        with suppress(ConnectionError, ssl.SSLError):
-            super().handle()
-
-    def send_error(self, code, *args):
-        self.fail(404 if code == 501 else code, 'Request not supported.')
-
     def route(self):
         app = self.app
+        hosts = self.headers.get_all('Host', [])
+        host, port = self.server.server_address
+        if ('Origin' in self.headers or 'Sec-Fetch-Site' in self.headers or
+                hosts != [f'{host}:{port}'] and (hosts or self.request_version != 'HTTP/1.0')):
+            return self.fail(403, 'Request not supported.')
         if (self.command, self.path) not in [('GET', '/v1/models'), ('POST', '/v1/chat/completions')]:
             return self.fail(404, 'Not found.')
         with app.lock:
+            peer = self.client_address[0]
+            now = time.monotonic()
+            failures = self.server.failures
+            tries = [t for t in failures.get(peer, []) if t > now - 60]
+            if len(tries) >= 5:
+                return self.fail(429, 'Busy. Try again shortly.')
             if self.revoked():
+                if len(failures) >= 256 and peer not in failures:
+                    failures.pop(next(iter(failures)))
+                failures[peer] = tries + [now]
                 return self.fail(401, 'Check the pairing key.')
             if not app.slots.acquire(False):
                 return self.fail(429, 'Busy. Try again shortly.')
             base, model = app.server, app.model
             count = app.seen['requests'] if app.seen else 0
             app.seen = dict(time=int(time.time()), requests=count + 1)
+            # A temporary number per network peer, not a device fingerprint.
+            last = app.recent.pop(peer, None)
+            if len(app.recent) >= 16:
+                app.recent.pop(next(iter(app.recent)))
+            app.recent[peer] = dict(phone=last['phone'] if last else count + 1,
+                                    requests=last['requests'] + 1 if last else 1, time=app.seen['time'])
         try:
             if self.command == 'GET':
-                return self.reply(200, dict(object='list', data=[dict(id=model, object='model')]))
+                return self.reply(200, dict(object='list', data=[dict(id=alias(model), object='model')]))
             body = self.body()
             if body is not None:
                 self.chat(body, base, model)
@@ -441,21 +558,50 @@ class Gate(Handler):
 
 
 class Window(Handler):
+    def language(self):
+        return self.headers.get('Accept-Language', '')[:2].lower()
+
+    def known(self):
+        expected = f'phonent-{self.server.server_port}={self.app.cookie}'.encode()
+        return any(secrets.compare_digest(part.strip().encode(), expected)
+                   for value in self.headers.get_all('Cookie', []) for part in value.split(';'))
+
+    def refuse(self):
+        text = dict(
+            fr='Appuyez sur Entrée dans le terminal de Phonent et ouvrez l’adresse affichée. Chaque adresse ne fonctionne qu’une fois.',
+            ar='اضغط Enter في نافذة Phonent الطرفية وافتح العنوان الذي يظهر. يعمل كل عنوان مرة واحدة فقط.',
+            es='Pulsa Intro en el terminal de Phonent y abre la dirección que aparece. Cada dirección funciona una sola vez.').get(
+                self.language(), 'Press Enter in Phonent’s terminal and open the address it shows. Each address works only once.')
+        self.reply(403, f'<!doctype html><meta charset="utf-8"><title>Phonent</title><p dir="auto">{text}</p>',
+                   'text/html; charset=utf-8')
+
     def route(self):
         app, port = self.app, self.server.server_port
         host = self.headers.get('Host')
         if (host not in (f'{LOCAL}:{port}', f'localhost:{port}') or len(self.headers.get_all('Host')) != 1
                 or any(o != 'http://' + host for o in self.headers.get_all('Origin', []))):
             return self.fail(403, 'Open the local window.')
+        if self.command == 'GET' and self.path.startswith('/open?'):
+            if not app.admit(self.path[6:]):
+                return self.refuse()
+            self.nonce = secrets.token_urlsafe(24)
+            self.set_cookie = f'phonent-{port}={app.cookie}; HttpOnly; SameSite=Strict; Path=/'
+            # The page itself moves on, so the strict cookie is sent. The history keeps no secret.
+            return self.reply(200, f'<!doctype html><title>Phonent</title><script nonce="{self.nonce}">'
+                              f"sessionStorage.setItem('phonent.token','{app.token}');location.replace('/')</script>",
+                              'text/html; charset=utf-8')
         if self.command == 'GET' and self.path == '/':
+            if not self.known():
+                return self.refuse()
             try:
                 page = Path(__file__).with_name('ui.html').read_text(encoding='utf8')
             except FileNotFoundError:
                 page = ('<p>Phonent: restore ui.html. For home networks only. The phone connection is '
-                        'encrypted. Anyone with the code can use the model, not your files.</p><!-- __TOKEN__ -->')
-            return self.reply(200, page.replace('__TOKEN__', app.token), 'text/html; charset=utf-8')
-        if not self.authorized('X-Phonent', app.token):
-            return self.fail(403, 'Reload the local window.')
+                        'encrypted. Anyone with the code can use the model, not your files.</p>')
+            self.nonce = secrets.token_urlsafe(24)
+            return self.reply(200, page.replace('__NONCE__', self.nonce), 'text/html; charset=utf-8')
+        if not self.known() or not self.authorized('X-Phonent', app.token):
+            return self.fail(403, 'Open the local window again.')
         try:
             if self.command == 'GET':
                 if self.path == '/api/state':
@@ -476,19 +622,68 @@ class Window(Handler):
                     return self.chat(dict(messages=body.get('messages'), stream=True), base, model)
                 return self.reply(200, app.state(self.path[5:], body))
         except SharingError as error:
-            lang = self.headers.get('Accept-Language', '')[:2].lower()
-            return self.fail(400, error.translations.get(lang, str(error)))
+            return self.fail(400, error.translations.get(self.language(), str(error)))
         except ValueError as error:
             return self.fail(400, str(error))
         self.fail(404, 'Not found.')
 
 
-class PhoneServer(ThreadingHTTPServer):
+def taken(error):
+    # Windows can also refuse an exclusive port with WSAEACCES.
+    return getattr(error, 'errno', None) == errno.EADDRINUSE or getattr(error, 'winerror', None) == 10013
+
+
+class LimitedServer(ThreadingHTTPServer):
+    allow_reuse_address = os.name != 'nt'
+    allow_reuse_port = False
+
+    def server_bind(self):
+        # On Windows another program could otherwise listen on the same port.
+        if os.name == 'nt':
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+    def __init__(self, address, handler):
+        self.peers = {}
+        self.guard = threading.Lock()
+        super().__init__(address, handler)
+
+    def process_request(self, request, client_address):
+        # Reserve before starting a worker, including for the TLS handshake.
+        peer = client_address[0]
+        with self.guard:
+            if self.peers.get(peer, 0) >= 8 or sum(self.peers.values()) >= 24:
+                return self.shutdown_request(request)
+            self.peers[peer] = self.peers.get(peer, 0) + 1
+        try:
+            super().process_request(request, client_address)
+        except RuntimeError:  # No new thread.
+            self.release(peer)
+            raise
+
+    def release(self, peer):
+        with self.guard:
+            self.peers[peer] -= 1
+            if not self.peers[peer]:
+                del self.peers[peer]
+
+    def process_request_thread(self, request, client_address):
+        try:
+            self.worker(request, client_address)
+        finally:
+            self.release(client_address[0])
+
+    def worker(self, request, client_address):
+        super().process_request_thread(request, client_address)
+
+
+class PhoneServer(LimitedServer):
     def __init__(self, app, address):
+        self.failures = {}
         self.context, self.cert = phone_tls(app.path.parent / 'tls')
         super().__init__(address, Gate)
 
-    def process_request_thread(self, request, client_address):
+    def worker(self, request, client_address):
         # A silent peer must not stall accept() or take a model slot.
         try:
             request.settimeout(Gate.timeout)
@@ -496,12 +691,13 @@ class PhoneServer(ThreadingHTTPServer):
         except OSError:
             request.close()
             return
-        super().process_request_thread(request, client_address)
+        super().worker(request, client_address)
 
     def shutdown_request(self, request):
         # End close-delimited streams with close_notify without waiting for a reply.
         if isinstance(request, ssl.SSLSocket):
-            with suppress(OSError):
+            # ValueError: the deadline already cut the connection.
+            with suppress(OSError, ValueError):
                 request.setblocking(False)
                 request.unwrap()
         super().shutdown_request(request)
@@ -509,7 +705,7 @@ class PhoneServer(ThreadingHTTPServer):
 
 def serve(app, host, port, handler=Window):
     address = (host, port)
-    server = PhoneServer(app, address) if handler is Gate else ThreadingHTTPServer(address, handler)
+    server = PhoneServer(app, address) if handler is Gate else LimitedServer(address, handler)
     server.app = app
     threading.Thread(target=server.serve_forever, args=(.05,), daemon=True).start()
     return server
@@ -530,12 +726,22 @@ def main():
         app = App(args.config, args.port)
         window = serve(app, LOCAL, args.window_port)
     except (ValueError, OSError, OverflowError) as error:
-        parser.error(str(error))
+        parser.error(f'Port {args.window_port} is already in use. Close the other Phonent or choose another '
+                     '--window-port.' if taken(error) else str(error))
     try:
-        url = f'http://{LOCAL}:{window.server_port}/'
-        print('Phonent:', url, flush=True)
+        port = window.server_port
+        # Only this terminal shows the address. A command line would show it to other users.
+        print('Phonent:', app.invite(port), flush=True)
+        print('This address opens the control window once. Press Enter here for a new one.', flush=True)
         if not args.no_window:
-            desktop.open_window(url)
+            app.launcher = desktop.launcher(args.config, app.invite(port))
+            desktop.open_window(app.launcher.as_uri())
+        if sys.stdin and sys.stdin.isatty():
+            if hasattr(signal, 'SIGTTIN'):  # Started with &: don't stop for the keyboard.
+                signal.signal(signal.SIGTTIN, signal.SIG_IGN)
+            with suppress(OSError):
+                while sys.stdin.readline():
+                    print('Phonent:', app.invite(port), flush=True)
         while True:
             time.sleep(1)
     except KeyboardInterrupt:
@@ -543,6 +749,7 @@ def main():
     finally:
         window.shutdown()
         window.server_close()
+        app.forget_launcher()
         app.stop()
 
 

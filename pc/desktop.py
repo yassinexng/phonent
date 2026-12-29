@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import webbrowser
 
 
@@ -48,13 +49,36 @@ def restrict(path):
         win.windll.kernel32.LocalFree(descriptor)
 
 
+def owner(path):
+    import ctypes as win
+    security = win.windll.advapi32
+    size, defaulted = win.c_ulong(), win.c_int()
+    sid, text = win.c_void_p(), win.c_wchar_p()
+    security.GetFileSecurityW(str(path), 1, None, 0, win.byref(size))  # owner only
+    data = win.create_string_buffer(size.value)
+    if not (security.GetFileSecurityW(str(path), 1, data, size, win.byref(size))
+            and security.GetSecurityDescriptorOwner(data, win.byref(sid), win.byref(defaulted))
+            and security.ConvertSidToStringSidW(sid, win.byref(text))):
+        raise win.WinError()
+    try:
+        return text.value
+    finally:
+        win.windll.kernel32.LocalFree(win.cast(text, win.c_void_p))
+
+
 def private_folder(folder, files=()):
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     if os.name == 'nt':
+        if not hasattr(folder, 'is_junction'):
+            raise OSError('Phonent needs Python 3.12 or newer on Windows.')
         for path in (folder, *(folder / f for f in files)):
-            if path.is_symlink() or (hasattr(path, 'is_junction') and path.is_junction()):
+            if path.is_symlink() or path.is_junction():
                 raise OSError('Choose a config folder without links.')
             if path.exists():
+                # Its owner could undo the restriction. Windows gives what an administrator
+                # creates to the Administrators group, which can read everything anyway.
+                if owner(path) not in (user_sid(), 'S-1-5-32-544'):
+                    raise OSError('Choose a config folder that belongs to your account.')
                 restrict(path)
     else:
         folder.chmod(0o700)
@@ -76,7 +100,28 @@ def browsers():
                 yield Path(path)
 
 
+def launcher(folder, url):
+    """A private page that leads to the address, so no command line shows its secret."""
+    # Browsers installed as snaps cannot read hidden folders.
+    folder = Path.home() if Path('/snap').is_dir() else folder
+    with tempfile.NamedTemporaryFile('w', dir=folder, prefix='Phonent-', suffix='.html',
+                                     encoding='utf-8', delete=False) as page:
+        page.write('<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
+                   f'<title>Phonent</title><meta http-equiv="refresh" content="0;url={url}">')
+    return Path(page.name).absolute()
+
+
+def system_libraries():
+    # The one-file program looks for libraries in its own folder first. A browser must not.
+    if getattr(sys, 'frozen', False):
+        original = os.environ.pop('LD_LIBRARY_PATH_ORIG', None)
+        os.environ.pop('LD_LIBRARY_PATH', None)
+        if original:
+            os.environ['LD_LIBRARY_PATH'] = original
+
+
 def open_window(url):
+    system_libraries()
     for path in browsers():
         if path.is_file():
             try:

@@ -9,6 +9,7 @@ object Computer {
     const val warning = "Your messages are encrypted as they travel to that computer over your home network. Only connect to a computer you trust, because its owner can read them."
     const val unavailable = "The computer can't be reached. Check that both are on the same network, sharing is on, and the computer's firewall lets Phonent in."
     const val changed = "This computer's certificate is not the one you connected to. Scan its code again if you trust it."
+    const val replaced = "The code on your computer was replaced. Scan the new one to connect again."
     const val outdated = "This connection is from an older version without encryption. Scan the code on your computer again."
     class ScanAgain(message: String) : IOException(message)
 

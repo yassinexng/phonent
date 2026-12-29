@@ -278,7 +278,7 @@ object Screens {
         )
         group(
             item(R.drawable.i_settings, "Settings") { m.open { Settings.page(m) } },
-            item(R.drawable.i_search, "Web search", Web.mode(m).label) { sheet("Web search", "Only the search words leave your phone.", *Web.Mode.entries.map { w -> (if (w == Web.mode(m)) "✓  " else "") + w.about to { Web.mode(m, w); m.refresh() } }.toTypedArray()) },
+            item(R.drawable.i_search, "Web search", Web.mode(m).label) { sheet("Web search", Settings.SEARCH, *Web.Mode.entries.map { w -> (if (w == Web.mode(m)) "✓  " else "") + w.about to { Web.mode(m, w); m.refresh() } }.toTypedArray()) },
             item(R.drawable.i_chat, "WhatsApp sending", if (Sender.ready) "On" else "Off") { m.go(Sender.settings()) },
             item(R.drawable.i_info, "Show the guide again") { Look.prefs(m).edit().remove("welcomed").remove("seen").apply(); m.recreate() },
         )

@@ -366,17 +366,13 @@ object Mcp {
 
     private fun throwIfError(obj: JSONObject) {
         if (obj.isNull("error")) return
-        val errObj = obj.optJSONObject("error")
-        var message = errObj?.optString("message")?.trim().orEmpty()
-        if (message.isEmpty()) message = obj.optString("error").trim()
-        message = message.replace('\n', ' ').replace('\r', ' ').trim()
-        throw IOException(message.ifBlank { "Server reported an error" }.take(300))
+        throw IOException("Server reported an error")
     }
 
     // ---- HTTP ----
 
     private fun rawPost(server: Server, session: SessionState, body: ByteArray, wantedId: Long?): Raw {
-        var current = checkedUrl(server.url)
+        var current = Api.serverUrl(server.url.trim(), query = true)
         var redirects = 0
         while (true) {
             val conn = current.openConnection() as? HttpURLConnection
@@ -417,7 +413,7 @@ object Mcp {
                     } catch (e: MalformedURLException) {
                         throw IOException("Server redirect address is not valid")
                     }
-                    checkedUrl(next.toString())
+                    Api.serverUrl(next.toString(), query = true)
                     if (!next.protocol.equals(current.protocol, true) ||
                         !next.host.equals(current.host, true) ||
                         effectivePort(next) != effectivePort(current)
@@ -456,43 +452,6 @@ object Mcp {
     private fun effectivePort(url: URL): Int {
         if (url.port != -1) return url.port
         return if (url.protocol.equals("https", true)) 443 else 80
-    }
-
-    private fun checkedUrl(rawUrl: String): URL {
-        val trimmed = rawUrl.trim()
-        if (trimmed.isEmpty()) throw IOException("Server URL is blank")
-        val url = try {
-            URL(trimmed)
-        } catch (e: MalformedURLException) {
-            throw IOException("Server URL is not valid")
-        }
-        val host = url.host?.trim()?.trimEnd('.')?.lowercase().orEmpty()
-        if (host.isEmpty()) throw IOException("Server URL is not valid")
-        when (url.protocol.lowercase()) {
-            "https" -> return url
-            "http" -> {
-                if (!isAllowedHttpHost(host)) {
-                    throw IOException("Server URL must use HTTPS")
-                }
-                return url
-            }
-            else -> throw IOException("Server URL is not valid")
-        }
-    }
-
-    private fun isAllowedHttpHost(host: String): Boolean {
-        if (host == "localhost" || host.endsWith(".local")) return true
-        val parts = host.split(".")
-        if (parts.size != 4) return false
-        val nums = IntArray(4)
-        for (i in parts.indices) {
-            val n = parts[i].toIntOrNull() ?: return false
-            if (n !in 0..255) return false
-            nums[i] = n
-        }
-        return nums[0] == 10 ||
-            (nums[0] == 192 && nums[1] == 168) ||
-            (nums[0] == 172 && nums[1] in 16..31)
     }
 
     /** Reads events only until the wanted reply, since a server may keep the stream open. */
