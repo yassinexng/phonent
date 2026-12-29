@@ -14,17 +14,24 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
 import java.time.LocalDate
 import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLContext
+import javax.net.ssl.X509TrustManager
 
 /** Connection settings; prices are dollars per million tokens and zero limits are unlimited. */
 class ApiConfig(
     val base: String, val model: String, val key: String,
-    val priceIn: Double, val priceOut: Double, val dayLimit: Double, val monthLimit: Double
+    val priceIn: Double, val priceOut: Double, val dayLimit: Double, val monthLimit: Double,
+    val cert: String = ""
 ) {
     /** Whether a server address and model have been configured. */
     val ready: Boolean get() = base.isNotBlank() && model.isNotBlank()
@@ -78,8 +85,46 @@ object Api {
         return url
     }
 
+    private class PinMismatch : CertificateException()
+
+    private class Pin(cert: String) : X509TrustManager {
+        private val expected = cert.toByteArray(StandardCharsets.US_ASCII)
+
+        fun matches(leaf: X509Certificate): Boolean {
+            val digest = MessageDigest.getInstance("SHA-256").digest(leaf.encoded)
+            val actual = java.util.Base64.getUrlEncoder().withoutPadding().encode(digest)
+            return MessageDigest.isEqual(expected, actual)
+        }
+
+        override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
+            if (chain.isEmpty() || !matches(chain[0])) throw PinMismatch()
+        }
+
+        override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {
+            throw CertificateException()
+        }
+
+        override fun getAcceptedIssuers() = emptyArray<X509Certificate>()
+    }
+
     private fun connect(config: ApiConfig, path: String, post: Boolean): HttpURLConnection {
-        val connection = endpoint(config, path).openConnection() as HttpURLConnection
+        val url = endpoint(config, path)
+        val base = url.toExternalForm().removeSuffix(path)
+        if (Computer.legacy(base)) throw Computer.ScanAgain(Computer.outdated)
+        val connection = url.openConnection() as HttpURLConnection
+        // Without a scanned fingerprint this is a server the person added; the system then checks its certificate as usual.
+        if (Computer.accepts(base) && config.cert.isNotEmpty()) {
+            val pin = Pin(config.cert)
+            val context = SSLContext.getInstance("TLS").apply { init(null, arrayOf(pin), null) }
+            connection as HttpsURLConnection
+            connection.useCaches = false
+            connection.sslSocketFactory = context.socketFactory
+            // The scanned certificate identifies the computer, not its name on the network.
+            connection.setHostnameVerifier { _, session ->
+                val leaf = session.peerCertificates.firstOrNull() as? X509Certificate
+                leaf != null && pin.matches(leaf)
+            }
+        }
         connection.instanceFollowRedirects = false
         connection.connectTimeout = 20_000
         connection.readTimeout = 90_000
@@ -131,7 +176,7 @@ object Api {
             ?.takeIf { it.isFinite() && it >= 0 } ?: 0.0
         ApiConfig(p.getString("base", "") ?: "", p.getString("model", "") ?: "",
             decrypt(p.getString("key", "") ?: ""), number("priceIn"), number("priceOut"),
-            number("dayLimit"), number("monthLimit"))
+            number("dayLimit"), number("monthLimit"), p.getString("cert", "").orEmpty())
     } catch (_: Exception) { throw IOException("Could not load server settings.") }
 
     /** Saves settings with the API key encrypted by AndroidKeyStore. */
@@ -141,8 +186,10 @@ object Api {
             if (values.any { !it.isFinite() || it < 0 })
                 throw IOException("Prices and limits must be nonnegative numbers.")
             val encrypted = encrypt(config.key)
+            val base = normalized(config.base)
             val ok = c.getSharedPreferences("api", Context.MODE_PRIVATE).edit()
-                .putString("base", normalized(config.base)).putString("model", config.model.trim())
+                .putString("base", base).putString("model", config.model.trim())
+                .putString("cert", if (Computer.accepts(base)) config.cert else "")
                 .putString("key", encrypted).putString("priceIn", config.priceIn.toString())
                 .putString("priceOut", config.priceOut.toString())
                 .putString("dayLimit", config.dayLimit.toString())
@@ -192,6 +239,14 @@ object Api {
         return ClientError(message + if (detail.isEmpty()) "" else " $detail")
     }
 
+    private fun failure(e: Exception, unreadable: String): IOException {
+        if (e is ClientError || e is Computer.ScanAgain) return e as IOException
+        if (generateSequence<Throwable>(e) { it.cause }.any { it is PinMismatch })
+            return Computer.ScanAgain(Computer.changed)
+        return if (e is IOException) IOException("Could not reach the server. Check your network and server address.", e)
+        else IOException(unreadable, e)
+    }
+
     /** Lists model IDs advertised by the server. */
     fun models(config: ApiConfig): List<String> {
         var connection: HttpURLConnection? = null
@@ -205,10 +260,7 @@ object Api {
             return (0 until data.length()).mapNotNull {
                 data.optJSONObject(it)?.optString("id")?.takeIf { id -> id.isNotBlank() }
             }.distinct().sorted()
-        } catch (e: IOException) {
-            if (e is ClientError) throw e
-            throw IOException("Could not reach the server. Check your network and server address.")
-        } catch (_: Exception) { throw IOException("Could not read the server's model list.") }
+        } catch (e: Exception) { throw failure(e, "Could not read the server's model list.") }
         finally { connection?.disconnect() }
     }
 
@@ -308,13 +360,8 @@ object Api {
                     conn.disconnect()
                 }
             }
-        } catch (e: IOException) {
-            if (!state.cancelled) {
-                if (e is ClientError) throw e
-                throw IOException("Could not reach the server. Check your network and server address.")
-            }
-        } catch (_: Exception) {
-            if (!state.cancelled) throw IOException("Could not read the server's response.")
+        } catch (e: Exception) {
+            if (!state.cancelled) throw failure(e, "Could not read the server's response.")
         } finally {
             synchronized(lock) { if (running === state) running = null }
         }

@@ -418,7 +418,7 @@ class Brain private constructor(private val c: Context) {
         Usage.blocked(c, api)?.let { throw java.io.IOException(it) }
         val a = try { Api.stream(api, talk, tools, heat, 4000, progress) { ui.thinking(it) } }
         catch (e: java.io.IOException) {
-            if (Computer.accepts(api.base)) throw ComputerOffline()
+            if (e !is Computer.ScanAgain && Computer.accepts(api.base)) throw ComputerOffline()
             throw e
         }
         Usage.add(c, chatId, a.tokensIn, a.tokensOut, Usage.cost(api, a.tokensIn, a.tokensOut))

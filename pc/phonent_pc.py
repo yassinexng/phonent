@@ -1,5 +1,7 @@
 """Phonent's local control window and optional home-network model gateway."""
 import argparse
+import base64
+import hashlib
 import http.client as http
 import ipaddress
 import json
@@ -9,11 +11,13 @@ import re
 import secrets
 import select
 import socket
+import ssl
 import tempfile
 import threading
 import time
 import webbrowser
 from contextlib import closing, suppress
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlencode, quote, urlsplit
 
@@ -101,6 +105,71 @@ def discover(custom):
     return [results[b] for b in sources if b in results]
 
 
+class SharingError(ValueError):
+    def __init__(self, en, fr, ar, es):
+        super().__init__(en)
+        self.translations = dict(fr=fr, ar=ar, es=es)
+
+
+def phone_tls(folder):
+    try:
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+    except ImportError:
+        raise SharingError(
+            'Sharing needs cryptography. Install it with python3 -m pip install cryptography.',
+            'Le partage nécessite cryptography. Installez-le avec python3 -m pip install cryptography.',
+            'تتطلب المشاركة حزمة cryptography. ثبّتها بالأمر python3 -m pip install cryptography.',
+            'Para compartir necesitas cryptography. Instálalo con python3 -m pip install cryptography.')
+
+    cert, key, checksum = folder / 'cert.pem', folder / 'key.pem', folder / 'sha256'
+    if not folder.exists():
+        try:
+            private_key = ec.generate_private_key(ec.SECP256R1())
+            name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, 'Phonent')])
+            now = datetime.now(timezone.utc)
+            certificate = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
+                           .public_key(private_key.public_key()).serial_number(x509.random_serial_number())
+                           .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=10950))
+                           .sign(private_key, hashes.SHA256()))
+            pem = certificate.public_bytes(serialization.Encoding.PEM)
+            secret = private_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                               serialization.NoEncryption())
+            # Publish the whole identity together, never one half at a time.
+            with tempfile.TemporaryDirectory(dir=folder.parent) as temp:
+                for path, data in ((cert, pem), (key, secret), (checksum, hashlib.sha256(pem + secret).digest())):
+                    target = Path(temp) / path.name
+                    target.write_bytes(data)
+                    target.chmod(0o600)
+                Path(temp).rename(folder)
+        except (OSError, ValueError):
+            raise SharingError(
+                'Cannot create the sharing certificate. Check config folder permissions.',
+                'Impossible de créer le certificat de partage. Vérifiez les droits du dossier de configuration.',
+                'تعذّر إنشاء شهادة المشاركة. تحقّق من أذونات مجلد الإعدادات.',
+                'No se pudo crear el certificado para compartir. Revisa los permisos de la carpeta de configuración.')
+
+    try:
+        for path in (cert, key, checksum):
+            path.chmod(0o600)
+        pem = cert.read_bytes()
+        # OpenSSL can load a damaged signature if the public key still matches.
+        if hashlib.sha256(pem + key.read_bytes()).digest() != checksum.read_bytes():
+            raise ValueError
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        context.load_cert_chain(cert, key, password=b'')
+        der = ssl.PEM_cert_to_DER_cert(pem.decode('ascii'))
+    except (OSError, ValueError):
+        raise SharingError(
+            'Cannot load the sharing certificate and key. Restore the tls folder from backup.',
+            'Impossible de charger le certificat et la clé de partage. Restaurez le dossier tls sauvegardé.',
+            'تعذّر تحميل شهادة المشاركة ومفتاحها. استعد مجلد tls من النسخة الاحتياطية.',
+            'No se pudieron cargar el certificado y la clave. Restaura la carpeta tls desde una copia de seguridad.')
+    return context, base64.urlsafe_b64encode(hashlib.sha256(der).digest()).rstrip(b'=').decode('ascii')
+
+
 class App:
     def __init__(self, config, port=8765):
         self.port = port
@@ -138,13 +207,13 @@ class App:
 
     def link(self):
         if self.gate:
-            params = dict(address=self.address(), key=self.key, model=self.model)
+            params = dict(address=self.address(), key=self.key, model=self.model, cert=self.gate.cert)
             return 'phonent://connect?' + urlencode(params, quote_via=quote)
 
     def address(self):
         if self.host:
             port = self.gate.server_port if self.gate else self.port
-            return f'http://{self.host}:{port}/v1'
+            return f'https://{self.host}:{port}/v1'
 
     def state(self, action='state', body=None):
         with self.lock:
@@ -238,12 +307,14 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with closing(upstream(base, body)) as conn:
                 sock = conn.sock
+                # No more client reads: check decrypted bytes before streaming writes begin.
+                pending = isinstance(self.connection, ssl.SSLSocket) and self.connection.pending()
 
                 # Interrupt even a blocked getresponse() while the model is thinking.
                 def watch():
                     with suppress(OSError, ValueError):
                         while not done.wait(.05):
-                            if self.revoked() or select.select([self.connection], [], [], 0)[0]:
+                            if pending or self.revoked() or select.select([self.connection], [], [], 0)[0]:
                                 sock.shutdown(socket.SHUT_RDWR)
                                 break
 
@@ -276,6 +347,14 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class Gate(Handler):
+    # Limit read-ahead so a full-size TLS record leaves bytes visible to pending().
+    rbufsize = 8192
+
+    def handle(self):
+        # A client rejecting our certificate can disconnect before the first line.
+        with suppress(ConnectionError, ssl.SSLError):
+            super().handle()
+
     def send_error(self, code, *args):
         self.fail(404 if code == 501 else code, 'Request not supported.')
 
@@ -312,7 +391,7 @@ class Window(Handler):
             try:
                 page = Path(__file__).with_name('ui.html').read_text(encoding='utf8')
             except FileNotFoundError:
-                page = ('<p>Phonent: restore ui.html. For home networks only. The connection is not '
+                page = ('<p>Phonent: restore ui.html. For home networks only. The phone connection is '
                         'encrypted. Anyone with the code can use the model, not your files.</p><!-- __TOKEN__ -->')
             return self.reply(200, page.replace('__TOKEN__', app.token), 'text/html; charset=utf-8')
         if not self.authorized('X-Phonent', app.token):
@@ -336,13 +415,41 @@ class Window(Handler):
                         base, model = app.server, app.model
                     return self.chat(dict(messages=body.get('messages'), stream=True), base, model)
                 return self.reply(200, app.state(self.path[5:], body))
+        except SharingError as error:
+            lang = self.headers.get('Accept-Language', '')[:2].lower()
+            return self.fail(400, error.translations.get(lang, str(error)))
         except ValueError as error:
             return self.fail(400, str(error))
         self.fail(404, 'Not found.')
 
 
+class PhoneServer(ThreadingHTTPServer):
+    def __init__(self, app, address):
+        self.context, self.cert = phone_tls(app.path.parent / 'tls')
+        super().__init__(address, Gate)
+
+    def process_request_thread(self, request, client_address):
+        # A silent peer must not stall accept() or take a model slot.
+        try:
+            request.settimeout(Gate.timeout)
+            request = self.context.wrap_socket(request, server_side=True)
+        except OSError:
+            request.close()
+            return
+        super().process_request_thread(request, client_address)
+
+    def shutdown_request(self, request):
+        # End close-delimited streams with close_notify without waiting for a reply.
+        if isinstance(request, ssl.SSLSocket):
+            with suppress(OSError):
+                request.setblocking(False)
+                request.unwrap()
+        super().shutdown_request(request)
+
+
 def serve(app, host, port, handler=Window):
-    server = ThreadingHTTPServer((host, port), handler)
+    address = (host, port)
+    server = PhoneServer(app, address) if handler is Gate else ThreadingHTTPServer(address, handler)
     server.app = app
     threading.Thread(target=server.serve_forever, args=(.05,), daemon=True).start()
     return server

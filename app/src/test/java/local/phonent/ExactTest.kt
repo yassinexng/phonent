@@ -195,4 +195,15 @@ class ExactTest {
             "hours between 25:00 and 12:00", "1,5 + 1", "1.2.3 + 4", "2+", "2 (3)", "(1+2", "5", ""
         )) assertNull(s, Exact.answer(s, now, Locale.US))
     }
+
+    /** The model once answered 33 for the first of these. */
+    @Test fun daysUntilADate() {
+        val now = java.time.LocalDateTime.of(2026, 12, 29, 12, 0)
+        for ((q, days) in listOf("How many days until 1 March 2027?" to 62, "how many days left until March 1, 2027" to 62, "How many days until 1 March?" to 62,
+            "How many days until Christmas?" to 361, "Combien de jours avant le 1 mars 2027 ?" to 62, "Combien de jours reste-t-il avant Noël ?" to 361,
+            "¿Cuántos días faltan para el 1 de marzo de 2027?" to 62, "كم يوم باقي على 1 مارس 2027؟" to 62))
+            assertEquals(q, days.toString(), Exact.answer(q, now, Locale.ENGLISH)?.text?.substringAfter(": "))
+        for (q in listOf("How many days until my exam?", "How many days until 1 March 2020?", "How many days until 1 March and 3 April?", "Remind me how many days until 1 March"))
+            assertEquals(q, null, Exact.answer(q, now, Locale.ENGLISH))
+    }
 }

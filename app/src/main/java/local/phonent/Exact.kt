@@ -239,6 +239,16 @@ object Exact {
             return LocalDate.of(match[3].toIntOrNull() ?: today.year, month, match[if (first == null) 2 else 1].toInt())
         }
 
+        /** The next Christmas or New Year's Day. */
+        private fun feast(name: String, today: LocalDate): LocalDate? {
+            val day = when (name) {
+                "christmas", "christmas day", "noël", "noel", "navidad", "عيد الميلاد" -> LocalDate.of(today.year, 12, 25)
+                "new year", "new year's day", "nouvel an", "año nuevo", "رأس السنة" -> LocalDate.of(today.year, 1, 1)
+                else -> return null
+            }
+            return if (day < today) day.plusYears(1) else day
+        }
+
         private fun calendar(s: String, today: LocalDate): Result? {
             val join = "(?:(?:and|to|et|y|إلى) |و ?)"
             s.parts("(?:how many |combien de |cuántos |كم )?(?:days between|days from|jours entre|días (?:hay )?entre|يوم بين|الأيام بين) (.+?) $join(.+)")?.let {
@@ -246,6 +256,11 @@ object Exact {
                 val b = date(it[2], today) ?: return null
                 val days = kotlin.math.abs(ChronoUnit.DAYS.between(a, b))
                 return result("|$b − $a|", days.toBigDecimal(), label = words("Days", "Jours", "الأيام", "Días"))
+            }
+            s.parts("(?:how many days (?:are there |are left |left |is it )?(?:until|till|to|before)|days until|(?:il reste )?(?:dans )?combien de jours (?:reste-t-il |il reste |y a-t-il )?(?:avant|jusqu'au|jusqu'à|d'ici)(?: le| la)?|(?:cuántos días )(?:faltan |quedan |hay )?(?:para|hasta)(?: el| la)?|كم يوما? (?:باقي |متبقي |تبقى |بقي )?(?:على|حتى|إلى)) (.+)")?.let {
+                val day = feast(it[1], today) ?: date(it[1], today)?.let { d -> if (d < today && !it[1].contains(Regex("[0-9]{4}"))) d.plusYears(1) else d } ?: return null
+                if (day < today) return null
+                return result("$day − $today", ChronoUnit.DAYS.between(today, day).toBigDecimal(), label = words("Days", "Jours", "الأيام", "Días"))
             }
             s.parts("(?:weekday of|what day(?: of the week)? (?:is|was|will be)|quel jour (?:est|était|sera)(?: le)?|qué día (?:es|fue|será)(?: el)?|ما يوم|أي يوم يوافق|في أي يوم) (.+)")?.let {
                 val day = date(it[1], today) ?: return null

@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import http.client
 from http.server import BaseHTTPRequestHandler
 import json
@@ -5,10 +7,12 @@ import os
 from pathlib import Path
 import re
 import socket
+import ssl
 import tempfile
 import threading
 import unittest
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 from xml.etree import ElementTree
 
 from pc import phonent_pc as pc, qr
@@ -17,6 +21,23 @@ MODEL = 'small & fast/1'
 CHAT = '/v1/chat/completions'
 FIRST = b'data: {"choices":[]}\n\n'
 LAST = b'data: [DONE]\n\n'
+
+
+class Pinned(http.client.HTTPSConnection):
+    def __init__(self, server, pin):
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+        super().__init__(pc.LOCAL, server.server_port, timeout=1.5, context=context)
+        self.pin = pin
+
+    def connect(self):
+        super().connect()
+        self.sock.suppress_ragged_eofs = False
+        der = self.sock.getpeercert(binary_form=True)
+        if base64.urlsafe_b64encode(hashlib.sha256(der).digest()) != (self.pin + '=').encode():
+            self.close()
+            raise ssl.SSLCertVerificationError('Wrong certificate')
 
 
 class Fake(BaseHTTPRequestHandler):
@@ -68,7 +89,10 @@ class Program(unittest.TestCase):
         self.auth = {'Authorization': 'Bearer ' + self.app.key}
 
     def request(self, server, path, headers, body=None, status=200, stream=False):
-        conn = http.client.HTTPConnection(pc.LOCAL, server.server_port, timeout=1.5)
+        if server is self.window:
+            conn = http.client.HTTPConnection(pc.LOCAL, server.server_port, timeout=1.5)
+        else:
+            conn = Pinned(server, self.pin)
         self.addCleanup(conn.close)
         data = json.dumps(body) if body is not None else None
         conn.request('GET' if body is None else 'POST', path, data, headers)
@@ -80,14 +104,19 @@ class Program(unittest.TestCase):
     def api(self, action, body=None, status=200):
         return json.loads(self.request(self.window, '/api/' + action, self.token, body, status))
 
-    def start(self):
+    def choose(self):
         with patch.dict(pc.SERVERS, clear=True):
             self.api('custom', {'base': self.base})
         self.api('choose', dict(server=self.base, model=MODEL))
         self.api('address', dict(address=pc.LOCAL))
+
+    def start(self):
+        self.choose()
         state = self.api('share', dict(on=True))
         self.assertTrue(state['sharing'])
         self.gate = self.app.gate
+        self.pin = parse_qs(urlsplit(state['link']).query)['cert'][0]
+        self.assertRegex(self.pin, r'^[A-Za-z0-9_-]{43}\Z')
         return state
 
     def test_window(self):
@@ -105,6 +134,10 @@ class Program(unittest.TestCase):
 
     def test_gate(self):
         state = self.start()
+        self.assertEqual(state['address'], f'https://127.0.0.1:{self.gate.server_port}/v1')
+        self.assertTrue(state['link'].startswith('phonent://connect?'))
+        self.assertTrue(parse_qs(urlsplit(state['link']).query) == dict(
+            address=[state['address']], key=[self.app.key], model=[MODEL], cert=[self.pin]))
         self.assertTrue('model=small%20%26%20fast%2F1' in state['link'])
         image = self.request(self.window, '/api/qr', self.token)
         self.assertTrue(decode(image) == state['link'])
@@ -118,19 +151,83 @@ class Program(unittest.TestCase):
         self.assertEqual(self.api('state')['seen']['requests'], 1)
         self.request(self.gate, CHAT, dict(self.auth, **{'Content-Length': str(pc.LIMIT+1)}), {}, 413)
 
+    def test_wrong_pin_sends_nothing(self):
+        self.start()
+        finished = threading.Event()
+        process = pc.PhoneServer.process_request_thread
+
+        def observe(server, request, address):
+            process(server, request, address)
+            finished.set()
+
+        conn = Pinned(self.gate, 'A' * 43)
+        self.addCleanup(conn.close)
+        with patch.object(pc.PhoneServer, 'process_request_thread', observe), \
+                patch.object(pc.Gate, 'parse_request', return_value=False) as parse:
+            with self.assertRaises(ssl.SSLCertVerificationError):
+                conn.request('POST', CHAT, '{}', self.auth)
+            self.assertTrue(finished.wait(1))
+            parse.assert_not_called()
+        self.assertIsNone(self.app.seen)
+
+    def test_plain_http_refused(self):
+        self.start()
+        with socket.create_connection(self.gate.server_address, timeout=1) as sock:
+            sock.sendall(b'GET /v1/models HTTP/1.0\r\n\r\n')
+            try:
+                self.assertEqual(sock.recv(1), b'')
+            except ConnectionResetError:
+                pass
+        self.request(self.gate, '/v1/models', self.auth)
+
+    def test_silent_handshake(self):
+        self.start()
+        with socket.create_connection(self.gate.server_address, timeout=1):
+            self.request(self.gate, '/v1/models', self.auth)
+
+    def test_missing_cryptography(self):
+        with patch.dict('sys.modules', cryptography=None):
+            self.choose()
+            error = self.api('share', {'on': True}, 400)['error']
+            self.assertIn('pip install cryptography', error)
+            self.assertFalse(self.api('state')['sharing'])
+
+    def test_damaged_identity(self):
+        self.start()
+        self.app.stop()
+        folder = self.app.path.parent / 'tls'
+        cert, key = folder / 'cert.pem', folder / 'key.pem'
+        if os.name == 'posix':
+            for path in (cert, key):
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        original = cert.read_bytes()
+        cert.write_bytes(b'damaged')
+        self.assertIn('certificate', self.api('share', {'on': True}, 400)['error'])
+        self.assertTrue(cert.read_bytes() == b'damaged')
+        cert.write_bytes(original)
+        key.unlink()
+        self.assertIn('certificate', self.api('share', {'on': True}, 400)['error'])
+        self.assertFalse(key.exists())
+
     def test_rotation_and_stop(self):
         self.start()
         state = self.api('key', {})
+        self.assertEqual(parse_qs(urlsplit(state['link']).query)['cert'], [self.pin])
         self.request(self.gate, '/v1/models', self.auth, status=401)
         self.request(self.gate, '/v1/models', {'Authorization': 'Bearer ' + state['key']})
         self.assertFalse(self.api('share', {'on': False})['sharing'])
         with self.assertRaises(OSError):
             socket.create_connection(self.gate.server_address, timeout=.5).close()
-        restart = pc.App(self.app.path.parent)
+        restart = pc.App(self.app.path.parent, 0)
+        self.addCleanup(restart.stop)
         self.assertIsNone(restart.gate)
         self.assertTrue(restart.key == state['key'] and len(restart.key) == 32)
         if os.name == 'posix':
             self.assertEqual(restart.path.stat().st_mode & 0o777, 0o600)
+        restart.host, restart.model, restart.server = pc.LOCAL, MODEL, self.base
+        link = restart.state('share', {'on': True})['link']
+        self.assertEqual(parse_qs(urlsplit(link).query)['cert'], [self.pin])
+        self.request(restart.gate, '/v1/models', {'Authorization': 'Bearer ' + state['key']})
 
     def test_stream(self):
         self.start()
@@ -153,6 +250,26 @@ class Program(unittest.TestCase):
         self.assertTrue(self.closed.wait(1))
         for stream in streams[1:]:
             stream.close()
+
+    def test_tls_buffered_data_interrupts_model(self):
+        self.start()
+        self.wait_close = True
+        conn = Pinned(self.gate, self.pin)
+        self.addCleanup(conn.close)
+        # One TLS record larger than the HTTP reader buffer leaves data invisible to select().
+        request = (f'POST {CHAT} HTTP/1.0\r\nAuthorization: Bearer {self.app.key}\r\n'
+                   'Content-Length: 2\r\n\r\n{}').encode()
+        conn.send(request + b'x' * 12000)
+        self.assertTrue(self.closed.wait(1))
+
+    def test_stop_active_stream(self):
+        self.start()
+        self.wait_close = True
+        stream = self.request(self.gate, CHAT, self.auth, dict(stream=True), stream=True)
+        self.assertEqual(stream.read(len(FIRST)), FIRST)
+        self.api('share', {'on': False})
+        self.assertTrue(self.closed.wait(1))
+        self.assertEqual(stream.read(), b'')
 
 
 def decode(image):

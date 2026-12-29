@@ -51,7 +51,9 @@ object Settings {
             list.addView(text(step), size(-1, top = 16))
         }
         list.addView(text("Anyone with the code can use the model but can't access your files.", 16f, look.soft), size(-1, top = 16))
-        if (Options.useApi(m) && Computer.accepts(Api.load(m).base)) {
+        val base = Api.load(m).base
+        if (Computer.legacy(base)) list.addView(text(Computer.outdated), size(-1, top = 16))
+        if (Options.useApi(m) && (Computer.accepts(base) || Computer.legacy(base))) {
             list.addView(button("Use this phone's model", true) {
                 Options.useApi(m, false); m.brain.switched(); m.goBack()
             }, size(-1, top = 24))
@@ -187,7 +189,13 @@ object Settings {
         val pout = entry(form, "Price per million output tokens ($)", show(a.priceOut), "0", number)
         val day = entry(form, "Daily spending limit ($)", show(a.dayLimit), "No limit", number)
         val month = entry(form, "Monthly spending limit ($)", show(a.monthLimit), "No limit", number)
-        fun read() = ApiConfig(base.text.toString(), model.text.toString(), key.text.toString().trim(), pin.text.toString().toDoubleOrNull() ?: 0.0, pout.text.toString().toDoubleOrNull() ?: 0.0, day.text.toString().toDoubleOrNull() ?: 0.0, month.text.toString().toDoubleOrNull() ?: 0.0)
+        fun read(): ApiConfig {
+            val address = base.text.toString()
+            return ApiConfig(address, model.text.toString(), key.text.toString().trim(),
+                pin.text.toString().toDoubleOrNull() ?: 0.0, pout.text.toString().toDoubleOrNull() ?: 0.0,
+                day.text.toString().toDoubleOrNull() ?: 0.0, month.text.toString().toDoubleOrNull() ?: 0.0,
+                if (address == a.base) a.cert else "")
+        }
         form.addView(button("Test and choose a model") {
             val c = read(); m.hideKeyboard(); m.toast("Connecting…")
             work.execute {

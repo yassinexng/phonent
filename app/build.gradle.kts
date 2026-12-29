@@ -30,7 +30,8 @@ android {
     lint { checkReleaseBuilds = false }
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        unitTests.all { it.maxParallelForks = 2 }
+        // The test phone's TLS reads the address of its connection.
+        unitTests.all { it.maxParallelForks = 2; it.jvmArgs("--add-opens=java.base/java.net=ALL-UNNAMED") }
     }
 }
 

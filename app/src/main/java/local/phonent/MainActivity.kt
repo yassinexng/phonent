@@ -137,7 +137,12 @@ class MainActivity : Activity(), Brain.Listener {
     private fun receive(i: Intent) {
         if (i.action == Intent.ACTION_VIEW) {
             i.action = null
-            val offer = i.data?.let(Computer::read) ?: return
+            val uri = i.data ?: return
+            if (Computer.legacyLink(uri)) {
+                ui.sheet("Not connected", Computer.outdated, "Got it" to {})
+                return
+            }
+            val offer = Computer.read(uri) ?: return
             ui.sheet("Connect to this computer?", Computer.warning,
                 "Connect" to { connect(offer) }, "Not now" to {},
                 extra = ui.column(ui.plain(offer.address), ui.plain(offer.model)))
@@ -166,13 +171,18 @@ class MainActivity : Activity(), Brain.Listener {
         kotlin.concurrent.thread {
             val result = runCatching {
                 val old = Api.load(this)
-                val config = ApiConfig(offer.address, offer.model, offer.key, old.priceIn, old.priceOut, old.dayLimit, old.monthLimit)
+                val config = ApiConfig(offer.address, offer.model, offer.key, old.priceIn, old.priceOut, old.dayLimit, old.monthLimit, offer.cert)
                 check(offer.model in Api.models(config))
                 Api.save(this, config)
                 Options.useApi(this, true)
             }
             runOnUiThread {
-                if (result.isFailure) { if (!isDestroyed) ui.sheet("Not connected", Computer.unavailable, "Try again" to { connect(offer) }, "Not now" to {}) } else {
+                val error = result.exceptionOrNull()
+                if (error != null) {
+                    if (isDestroyed) return@runOnUiThread
+                    if (error is Computer.ScanAgain) ui.sheet("Not connected", error.message, "Got it" to {})
+                    else ui.sheet("Not connected", Computer.unavailable, "Try again" to { connect(offer) }, "Not now" to {})
+                } else {
                     brain.switched()
                     if (!isDestroyed && talk == null && voice == null) refresh()
                     toast("Connected to your computer")
