@@ -58,13 +58,11 @@ nav {display:flex; flex-direction:column; width:clamp(244px,22vw,304px); flex:no
 nav h3 {margin:20px 12px 0}
 nav button:not(.primary,.round) {justify-content:start; text-align:start; gap:12px; padding-inline:12px}
 #history {flex:1; min-height:60px; overflow:auto; padding:6px; margin-inline:-6px}
-#history:empty {flex:none; min-height:0; padding:0}
-#history:empty + small {margin-bottom:auto}
-#history button {width:100%; font-weight:400; border-radius:16px}
+#history:empty {flex:none; min-height:0; padding:0; margin-bottom:auto}
+#history button:not(.round) {flex:1; min-width:0; font-weight:400; border-radius:16px}
 #history span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 #history [aria-current=true] {font-weight:600}
-nav small {margin:0 12px 8px}
-nav small,nav .soft,.glass::placeholder {color:var(--ink)}
+nav .soft,.glass::placeholder {color:var(--ink)}
 main {flex:1; display:flex; flex-direction:column; position:relative; padding-inline:8px}
 header {gap:12px; padding:4px 0 12px}
 #modelBox {flex:1}
@@ -114,12 +112,13 @@ dialog {width:min(30rem,calc(100% - 24px)); max-width:none; max-height:calc(100%
 dialog::backdrop {background:#0006}
 dialog h2 {flex:1}
 dialog label {display:grid; gap:4px}
+#retention {grid-template-columns:auto 1fr; gap:12px; align-items:center; min-height:48px; cursor:pointer}
+#keep {width:24px; min-height:24px; accent-color:var(--accent)}
 dialog .line:first-child {justify-content:space-between}
 #drawer {padding:0; width:min(22rem,calc(100% - 24px)); margin-inline:12px auto}
 #drawer nav {width:100%; height:calc(100dvh - 32px); border:0; background:none}
 #qr {display:block; width:min(100%,320px); aspect-ratio:1; margin:auto; background:white; border-radius:16px; padding:8px}
 #pair .row button {flex:1 1 auto}
-#manual input {font-family:monospace}
 .sr {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
 @media(min-width:720px){#menu,#closeNav {display:none}}
 @media(max-width:719px){
@@ -142,6 +141,7 @@ dialog .line:first-child {justify-content:space-between}
   dialog {padding:16px}
 }
 @media(max-height:420px){body {overflow:auto; min-height:320px} #hint {display:none}}
+@media not all and (pointer:fine){#hint {display:none}}
 @media(prefers-reduced-motion:no-preference){
   button {transition:transform 180ms,background-color 180ms}
   button:enabled:active {transform:scale(.96)}
@@ -268,7 +268,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <button id="new" class="primary" data-icon="add"><span data-t="new"></span></button>
   <h3 class="caption soft" data-t="chats"></h3>
   <div id="history"></div>
-  <small data-t="lifetime"></small>
   <button id="start" data-icon="info"><span data-t="guide"></span></button>
   <button id="settings" data-icon="settings"><span data-t="settings"></span></button>
 </nav>
@@ -276,7 +275,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <header class="line">
     <button id="menu" class="round" data-icon="chat" data-label="chats" aria-haspopup="dialog"></button>
     <div id="modelBox"><select id="model" data-label="choose"></select><h3 id="title" data-t="new" hidden></h3></div>
-    <button class="glass" id="connect" data-icon="phone" aria-haspopup="dialog"><span data-t="connect"></span></button>
+    <button class="glass" id="connect" data-icon="phone" aria-haspopup="dialog"><span></span></button>
   </header>
   <div id="space">
     <div id="scroll" tabindex="0" role="region" data-label="chat">
@@ -295,7 +294,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               </div>
             </li>
             <li><h3 data-t="try"></h3><p id="progress" class="soft"></p><button class="glass" id="sample" data-t="example1"></button></li>
-            <li><h3 data-t="connect"></h3><p id="phoneStep" class="soft"></p></li>
+            <li><button id="pairStep" class="glass" data-icon="phone" aria-haspopup="dialog"><span data-t="connect"></span></button><p id="phoneStep" class="soft"></p></li>
           </ol>
         </section>
         <section id="intro" hidden>
@@ -312,6 +311,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <button id="latest" class="round primary" data-icon="down" data-label="latest" hidden></button>
   </div>
   <div id="dock" class="column">
+    <p class="storage" role="alert"></p>
     <div class="row" id="notice"><p id="failure" role="alert"></p><button id="help" data-icon="info"><span data-t="guide"></span></button></div>
     <p id="feedback" role="status"></p>
     <div id="live" class="sr" role="status" aria-atomic="true"></div>
@@ -337,6 +337,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <label><span data-t="theme"></span><select id="theme">
       <option value="system" data-t="system"></option><option value="light" data-t="light"></option><option value="dark" data-t="dark"></option>
     </select></label>
+    <label id="retention"><input id="keep" type="checkbox" checked autocomplete="off"><span data-t="keep"></span></label>
+    <button id="deleteAll" data-icon="close"><span data-t="deleteAll"></span></button>
+    <p class="storage" role="alert"></p>
     <label><span data-t="server"></span><select id="server"></select></label>
     <form id="custom" class="stack" novalidate>
       <label><span data-t="local"></span><input type="url" id="base" dir="ltr" autocomplete="off" spellcheck="false" aria-describedby="localHint"></label>
@@ -348,24 +351,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </dialog>
 <dialog id="pair" aria-labelledby="pairTitle">
   <div class="stack">
-    <div class="line"><h2 id="pairTitle" data-t="connect"></h2><button class="round" data-icon="close" data-label="close"></button></div>
+    <div class="line"><h2 id="pairTitle" tabindex="-1" data-t="connect"></h2><button class="round" data-icon="close" data-label="close"></button></div>
     <div><span data-t="model"></span> · <bdi id="pairModel"></bdi></div>
     <div role="status"><strong id="status"></strong><p id="info"></p><small id="seen"></small></div>
     <img id="qr" hidden alt="">
+    <p class="error" role="alert" id="pairError"></p>
     <button id="retryQR" hidden data-t="retryQR"></button>
     <label id="network" hidden><span data-t="network"></span><select id="ip" dir="ltr"></select></label>
     <p id="instructions"></p>
     <p class="soft" data-t="warning"></p>
     <div class="row"><button class="primary" id="share" disabled></button>
       <button id="rotate" hidden data-icon="again"><span data-t="rotate"></span></button></div>
-    <p class="error" role="alert" id="pairError"></p>
-    <details id="manual" hidden>
-      <summary data-t="manual"></summary>
-      <div class="stack">
-        <label><span data-t="address"></span><input id="address" dir="ltr" readonly></label>
-        <label><span data-t="key"></span><input id="key" dir="ltr" readonly></label>
-      </div>
-    </details>
     <details id="firewall">
       <summary data-t="firewall"></summary>
       <div class="stack"><p id="port"></p>
@@ -379,9 +375,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <dialog id="editor" aria-labelledby="editTitle">
   <form class="stack" id="resend">
     <div class="line"><h2 id="editTitle" data-t="editTitle"></h2><button type="button" class="round" data-icon="close" data-label="close"></button></div>
-    <bdi id="editFile" hidden></bdi>
-    <textarea dir="auto" id="edited" rows="5" data-label="mine" autofocus></textarea>
+    <button type="button" id="editFile" data-icon="close" hidden><bdi></bdi></button>
+    <small id="fileNote" data-t="filename" hidden></small>
+    <textarea dir="auto" id="edited" rows="5" data-label="mine" autocomplete="off" spellcheck="false" autofocus></textarea>
     <small data-t="branch"></small>
+    <p id="editError" role="alert"></p>
     <button class="primary" id="resendButton" data-icon="send"><span data-t="send"></span></button>
   </form>
 </dialog>
@@ -393,7 +391,13 @@ const words = {
   chats:'All chats|Toutes les discussions|كل المحادثات|Todos los chats',
   chat:'Chat|Discussion|محادثة|Chat',
   new:'New chat|Nouvelle discussion|محادثة جديدة|Nuevo chat',
-  lifetime:'Chats last until you reload or close this window.|Les discussions restent ici jusqu’à ce que tu recharges ou fermes cette fenêtre.|تبقى المحادثات حتى تعيد تحميل النافذة أو تغلقها.|Los chats se conservan hasta que recargues o cierres esta ventana.',
+  keep:'Keep chats on this computer|Conserver les discussions sur cet ordinateur|الاحتفاظ بالمحادثات على هذا الحاسوب|Guardar los chats en este equipo',
+  deleteChat:'Delete chat|Supprimer la discussion|حذف المحادثة|Eliminar chat',
+  deleteOne:'Delete this chat?|Supprimer cette discussion ?|هل تريد حذف هذه المحادثة؟|¿Eliminar este chat?',
+  deleteAll:'Delete all chats|Supprimer toutes les discussions|حذف كل المحادثات|Eliminar todos los chats',
+  confirmAll:'Delete all chats and drafts from this browser? This cannot be undone.|Supprimer toutes les discussions et tous les brouillons de ce navigateur ? Cette action est irréversible.|هل تريد حذف كل المحادثات والمسودات من هذا المتصفح؟ لا يمكن التراجع عن ذلك.|¿Eliminar todos los chats y borradores de este navegador? No se puede deshacer.',
+  storage:'Chat changes could not be saved. Allow browser storage or free up space and try again.|Modifications non enregistrées. Autorise le stockage du navigateur ou libère de l’espace et réessaie.|تعذّر حفظ تغييرات المحادثات. اسمح بالتخزين في المتصفح أو حرّر مساحة ثم أعد المحاولة.|No se guardaron los cambios en los chats. Permite el almacenamiento del navegador o libera espacio y vuelve a intentarlo.',
+  conflict:'Chats changed in another window. Copy any new text, then reload.|Discussions modifiées dans une autre fenêtre. Copie tes nouveaux textes, puis recharge la page.|تغيّرت المحادثات في نافذة أخرى. انسخ أي نص جديد ثم أعد تحميل الصفحة.|Los chats cambiaron en otra ventana. Copia el texto nuevo y vuelve a cargar la página.',
   close:'Close|Fermer|إغلاق|Cerrar',
   settings:'Settings|Paramètres|الإعدادات|Ajustes',
   language:'Language|Langue|اللغة|Idioma',
@@ -414,26 +418,26 @@ const words = {
   done:'Done|Terminé|تم|Listo',
   model:'Model|Modèle|النموذج|Modelo',
   choose:'Choose a model|Choisir un modèle|اختيار نموذج|Elegir un modelo',
-  again:'Look again|Rechercher|البحث مجددًا|Volver a buscar',
+  again:'Look again|Rechercher des modèles|البحث عن النماذج مجددًا|Buscar modelos otra vez',
   finding:'Looking for models…|Recherche de modèles…|جارٍ البحث عن النماذج…|Buscando modelos…',
   missing:'No models found. Start one of these servers on this computer:|Aucun modèle trouvé. Démarre un de ces serveurs sur cet ordinateur :|لم يُعثر على نماذج. شغّل أحد هذه الخوادم على هذا الحاسوب:|No se encontraron modelos. Inicia uno de estos servidores en este equipo:',
-  ollama:'Open Ollama and download a chat model.|Ouvre Ollama et télécharge un modèle de discussion.|افتح Ollama ونزّل نموذج محادثة.|Abre Ollama y descarga un modelo de chat.',
+  ollama:'Open Ollama and download a chat model.|Ouvre Ollama et télécharge un modèle de conversation.|افتح Ollama ونزّل نموذج محادثة.|Abre Ollama y descarga un modelo de chat.',
   studio:'Load a model and start the local server in Developer.|Charge un modèle et démarre le serveur local dans Developer.|حمّل نموذجًا وشغّل الخادم المحلي من Developer.|Carga un modelo e inicia el servidor local en Developer.',
   llama:'Run llama-server with a GGUF model on port 8080.|Lance llama-server avec un modèle GGUF sur le port 8080.|شغّل llama-server بنموذج GGUF على المنفذ 8080.|Ejecuta llama-server con un modelo GGUF en el puerto 8080.',
   restart:'Model unavailable. Start the server or choose another model.|Modèle indisponible. Démarre le serveur ou choisis un autre modèle.|النموذج غير متاح. شغّل الخادم أو اختر نموذجًا آخر.|Modelo no disponible. Inicia el servidor o elige otro modelo.',
   try:'Try a question|Pose une question|جرّب طرح سؤال|Haz una pregunta',
   draft:'Pick an example or type your question, then press Send.|Choisis un exemple ou écris ta question, puis appuie sur Envoyer.|اختر مثالًا أو اكتب سؤالك ثم اضغط على إرسال.|Elige un ejemplo o escribe tu pregunta y pulsa Enviar.',
   received:'Reply received|Réponse reçue|وصل الرد|Respuesta recibida',
-  phoneStep:'Open “Connect a phone” above to turn on sharing.|Ouvre « Connecter un téléphone » en haut pour activer le partage.|افتح «توصيل هاتف» في الأعلى لتفعيل المشاركة.|Abre «Conectar un teléfono» arriba para activar el uso compartido.',
+  phoneStep:'Optional: share this model with your phone.|Facultatif : partage ce modèle avec ton téléphone.|اختياري: شارك هذا النموذج مع هاتفك.|Opcional: comparte este modelo con tu teléfono.',
   hello:'What can I do for you?|Que puis-je faire pour toi?|كيف يمكنني مساعدتك؟|¿Qué puedo hacer por ti?',
   example1:'Why is the sky blue?|Pourquoi le ciel est-il bleu ?|لماذا السماء زرقاء؟|¿Por qué el cielo es azul?',
   example2:'Help me plan a week of simple meals|Aide-moi à prévoir des repas simples pour la semaine|ساعدني في تخطيط وجبات بسيطة لأسبوع|Ayúdame a planificar comidas sencillas para una semana',
   example3:'Write a tip calculator in Python|Écris une calculatrice de pourboire en Python|اكتب برنامجًا لحساب الإكرامية بلغة Python|Escribe una calculadora de propinas en Python',
-  prompt:'Ask or tell me to do something|Pose une question ou demande une action|اسألني أو اطلب مني فعل شيء|Pregúntame o pídeme algo',
+  prompt:'Ask or tell me to do something|Pose une question ou demande une action|اسألني أو اطلب مني أن أفعل شيئًا|Pregúntame o pídeme algo',
   send:'Send|Envoyer|إرسال|Enviar',
   stop:'Stop|Arrêter|إيقاف|Detener',
   stopped:'Stopped|Arrêté|توقّف|Detenido',
-  thinking:'Thinking…|Réflexion…|أفكّر…|Pensando…',
+  thinking:'Thinking…|Je réfléchis…|أفكّر…|Pensando…',
   latest:'Jump to latest|Voir les derniers messages|الانتقال إلى الأحدث|Ir a lo más reciente',
   hint:'Enter to send · Shift + Enter for a new line|Entrée pour envoyer · Maj + Entrée pour une nouvelle ligne|Enter للإرسال · Shift + Enter لسطر جديد|Intro para enviar · Mayús + Intro para otra línea',
   mine:'Your message|Ton message|رسالتك|Tu mensaje',
@@ -442,11 +446,12 @@ const words = {
   branch:'This starts a new chat from here. The original stays in your chats.|Une nouvelle discussion commencera ici. L’originale restera dans tes discussions.|ستبدأ محادثة جديدة من هنا. تبقى المحادثة الأصلية ضمن محادثاتك.|Se iniciará un chat nuevo desde aquí. Se conservará el original.',
   retry:'Try again|Réessayer|حاول مجددًا|Reintentar',
   copy:'Copy|Copier|نسخ|Copiar',
-  copyCode:'Copy code|Copier le code|نسخ الشفرة|Copiar código',
+  copyCode:'Copy code|Copier le code|نسخ الكود|Copiar código',
   copied:'Copied|Copié|تم النسخ|Copiado',
   copyError:'Could not copy. Select the text and copy it manually.|Copie impossible. Sélectionne le texte et copie-le manuellement.|تعذّر النسخ. حدّد النص وانسخه يدويًا.|No se pudo copiar. Selecciona el texto y cópialo manualmente.',
   attach:'Attach a text file|Joindre un fichier texte|إرفاق ملف نصي|Adjuntar un archivo de texto',
   remove:'Remove attachment|Retirer la pièce jointe|إزالة المرفق|Quitar archivo adjunto',
+  filename:'Only the file name will be sent. To send the contents again, attach the file to a new message.|Seul le nom du fichier sera envoyé. Pour renvoyer son contenu, joins le fichier à un nouveau message.|سيُرسل اسم الملف فقط. لإرسال المحتوى مجددًا، أرفق الملف برسالة جديدة.|Solo se enviará el nombre del archivo. Para volver a enviar su contenido, adjúntalo a un mensaje nuevo.',
   summary:'Summarise this document|Résume ce document|لخّص هذا المستند|Resume este documento',
   fileError:'Could not read the file. Choose a non-empty UTF-8 text file up to 512 KiB.|Lecture impossible. Choisis un fichier texte UTF-8 non vide de 512 Kio maximum.|تعذّرت قراءة الملف. اختر ملفًا نصيًا غير فارغ بترميز UTF-8 لا يتجاوز 512 كيلوبايت.|No se pudo leer el archivo. Elige un archivo de texto UTF-8 no vacío de hasta 512 KiB.',
   connect:'Connect a phone|Connecter un téléphone|توصيل هاتف|Conectar un teléfono',
@@ -454,16 +459,15 @@ const words = {
   off:'Sharing is off|Partage désactivé|المشاركة متوقفة|Uso compartido desactivado',
   share:'Start sharing|Activer le partage|بدء المشاركة|Empezar a compartir',
   unshare:'Stop sharing|Arrêter le partage|إيقاف المشاركة|Dejar de compartir',
-  wait:'Waiting for your phone|En attente du téléphone|بانتظار هاتفك|Esperando tu teléfono',
+  wait:'Waiting for your phone|En attente de ton téléphone|بانتظار هاتفك|Esperando tu teléfono',
   home:'Connect both devices to the same home network. Turn on sharing to see the code.|Connecte les deux appareils au même réseau domestique. Active le partage pour voir le code.|وصّل الجهازين بالشبكة المنزلية نفسها. فعّل المشاركة لرؤية الرمز.|Conecta ambos dispositivos a la misma red doméstica. Activa el uso compartido para ver el código.',
   scan:'Scan the code with your phone’s camera and tap Connect.|Scanne le code avec l’appareil photo et touche Connecter.|امسح الرمز بكاميرا هاتفك واضغط على اتصال.|Escanea el código con la cámara y toca Conectar.',
   connected:'Phone connected|Téléphone connecté|تم توصيل الهاتف|Teléfono conectado',
   seen:'Last seen|Dernière activité|آخر نشاط|Última actividad',
-  retryQR:'QR code unavailable. Reload code|Code QR indisponible. Recharger|رمز QR غير متاح. أعد تحميله|Código QR no disponible. Volver a cargar',
-  manual:'Type it in instead|Saisir manuellement|إدخال يدوي|Introducir a mano',
-  address:'Address|Adresse|العنوان|Dirección',
+  retryQR:'Reload code|Recharger le code|إعادة تحميل الرمز|Volver a cargar el código',
+  qrLong:'The link is too long for a QR code. Choose a model with a shorter ID.|Le lien est trop long pour un code QR. Choisis un modèle dont l’identifiant est plus court.|الرابط أطول مما يتّسع له رمز QR. اختر نموذجًا بمعرّف أقصر.|El enlace es demasiado largo para un código QR. Elige un modelo con un identificador más corto.',
+  qrFailed:'Could not load the QR code. Try reloading it.|Impossible de charger le code QR. Essaie de le recharger.|تعذّر تحميل رمز QR. حاول إعادة تحميله.|No se pudo cargar el código QR. Intenta volver a cargarlo.',
   network:'Home network address|Adresse du réseau domestique|عنوان الشبكة المنزلية|Dirección de red doméstica',
-  key:'Key|Clé|المفتاح|Clave',
   rotate:'New code|Nouveau code|رمز جديد|Código nuevo',
   revoke:'Replace the code? The old one will stop working immediately.|Remplacer le code ? L’ancien cessera de fonctionner immédiatement.|استبدال الرمز؟ سيتوقف الرمز القديم عن العمل فورًا.|¿Cambiar el código? El anterior dejará de funcionar de inmediato.',
   warning:'The connection is encrypted. Anyone with the code can use the model but can’t access your files.|La connexion est chiffrée. Toute personne ayant le code peut utiliser le modèle, mais pas accéder à tes fichiers.|الاتصال مشفّر. يمكن لمن يملك الرمز استخدام النموذج لكن لا يمكنه الوصول إلى ملفاتك.|La conexión está cifrada. Quien tenga el código puede usar el modelo, pero no acceder a tus archivos.',
@@ -477,6 +481,7 @@ const words = {
   keyError:'Could not save a new code. Check folder permissions.|Enregistrement du code impossible. Vérifie les droits du dossier.|تعذّر حفظ رمز جديد. تحقّق من أذونات المجلد.|No se pudo guardar el código. Comprueba los permisos de la carpeta.',
   offline:'Cannot reach Phonent. Restart it and reopen this window.|Phonent inaccessible. Redémarre Phonent et rouvre cette fenêtre.|تعذّر الاتصال بـ Phonent. أعد تشغيله وافتح النافذة مجددًا.|No se puede contactar con Phonent. Reinícialo y vuelve a abrir esta ventana.',
   long:'Chat too large. Use a shorter message or start a new chat.|Discussion trop longue. Raccourcis ton message ou commence une nouvelle discussion.|المحادثة طويلة جدًا. اختصر الرسالة أو ابدأ محادثة جديدة.|Chat demasiado largo. Acorta el mensaje o inicia un chat nuevo.',
+  shortened:'Older messages did not fit and were not sent.|Les messages les plus anciens n’ont pas été envoyés faute de place.|لم تُرسل الرسائل الأقدم لعدم توفّر مساحة كافية.|Los mensajes más antiguos no se enviaron por falta de espacio.',
   refused:'The model refused the request. Shorten the message or choose another model.|Le modèle a refusé la demande. Raccourcis le message ou choisis un autre modèle.|رفض النموذج الطلب. اختصر الرسالة أو اختر نموذجًا آخر.|El modelo rechazó la petición. Acorta el mensaje o elige otro modelo.',
   failed:'No complete reply. Check the model server and try again.|Réponse incomplète. Vérifie le serveur et réessaie.|الرد غير مكتمل. تحقق من الخادم وحاول مجددًا.|Respuesta incompleta. Comprueba el servidor y vuelve a intentarlo.'
 };
@@ -523,7 +528,7 @@ function translate() {
   $('qr').alt=t('scan');
   text($('live'),''); actionError='';
   text($('settingsError'),''); text($('feedback'),'');
-  render(state); draw(); resize();
+  storageNotice(); render(state); draw(); resize();
 }
 $('theme').onchange=()=>{save('theme',$('theme').value); theme()};
 systemLight.onchange=theme;
@@ -539,21 +544,27 @@ function layout() {
 }
 narrow.onchange=layout;
 $('menu').onclick=()=>$('drawer').showModal();
+$('drawer').onclick=e=>{
+  if(e.target!==$('drawer')) return;
+  const box=e.target.getBoundingClientRect();
+  if(e.clientX<box.left || e.clientX>box.right || e.clientY<box.top || e.clientY>box.bottom) e.target.close();
+};
 for(const button of document.querySelectorAll('dialog .round,#closeNav')) button.onclick=()=>button.closest('dialog').close();
 $('settings').onclick=$('configure').onclick=()=>{
   text($('settingsError'),''); $('preferences').showModal();
 };
-$('connect').onclick=()=>{
+$('connect').onclick=$('pairStep').onclick=()=>{
   text($('pairError'),''); $('pair').showModal(); pair(); loadQR();
 };
 $('pair').onclose=()=>{
-  $('manual').open=false; $('firewall').open=false;
-  pair(); loadQR();
+  $('firewall').open=false;
+  if(state) delete state.link;
+  loadQR();
 };
 
 let state,ready=false,busy=false,polling=false,revision=0,choices=[],stream;
 let qrURL,qrVersion=0,seenBefore=0,actionError='';
-let guiding=!preference('guide'),answered=false;
+let guiding=!preference('guide');
 async function api(route,body,signal) {
   const response=await fetch('/api/'+route,{
     method:body?'POST':'GET', headers:{'X-Phonent':token,'Content-Type':'application/json','Accept-Language':languages[index]},
@@ -563,6 +574,11 @@ async function api(route,body,signal) {
     const data=await response.json().catch(()=>null);
     const message=data?.error?.message || data?.error || '';
     if(response.status===403) throw new Error(t('offline'));
+    if(route==='qr') {
+      if(response.status===400 && message.includes('too long')) throw new Error(t('qrLong'));
+      if(response.status>=500 || [408,429].includes(response.status)) throw new Error(t('qrFailed'));
+      throw new Error(t('shareError'));
+    }
     if(response.status===413) throw new Error(t('long'));
     if(route==='chat') throw new Error(message.includes('refused')?t('refused'):t('failed'));
     if(route==='choose') throw new Error(t('restart'));
@@ -577,9 +593,13 @@ async function api(route,body,signal) {
 async function loadQR() {
   const version=++qrVersion;
   if(qrURL) URL.revokeObjectURL(qrURL);
+  qrURL=null;
+  if(document.activeElement===$('retryQR')) $('pairTitle').focus();
   $('qr').hidden=$('retryQR').hidden=true;
   $('qr').removeAttribute('src');
-  if(!$('pair').open || !state?.sharing || !state.link) return;
+  if(!$('pair').open) return;
+  text($('pairError'),'');
+  if(!state?.sharing) return;
   try {
     const image=await (await api('qr')).blob();
     if(version!==qrVersion) return;
@@ -587,7 +607,12 @@ async function loadQR() {
     $('qr').src=qrURL;
     await $('qr').decode();
     if(version===qrVersion) $('qr').hidden=false;
-  } catch { if(version===qrVersion) $('retryQR').hidden=false }
+  } catch(e) {
+    if(version!==qrVersion) return;
+    const retry=e instanceof TypeError || e.message===t('qrFailed') || e.name==='EncodingError';
+    text($('pairError'),retry?t('qrFailed'):e.message);
+    $('retryQR').hidden=!retry;
+  }
 }
 $('retryQR').onclick=loadQR;
 function picker(id,entries,value,placeholder) {
@@ -609,25 +634,25 @@ function phoneState() {
 function pair() {
   const {sharing=false,addresses=[],address,seen,model}=state || {};
   const url=address && new URL(address);
+  text($('connect').querySelector('span'),!sharing?t('connect'):seen?.requests>seenBefore?t('connected'):t('on'));
   text($('pairModel'),model || t('choose'));
   text($('status'),state?(sharing?t('on'):t('off')):phoneState());
   text($('info'),sharing?phoneState():'');
   text($('seen'),sharing && seen?.time?t('seen')+' · '+new Date(seen.time*1000).toLocaleString(languages[index]):'');
   text($('instructions'),!state?'':sharing?t('scan'):!ready?t('choose'):!address?t('noNetwork'):t('home'));
   text($('share'),sharing?t('unshare'):t('share'));
-  $('rotate').hidden=$('manual').hidden=!sharing;
+  $('share').classList.toggle('primary',!sharing);
+  $('rotate').hidden=!sharing;
   $('network').hidden=addresses.length<2;
   picker('ip',addresses.map(a=>[a,a]),url?.hostname,t('network'));
   text($('port'),url?t('port')+' '+url.port:t('noNetwork'));
-  if(!sharing) $('manual').open=false;
-  for(const id of ['address','key']) {
-    const value=$('pair').open && sharing?state[id] || '':'';
-    if($(id).value!==value) $(id).value=value;
-  }
 }
 function guide() {
   $('guide').hidden=!guiding;
   const first=guiding && !chat.turns.length;
+  const answered=chat.turns.some(turn=>turn.answer && !turn.error);
+  // Step three offers the same action after the relocated picker.
+  $('connect').tabIndex=first?-1:0;
   const slot=first?$('guideModel'):$('modelBox');
   if($('model').parentNode!==slot) slot.append($('model'));
   $('title').hidden=!first;
@@ -638,7 +663,7 @@ function guide() {
   text($('progress'),answered?t('received'):stream?t('thinking'):ready?t('draft'):'');
   $('sample').hidden=answered || !ready || !!stream;
   text($('phoneStep'),state?.sharing?phoneState():t('phoneStep'));
-  text($('skip'),answered && state?.sharing?t('done'):t('skip'));
+  text($('skip'),answered && ready?t('done'):t('skip'));
 }
 function showGuide(show) {
   $('drawer').close(); guiding=show;
@@ -652,6 +677,7 @@ $('start').onclick=$('help').onclick=()=>showGuide(true);
 function controls() {
   const locked=busy || !!stream;
   $('new').disabled=!!stream || reading;
+  $('keep').disabled=$('deleteAll').disabled=!!stream || reading;
   $('send').disabled=!ready || locked || reading || (!input.value.trim() && !chat.file);
   $('send').hidden=!!stream; $('stop').hidden=!stream;
   $('server').disabled=locked || !state?.servers.length;
@@ -661,12 +687,14 @@ function controls() {
   $('ip').disabled=busy || !!state?.sharing;
   $('rotate').disabled=busy;
   $('again').disabled=busy || polling;
+  document.querySelectorAll('#examples button,#sample').forEach(button=>button.disabled=!ready || locked);
   $('attach').disabled=reading || !!chat.file;
   $('resendButton').disabled=locked || !ready || !$('edited').value.trim();
   document.querySelectorAll('.resubmit').forEach(button=>button.disabled=locked || reading || !ready);
   const issue=actionError || (state===null?t('offline'):state===undefined?t('finding'):
     ready || guiding && !chat.turns.length?'':choices.length && !state.model?t('choose'):t('restart'));
   text($('failure'),issue); $('notice').hidden=!issue;
+  text($('editError'),ready?'':issue);
   $('help').hidden=guiding && !chat.turns.length || !state || ready;
 }
 function render(next) {
@@ -681,15 +709,22 @@ function render(next) {
   picker('model',choices.map((c,i)=>[String(i),servers.length>1?c.name+' · '+c.model:c.model]),
     ready?String(selected):'',state===undefined?t('finding'):t('choose'));
   picker('server',servers.map(s=>[s.base,serverName(s)+' · '+s.base]),ready?server:'',t('server'));
-  if(prev?.link!==state?.link || prev?.sharing!==sharing) loadQR();
+  if(prev?.sharing!==sharing || prev?.link && prev.link!==state?.link || prev?.model!==model) loadQR();
   guide(); pair(); controls();
+}
+async function readState(response) {
+  const next=await response.json();
+  delete next.key;
+  // Only compare QR links for rotation while the code is visible.
+  if(!next.sharing || !$('pair').open) delete next.link;
+  return next;
 }
 async function poll() {
   if(busy || polling) return;
   polling=true;
   const stamp=revision;
   try {
-    const next=await (await api('state')).json();
+    const next=await readState(await api('state'));
     if(stamp===revision && JSON.stringify(state)!==JSON.stringify(next)) render(next);
   } catch { if(stamp===revision && state!==null) render(null) }
   finally { polling=false; $('again').disabled=busy }
@@ -700,7 +735,8 @@ async function change(route,body) {
   const error=$('pair').open?$('pairError'):$('preferences').open?$('settingsError'):null;
   if(error) text(error,'');
   try {
-    const next=await (await api(route,body)).json();
+    const next=await readState(await api(route,body));
+    if(route==='key' && !state?.link) loadQR();
     render(next);
     if(route==='custom') {
       const url=new URL(body.base);
@@ -728,7 +764,6 @@ $('custom').onsubmit=e=>{e.preventDefault(); change('custom',{base:$('base').val
 $('ip').onchange=()=>change('address',{address:$('ip').value});
 $('share').onclick=()=>change('share',{on:!state.sharing});
 $('rotate').onclick=()=>{if(confirm(t('revoke'))) change('key',{})};
-for(const id of ['address','key']) $(id).onclick=e=>e.target.select();
 
 function action(parent,name,run,symbol) {
   const button=element('button',name);
@@ -759,7 +794,7 @@ function codeBlock(parent,language,value) {
   const block=element('div','','code'), bar=element('div','','row apart tools');
   bar.append(element('bdi',language));
   action(bar,t('copyCode'),()=>copy(value));
-  const pre=element('pre'); pre.dir='ltr'; pre.tabIndex=0;
+  const pre=element('pre'); pre.dir='ltr';
   pre.append(element('code',value)); block.append(bar,pre); parent.append(block);
 }
 function markdown(parent,value) {
@@ -788,20 +823,95 @@ function markdown(parent,value) {
   }
 }
 
-// Only preferences persist. Keep drafts and attachments with their window's chat.
+// One atomic replacement: disabling retention also removes the saved history.
 function fresh(turns=[]) { return {turns,draft:'',file:null} }
 let chat=fresh(),reading=false,editing;
 const chats=[chat];
+const historyKey='phonent.chats';
+let saved=null,storageIssue='',saveTimer;
+function storageNotice() {
+  document.querySelectorAll('.storage').forEach(node=>text(node,storageIssue?t(storageIssue):''));
+}
+function restore() {
+  try {
+    saved=localStorage.getItem(historyKey);
+    $('keep').checked=saved!=='off';
+    if(!saved || !$('keep').checked) return;
+    const items=JSON.parse(saved);
+    if(!Array.isArray(items) || items.some(c=>typeof c.draft!=='string' || !Array.isArray(c.turns) ||
+      c.turns.some(v=>typeof v.question!=='string' || typeof v.answer!=='string' || typeof v.model!=='string' ||
+        v.error && !['stopped','long','refused','offline','failed'].includes(v.error)))) throw new Error();
+    if(!items.length) return;
+    chats.length=0;
+    for(const {turns,draft} of items) chats.push({...fresh(turns),draft});
+    chat=chats[0]; input.value=chat.draft; guiding=false;
+  } catch { storageIssue='storage' }
+}
+function persist() {
+  clearTimeout(saveTimer); saveTimer=null;
+  try {
+    if(localStorage.getItem(historyKey)!==saved) { storageIssue='conflict'; return false }
+    // Never serialize the UI state, file objects or request bodies.
+    const items=$('keep').checked?[chat,...chats.filter(c=>c!==chat)].filter(c=>c.turns.length || c.draft):[];
+    const value=!$('keep').checked?'off':!items.length?null:JSON.stringify(items.map(c=>({
+      draft:c.draft,turns:c.turns.map(({question,answer,model,error,filename,edit,removed})=>
+        ({question,answer,model,error,filename,edit,removed}))
+    })));
+    if(value===null) localStorage.removeItem(historyKey);
+    else localStorage.setItem(historyKey,value);
+    saved=value; storageIssue=''; return true;
+  } catch { storageIssue='storage'; return false }
+  finally { storageNotice() }
+}
+function saveDraft() {
+  if(!$('keep').checked) return;
+  clearTimeout(saveTimer); saveTimer=setTimeout(persist,400);
+}
+window.addEventListener('beforeunload',e=>{
+  if(saveTimer || stream) persist();
+  if(stream || reading || chats.some(c=>c.file || (storageIssue || !$('keep').checked) &&
+    (c.draft || c.turns.some(v=>v.edit!==undefined)))) {
+    e.preventDefault(); e.returnValue=true;
+  }
+});
+function erase(item) {
+  if(!confirm(t(item?'deleteOne':'confirmAll'))) return false;
+  const previous=chat,items=chats.slice();
+  if(item) chats.splice(chats.indexOf(item),1);
+  else chats.length=0;
+  if(!chats.length) chats.push(fresh());
+  if(!chats.includes(chat)) chat=chats[0];
+  // Don't make a saved chat appear deleted if the browser refused the change.
+  if(!persist() && saved && saved!=='off') {
+    chat=previous; chats.length=0;
+    for(const entry of items) chats.push(entry);
+    return false;
+  }
+  editing=null; $('edited').value=''; text($('live'),'');
+  text($('editFile').querySelector('bdi'),''); label($('editFile'),t('remove'));
+  input.value=chat.draft; guide(); draw(); resize(); bottom();
+  if(item) $('new').focus();
+  return true;
+}
+$('deleteAll').onclick=()=>erase();
+$('keep').onchange=()=>{
+  if($('keep').checked) persist();
+  else if(!erase()) $('keep').checked=true;
+};
 function historyList() {
   const list=$('history'); list.replaceChildren();
   for(const item of chats) {
-    if(item===chat && !item.turns.length) continue;
+    if(!item.turns.length && !item.draft && !item.file) continue;
     const name=item.turns[0]?.question || item.draft.trim() || item.file?.name || t('new');
-    const button=action(list,'',()=>openChat(item),'chat');
+    const row=element('div','','line'); list.append(row);
+    const button=action(row,'',()=>openChat(item),'chat');
     const title=element('span',name); title.dir='auto'; button.append(title);
     button.title=name;
     if(item===chat) button.setAttribute('aria-current','true');
     button.disabled=!!stream || reading;
+    const remove=action(row,'',()=>erase(item),'close');
+    remove.className='round'; remove.disabled=button.disabled;
+    label(remove,t('deleteChat')+' · '+name);
   }
 }
 function openChat(next) {
@@ -809,6 +919,7 @@ function openChat(next) {
   chat.draft=input.value;
   if(!chats.includes(next)) chats.unshift(next);
   chat=next; input.value=chat.draft;
+  persist();
   guiding=false; guide(); draw(); resize(); input.focus();
   bottom();
 }
@@ -818,15 +929,13 @@ $('new').onclick=()=>{
 };
 function example(e) {
   input.setRangeText(e.currentTarget.textContent,input.selectionStart,input.selectionEnd,'end');
-  resize(); input.focus();
+  input.oninput(); input.focus();
 }
 for(const button of document.querySelectorAll('#examples button,#sample')) button.onclick=example;
 function showAttachment() {
   $('detach').hidden=!chat.file;
-  if(chat.file) {
-    text($('detach').querySelector('span'),chat.file.name);
-    label($('detach'),t('remove')+' · '+chat.file.name);
-  }
+  text($('detach').querySelector('span'),chat.file?.name || '');
+  label($('detach'),chat.file?t('remove')+' · '+chat.file.name:t('remove'));
 }
 $('attach').onclick=()=>$('file').click();
 $('detach').onclick=()=>{chat.file=null; showAttachment(); controls(); input.focus()};
@@ -843,54 +952,68 @@ $('file').onchange=async e=>{
   finally { reading=false; controls(); historyList(); input.focus() }
 };
 
-function bottom() { scrollBox.scrollTop=scrollBox.scrollHeight; $('latest').hidden=true }
+function bottom() { scrollBox.scrollTop=scrollBox.scrollHeight; scrollBox.onscroll() }
 function following() { return scrollBox.scrollHeight-scrollBox.scrollTop-scrollBox.clientHeight<72 }
-scrollBox.onscroll=()=>{ $('latest').hidden=!chat.turns.length || following() };
-$('latest').onclick=()=>{bottom(); input.focus({preventScroll:true})};
+scrollBox.onscroll=()=>{
+  const hide=!chat.turns.length || following();
+  if(hide && document.activeElement===$('latest')) input.focus({preventScroll:true});
+  $('latest').hidden=hide;
+};
+$('latest').onclick=bottom;
 function draw() {
   historyList(); showAttachment(); log.replaceChildren();
   for(const turn of chat.turns) {
     const user=element('article','','user'), mine=element('div','','bubble');
     user.setAttribute('aria-label',t('mine')); mine.dir='auto';
-    if(turn.file) mine.append(element('bdi',turn.file.name),'\n');
+    if(turn.filename) mine.append(element('bdi',turn.filename),'\n');
     mine.append(turn.question);
     const tools=element('div','','row tools');
     action(tools,t('copy'),()=>copy(turn.question));
     action(tools,t('edit'),()=>{
       editing=turn;
-      $('editFile').hidden=!turn.file;
-      text($('editFile'),turn.file?.name || '');
-      $('edited').value=turn.question; controls(); $('editor').showModal();
+      $('editFile').hidden=$('fileNote').hidden=!turn.filename || !!turn.removed;
+      text($('editFile').querySelector('bdi'),turn.filename || '');
+      label($('editFile'),t('remove')+' · '+(turn.filename || ''));
+      $('edited').value=turn.edit ?? turn.question; controls(); $('editor').showModal();
     },'edit').className='resubmit';
     user.append(mine,tools);
     const reply=element('article'), output=element('div','','glass bubble answer');
     reply.setAttribute('aria-label',turn.model); reply.append(output);
     if(turn===stream?.turn) {
-      stream.output=output; output.dir='auto'; text(output,turn.answer || t('thinking'));
+      stream.pending=''; stream.output=output; output.dir='auto'; text(output,turn.answer || t('thinking'));
     } else {
       if(turn.answer) markdown(output,turn.answer);
       else output.hidden=true;
       if(turn.error) reply.append(element('p',t(turn.error),'error'));
       const actions=element('div','','row tools');
       if(turn.answer) action(actions,t('copy'),()=>copy(turn.answer));
-      action(actions,t('retry'),()=>branch(turn,turn.question),'again').className='resubmit';
+      action(actions,t('retry'),()=>{
+        const warning=[turn!==chat.turns.at(-1) && t('branch'),turn.filename && t('filename')].filter(Boolean);
+        if(!warning.length || confirm(warning.join('\n'))) branch(turn,turn.question,turn.filename);
+      },'again').className='resubmit';
       reply.append(actions);
     }
     log.append(user,reply);
   }
 }
 // Fork at the edited question: neither later messages nor an unsent draft are discarded.
-function branch(turn,question) {
+function branch(turn,question,filename) {
   if(stream || busy || reading || !ready || !question) return;
-  openChat(fresh(chat.turns.slice(0,chat.turns.indexOf(turn))));
-  send(question,turn.file);
+  openChat(fresh(chat.turns.slice(0,chat.turns.indexOf(turn)).map(v=>({...v}))));
+  send(question,null,filename);
 }
+$('editFile').onclick=()=>{
+  editing.removed=true; $('editFile').hidden=$('fileNote').hidden=true;
+  $('edited').focus(); saveDraft();
+};
 $('resend').onsubmit=e=>{
   e.preventDefault();
   if($('resendButton').disabled) return;
-  $('editor').close(); branch(editing,$('edited').value.trim());
+  const filename=editing.removed?null:editing.filename;
+  delete editing.edit; delete editing.removed;
+  $('editor').close(); branch(editing,$('edited').value.trim(),filename);
 };
-$('edited').oninput=controls;
+$('edited').oninput=()=>{editing.edit=$('edited').value; saveDraft(); controls()};
 function resize() {
   const follow=following();
   input.placeholder=input.clientWidth<22*parseFloat(getComputedStyle(input).fontSize)?t('mine'):t('prompt');
@@ -898,14 +1021,15 @@ function resize() {
   if(follow && chat.turns.length) bottom();
   controls();
 }
-input.oninput=resize;
+input.oninput=()=>{chat.draft=input.value; saveDraft(); resize()};
 let composerWidth;
 new ResizeObserver(([box])=>{
   if(box.contentRect.width===composerWidth) return;
   composerWidth=box.contentRect.width; resize();
 }).observe($('compose'));
+const finePointer=matchMedia('(pointer:fine)');
 for(const field of [input,$('edited')]) field.onkeydown=e=>{
-  if(e.key==='Enter' && !e.shiftKey && !e.isComposing) {
+  if(finePointer.matches && e.key==='Enter' && !e.shiftKey && !e.isComposing) {
     e.preventDefault(); field.form.requestSubmit();
   }
 };
@@ -917,7 +1041,7 @@ $('compose').onsubmit=e=>{
 };
 async function readReply(response,append) {
   const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer='',finished=false;
+  let buffer='';
   try {
     while(true) {
       const {done,value}=await reader.read();
@@ -929,57 +1053,67 @@ async function readReply(response,append) {
         const data=line.slice(5).trim();
         if(data==='[DONE]') return;
         if(!data) continue;
-        const chunk=JSON.parse(data);
-        if(chunk.error) throw new Error(t('failed'));
-        const choice=chunk.choices?.[0];
+        let chunk;
+        try { chunk=JSON.parse(data) } catch { continue }
+        if(chunk?.error) throw new Error(t('failed'));
+        const choice=chunk?.choices?.[0];
         if(typeof choice?.delta?.content==='string') append(choice.delta.content);
-        if(choice?.finish_reason) finished=true;
       }
-      if(done) {
-        if(!finished) throw new Error(t('failed'));
-        return;
-      }
+      if(done) return; // send() still rejects an empty reply.
     }
   } finally { reader.cancel().catch(()=>{}) }
 }
-function messages() {
-  const result=[];
-  for(const {question,file,answer} of chat.turns) {
-    const content=file?question+'\n\n'+JSON.stringify(file):question;
-    result.push({role:'user',content});
-    if(answer) result.push({role:'assistant',content:answer});
+function messages(file) {
+  // Fit complete recent turns inside the window server's 4 MiB JSON limit.
+  const result=[],encoder=new TextEncoder();
+  let space=4*1024*1024-16;
+  for(let i=chat.turns.length-1;i>=0;i--) {
+    const {question,filename,answer}=chat.turns[i];
+    const attachment=i===chat.turns.length-1 && file?file:filename?{name:filename}:null;
+    const content=attachment?question+'\n\n'+JSON.stringify(attachment):question;
+    const pair=[{role:'user',content}];
+    if(answer) pair.push({role:'assistant',content:answer});
+    space-=encoder.encode(JSON.stringify(pair)).length;
+    if(space<0 && result.length) { feedback(t('shortened')); break }
+    result.push(pair);
   }
-  return result;
+  return result.reverse().flat();
 }
-async function send(question,file) {
-  const turn={question,file,model:state.model,answer:''};
+async function send(question,file,filename=file?.name) {
+  const turn={question,filename,model:state.model,answer:'',error:'stopped'};
   const controller=new AbortController();
   stream={controller,turn}; chat.turns.push(turn);
   input.value=chat.draft=''; chat.file=null;
-  guide(); draw(); resize(); input.focus(); bottom();
+  persist(); guide(); draw(); resize(); input.focus(); bottom();
   text($('live'),t('thinking'));
   let frame;
   try {
-    const response=await api('chat',{messages:messages()},controller.signal);
+    const request=api('chat',{messages:messages(file)},controller.signal);
+    file=null;
+    const response=await request;
     await readReply(response,part=>{
+      if(!part) return;
+      if(!turn.answer) stream.output.replaceChildren();
       turn.answer+=part;
+      stream.pending+=part;
       if(!frame) frame=requestAnimationFrame(()=>{
         frame=null;
         const follow=following();
-        text(stream.output,turn.answer);
+        stream.output.append(stream.pending); stream.pending='';
         if(follow) bottom();
       });
     });
     if(!turn.answer.trim()) throw new Error(t('failed'));
-    answered=true;
+    delete turn.error;
   } catch(err) {
     turn.error=controller.signal.aborted?'stopped':err.message===t('long')?'long':
-      err.message===t('refused')?'refused':err.message===t('offline')?'offline':'failed';
+      err.message===t('refused')?'refused':err.message===t('offline') || err instanceof TypeError ||
+      err.name==='AbortError' && !turn.answer?'offline':'failed';
   } finally {
     cancelAnimationFrame(frame);
     const follow=following();
     if(document.activeElement===$('stop')) input.focus();
-    stream=null; guide(); draw(); controls();
+    stream=null; persist(); guide(); draw(); controls();
     text($('live'),turn.error?t(turn.error):t('received'));
     if(follow) bottom();
     else scrollBox.onscroll();
@@ -989,7 +1123,7 @@ async function send(question,file) {
 const lang=preference('language') || navigator.language.split('-')[0];
 $('language').value=languages.includes(lang)?lang:'en';
 $('theme').value=preference('theme') || 'system';
-layout(); theme(); translate(); poll(); setInterval(poll,2000);
+restore(); layout(); theme(); translate(); bottom(); poll(); setInterval(poll,2000);
 </script>
 </body>
 </html>
