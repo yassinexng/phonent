@@ -104,10 +104,22 @@ object Reminders {
         schedule(c, item)
     }
 
+    /** Such as "today at 18:00", in the app's language, because it goes into translated sentences. */
     fun say(at: Long): String {
         val t = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
-        val day = when (t.toLocalDate()) { LocalDate.now() -> "today"; LocalDate.now().plusDays(1) -> "tomorrow"; else -> t.format(DateTimeFormatter.ofPattern("EEE d MMM")) }
-        return "$day at ${t.format(DateTimeFormatter.ofPattern("HH:mm"))}"
+        val lang = Words.language.takeIf { it in Words.codes && it.isNotEmpty() } ?: "en"
+        val (today, tomorrow, clock) = when (lang) {
+            "fr" -> Triple("aujourd’hui", "demain", "à")
+            "ar" -> Triple("اليوم", "غدًا", "الساعة")
+            "es" -> Triple("hoy", "mañana", "a las")
+            else -> Triple("today", "tomorrow", "at")
+        }
+        val day = when (t.toLocalDate()) {
+            LocalDate.now() -> today
+            LocalDate.now().plusDays(1) -> tomorrow
+            else -> t.format(DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.forLanguageTag(lang)))
+        }
+        return "$day $clock ${t.format(DateTimeFormatter.ofPattern("HH:mm", java.util.Locale.ROOT))}"
     }
 }
 

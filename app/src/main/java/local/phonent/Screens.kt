@@ -197,7 +197,7 @@ object Screens {
             addView(box ?: item(R.drawable.i_search, "Search all chats") { m.open { search(m, null) } }, size(-1, top = 12, bottom = 8))
             addView(status)
             addView(list, size(-1, 0, 1f))
-            if (!searching) addView(text("Hold a conversation to delete it.", 14f, look.soft), size(-1, top = 8, bottom = 8))
+            if (!searching) addView(text("Touch and hold a conversation to delete it.", 14f, look.soft), size(-1, top = 8, bottom = 8))
         }
     }
 

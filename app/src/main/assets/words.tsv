@@ -1,7 +1,7 @@
 This opens Pixel's own wallpaper screen with this picture. Tap the effects button there, choose the 3D effect, then set it.	L’écran de fond d’écran de Pixel s’ouvre avec cette image. Appuie sur le bouton des effets, choisis l’effet 3D, puis applique-le.	يفتح هذا شاشة الخلفيات الخاصة بـ Pixel بهذه الصورة. اضغط على زر التأثيرات هناك، واختر التأثير ثلاثي الأبعاد، ثم عيّن الخلفية.	Esto abre la pantalla de fondos de Pixel con esta imagen. Toca el botón de efectos, elige el efecto 3D y aplícalo.
 The phone's model is private and works offline. A connected service gets your messages and may cost money.	Le modèle du téléphone est privé et fonctionne hors ligne. Un service connecté reçoit tes messages et peut être payant.	نموذج الهاتف يحافظ على خصوصيتك ويعمل دون اتصال. تتلقى الخدمة المتصلة رسائلك وقد تكون مدفوعة.	El modelo del teléfono es privado y funciona sin conexión. Un servicio conectado recibe tus mensajes y puede tener un coste.
 Your chats stay here. It asks before it searches the web or sends a message, and you can change that.	Tes discussions restent ici. Il te demande avant de chercher sur le web ou d’envoyer un message, et tu peux modifier ce réglage.	تبقى محادثاتك هنا. يسألك قبل البحث على الويب أو إرسال رسالة، ويمكنك تغيير ذلك.	Tus chats se quedan aquí. Te pregunta antes de buscar en la web o enviar un mensaje, y puedes cambiarlo.
-MCP servers lend Phonent more tools. It asks before running anything that can change something.	Les serveurs MCP donnent plus d’outils à Phonent. Il te demande avant toute action pouvant modifier quelque chose.	تمنح خوادم MCP أدوات إضافية لـ Phonent. يسألك قبل تشغيل أي شيء قد يُحدث تغييرًا.	Los servidores MCP dan más herramientas a Phonent. Te pregunta antes de ejecutar algo que pueda cambiar algo.
+MCP servers lend Phonent more tools. It asks before running anything that can change something.	Les serveurs MCP donnent plus d’outils à Phonent. Il te demande avant toute action pouvant modifier quelque chose.	تمنح خوادم MCP أدوات إضافية لـ Phonent. يسألك قبل تشغيل أي شيء قد يُحدث تغييرًا.	Los servidores MCP dan más herramientas a Phonent. Te pregunta antes de cualquier acción que pueda cambiar algo.
 An assistant that lives on your phone, not in the cloud. Tell it what to do and it does it.	Un assistant dans ton téléphone, pas dans le cloud. Dis-lui quoi faire, il s’en charge.	مساعد يعيش على هاتفك، لا في السحابة. أخبره بما تريد وسينفذه.	Un asistente que vive en tu teléfono, no en la nube. Dile qué hacer y lo hará.
 Works with any service that offers an OpenAI-compatible API, also one on your own network.	Fonctionne avec tout service proposant une API compatible OpenAI, même sur ton propre réseau.	يعمل مع أي خدمة توفر API متوافقة مع OpenAI، حتى لو كانت على شبكتك الخاصة.	Funciona con cualquier servicio que ofrezca una API compatible con OpenAI, incluso en tu propia red.
 Speak and watch your words appear. Attach a photo, a video or a sound and ask about it.	Parle et regarde tes mots apparaître. Joins une photo, une vidéo ou un son et pose une question dessus.	تحدّث وشاهد كلماتك تظهر. أرفق صورة أو فيديو أو صوتًا واسأل عنه.	Habla y mira cómo aparecen tus palabras. Adjunta una foto, un vídeo o un audio y pregunta sobre él.
@@ -19,24 +19,24 @@ You can add more in your profile later, or leave it empty.	Tu pourras en ajouter
 Failed: several contacts match: {}}. Ask the user which one	Échec : plusieurs contacts correspondent : {}}. Demande à l’utilisateur lequel	فشل: توجد عدة جهات اتصال مطابقة: {}}. اسأل المستخدم أيها يقصد	Error: coinciden varios contactos: {}}. Pregunta al usuario cuál
 I couldn't hear any words. Try again closer to the phone.	Je n’ai entendu aucun mot. Réessaie plus près du téléphone.	لم أسمع أي كلمات. حاول مجددًا وأنت أقرب إلى الهاتف.	No pude oír ninguna palabra. Inténtalo de nuevo más cerca del teléfono.
 This changes only the app. Your wallpaper stays as it is.	Seule l’appli change. Ton fond d’écran reste tel quel.	هذا يغيّر التطبيق فقط. تبقى خلفيتك كما هي.	Esto solo cambia la app. Tu fondo de pantalla sigue igual.
-That didn't work: {}. Try again with a shorter request.	Ça n’a pas marché: {}. Réessaie avec une demande plus courte.	لم ينجح ذلك: {}. حاول مجددًا بطلب أقصر.	No ha funcionado: {}. Inténtalo de nuevo con una petición más corta.
+That didn't work: {}. Try again with a shorter request.	Ça n’a pas marché : {}. Réessaie avec une demande plus courte.	لم ينجح ذلك: {}. حاول مجددًا بطلب أقصر.	No ha funcionado: {}. Inténtalo de nuevo con una petición más corta.
 No reminders yet. Try “remind me to call home at 6”.	Pas encore de rappel. Essaie “rappelle-moi d’appeler à la maison à 6 heures”.	لا توجد تذكيرات بعد. جرّب “ذكّرني بالاتصال بالمنزل في الساعة 6”.	Aún no hay recordatorios. Prueba “recuérdame llamar a casa a las 6”.
 Allow the microphone in the app's settings to speak	Autorise le micro dans les paramètres de l’appli pour parler	اسمح بالميكروفون في إعدادات التطبيق لتتحدث	Permite el micrófono en los ajustes de la app para hablar
 Email ready. Check it and tap Send in your mail app	E-mail prêt. Vérifie-le et appuie sur Envoyer dans ton appli mail	البريد جاهز. راجعه واضغط على إرسال في تطبيق البريد	Correo listo. Revísalo y toca Enviar en tu app de correo
 Written for {}, but not sent. Tap Send in WhatsApp	Rédigé pour {}, mais pas envoyé. Appuie sur Envoyer dans WhatsApp	تمت الكتابة إلى {}، لكن لم تُرسل الرسالة. اضغط على إرسال في WhatsApp	Escrito para {}, pero sin enviar. Toca Enviar en WhatsApp
-Planned {} for {}: {}. I'll ask you before it is sent	{} prévu pour {}: {}. Je te demanderai avant l’envoi	تمت جدولة {} لـ {}: {}. سأسألك قبل الإرسال	{} programado para {}: {}. Te preguntaré antes de enviarlo
-Number ready. The person still has to tap Call	Numéro prêt. La personne doit encore appuyer sur Appeler	الرقم جاهز. لا يزال على الشخص الضغط على اتصال	Número listo. La persona aún debe tocar Llamar
-Event ready. The person still has to tap Save	Événement prêt. La personne doit encore appuyer sur Enregistrer	الحدث جاهز. لا يزال على الشخص الضغط على حفظ	Evento listo. La persona aún debe tocar Guardar
+Planned {} for {}: {}. I'll ask you before it is sent	Programmé {} pour {} : {}. Je te demanderai avant l’envoi	تمت الجدولة {} إلى {}: {}. سأسألك قبل الإرسال	Programado {} para {}: {}. Te preguntaré antes de enviarlo
+Number ready. The person still has to tap Call	Numéro prêt. Il te reste à appuyer sur Appeler	الرقم جاهز. بقي أن تضغط على اتصال	Número listo. Solo te falta tocar Llamar
+Event ready. The person still has to tap Save	Événement prêt. Il te reste à appuyer sur Enregistrer	الحدث جاهز. بقي أن تضغط على حفظ	Evento listo. Solo te falta tocar Guardar
 Search by itself on Wi-Fi, ask on mobile data	Recherche auto en Wi-Fi, demander sur réseau mobile	البحث تلقائيًا عبر Wi-Fi، والاستئذان عبر بيانات الهاتف	Buscar automáticamente con Wi-Fi, preguntar con datos móviles
-Draft ready. The person still has to send it	Brouillon prêt. La personne doit encore l’envoyer	المسودة جاهزة. لا يزال على الشخص إرسالها	Borrador listo. La persona aún debe enviarlo
+Draft ready. The person still has to send it	Brouillon prêt. Il te reste à l’envoyer	المسودة جاهزة. بقي أن ترسلها	Borrador listo. Solo te falta enviarlo
 Let Phonent look up my newest photo or video	Laisser Phonent trouver ma dernière photo ou vidéo	السماح لـ Phonent بالعثور على أحدث صورة أو فيديو لي	Permitir que Phonent busque mi última foto o vídeo
 Apps you ask me to build will appear here.	Les applis que tu me demandes de créer apparaîtront ici.	ستظهر هنا التطبيقات التي تطلب مني إنشاءها.	Las apps que me pidas crear aparecerán aquí.
 Attach a photo, video, sound or document	Joindre une photo, une vidéo, un son ou un document	إرفاق صورة أو فيديو أو صوت أو مستند	Adjuntar una foto, un vídeo, un audio o un documento
 Write a one-page PDF about healthy sleep	Rédige un PDF d’une page sur les bonnes habitudes de sommeil	اكتب ملف PDF من صفحة واحدة عن النوم الصحي	Escribe un PDF de una página sobre hábitos de sueño saludables
-I need the web for this. Search for “{}”?	J’ai besoin du web pour ça. Rechercher “{}”?	أحتاج إلى الويب لهذا. هل أبحث عن “{}”؟	Necesito la web para esto. ¿Busco “{}”?
+I need the web for this. Search for “{}”?	J’ai besoin du web pour ça. Rechercher “{}” ?	أحتاج إلى الويب لهذا. هل أبحث عن “{}”؟	Necesito la web para esto. ¿Busco “{}”?
 Only the search words leave your phone.	Seuls les mots de recherche quittent ton téléphone.	كلمات البحث فقط هي التي تغادر هاتفك.	Solo las palabras de búsqueda salen de tu teléfono.
 “Open Spotify and turn the volume down”	“Ouvre Spotify et baisse le volume”	“افتح Spotify واخفض الصوت”	“Abre Spotify y baja el volumen”
-Remind me to drink water in 30 minutes	Rappelle-moi de boire de l’eau dans 30 minutes	ذكّرني بشرب الماء بعد 30 دقيقة	Recuérdame beber agua en 30 minutos
+Remind me to drink water in 30 minutes	Rappelle-moi de boire de l’eau dans 30 minutes	ذكّرني بشرب الماء بعد 30 دقيقة	Recuérdame beber agua dentro de 30 minutos
 The model file is missing. Copy it to {}	Le fichier du modèle est introuvable. Copie-le dans {}	ملف النموذج مفقود. انسخه إلى {}	Falta el archivo del modelo. Cópialo en {}
 Your conversations will appear here.	Tes conversations apparaîtront ici.	ستظهر محادثاتك هنا.	Tus conversaciones aparecerán aquí.
 Failed: I don't have that in memory	Échec : je n’ai pas ça en mémoire	فشل: لا أحتفظ بذلك في الذاكرة	Error: no tengo eso en la memoria
@@ -48,12 +48,12 @@ The key is encrypted on this phone.	La clé est chiffrée sur ce téléphone.	ا
 “What does this receipt add up to?”	“Quel est le total de ce ticket de caisse?”	“ما مجموع هذا الإيصال؟”	“¿Cuánto suma este recibo?”
 I'll write it down when you finish	Je le noterai quand tu auras fini	سأدوّنه عندما تنتهي	Lo anotaré cuando termines
 Price per million input tokens ($)	Prix par million de jetons d’entrée ($)	السعر لكل مليون رمز إدخال ($)	Precio por millón de tokens de entrada ($)
-Remind me to stretch in 20 minutes	Rappelle-moi de m’étirer dans 20 minutes	ذكّرني بالتمدد بعد 20 دقيقة	Recuérdame hacer estiramientos en 20 minutos
+Remind me to stretch in 20 minutes	Rappelle-moi de m’étirer dans 20 minutes	ذكّرني بالتمدد بعد 20 دقيقة	Recuérdame hacer estiramientos dentro de 20 minutos
 Written for {}. Tap Send in WhatsApp	Rédigé pour {}. Appuie sur Envoyer dans WhatsApp	تمت الكتابة إلى {}. اضغط على إرسال في WhatsApp	Escrito para {}. Toca Enviar en WhatsApp
 Failed: WhatsApp is not installed	Échec : WhatsApp n’est pas installé	فشل: WhatsApp غير مثبّت	Error: WhatsApp no está instalado
-Hold a conversation to delete it.	Appuie longuement sur une conversation pour la supprimer.	اضغط مطولًا على محادثة لحذفها.	Mantén pulsada una conversación para eliminarla.
-Send this to {} ({}) on WhatsApp?\n\n{}	Envoyer ceci à {} ({}) sur WhatsApp?\n\n{}	هل أرسل هذا إلى {} ({}) عبر WhatsApp؟\n\n{}	¿Enviar esto a {} ({}) por WhatsApp?\n\n{}
-That didn't work. Try another one	Ça n’a pas marché. Essaie autre chose	لم ينجح ذلك. جرّب غيره	No ha funcionado. Prueba con otro
+Touch and hold a conversation to delete it.	Appuie longuement sur une conversation pour la supprimer.	اضغط مطولًا على محادثة لحذفها.	Mantén pulsada una conversación para eliminarla.
+Send this to {} ({}) on WhatsApp?\n\n{}	Envoyer ceci à {} ({}) sur WhatsApp ?\n\n{}	هل أرسل هذا إلى {} ({}) عبر WhatsApp؟\n\n{}	¿Enviar esto a {} ({}) por WhatsApp?\n\n{}
+That didn't work. Try another one	Ça n’a pas marché. Essaie un autre fond d’écran	لم ينجح ذلك. جرّب خلفية أخرى	No ha funcionado. Prueba con otro
 Failed: there is no tool called {}	Échec : aucun outil ne s’appelle {}	فشل: لا توجد أداة باسم {}	Error: no hay ninguna herramienta llamada {}
 “Remember that my locker is 214”	“Retiens que mon casier est le 214”	“تذكّر أن رقم خزانتي هو 214”	“Recuerda que mi taquilla es la 214”
 A timer can last up to 24 hours	Un minuteur peut durer jusqu’à 24 heures	يمكن ضبط المؤقت لمدة تصل إلى 24 ساعة	Un temporizador puede durar hasta 24 horas
@@ -67,13 +67,13 @@ Failed: no reminder like that	Échec : aucun rappel ne correspond	فشل: لا �
 “Remind me to call home at 6”	“Rappelle-moi d’appeler à la maison à 6 heures”	“ذكّرني بالاتصال بالمنزل في الساعة 6”	“Recuérdame llamar a casa a las 6”
 The service can't be reached.	Le service est inaccessible.	يتعذر الوصول إلى الخدمة.	No se puede conectar con el servicio.
 Failed: the message is empty	Échec : le message est vide	فشل: الرسالة فارغة	Error: el mensaje está vacío
-For example: shorter answers	Par exemple: des réponses plus courtes	مثلًا: إجابات أقصر	Por ejemplo: respuestas más cortas
+For example: shorter answers	Par exemple : des réponses plus courtes	مثلًا: إجابات أقصر	Por ejemplo: respuestas más cortas
 I don't know a place called {}	Je ne connais pas d’endroit appelé {}	لا أعرف مكانًا باسم {}	No conozco ningún lugar llamado {}
 Make me a tip calculator app	Crée-moi une appli de calcul de pourboire	أنشئ لي تطبيقًا لحساب البقشيش	Créame una app para calcular propinas
 That time has already passed	Cette heure est déjà passée	لقد مضى ذلك الوقت	Esa hora ya ha pasado
 This document can't be shown	Impossible d’afficher ce document	لا يمكن عرض هذا المستند	No se puede mostrar este documento
-What's the weather tomorrow?	Quel temps fera-t-il demain?	كيف سيكون الطقس غدًا؟	¿Qué tiempo hará mañana?
-Which language do you speak?	Quelle langue parles-tu?	ما اللغة التي تتحدث بها؟	¿Qué idioma hablas?
+What's the weather tomorrow?	Quel temps fera-t-il demain ?	كيف سيكون الطقس غدًا؟	¿Qué tiempo hará mañana?
+Which language do you speak?	Quelle langue parles-tu ?	ما اللغة التي تتحدث بها؟	¿Qué idioma hablas?
 Anything else I should know	Autre chose à savoir	أي شيء آخر عليّ معرفته	Algo más que deba saber
 Make me a water tracker app	Crée-moi une appli pour suivre l’eau que je bois	أنشئ لي تطبيقًا لتتبع شرب الماء	Créame una app para registrar el agua que bebo
 Saved. I'll keep it in mind	Enregistré. Je garde ça en tête	تم الحفظ. سأضعه في الحسبان	Guardado. Lo tendré en cuenta
@@ -88,17 +88,17 @@ Choose a sound or document	Choisir un son ou un document	اختيار صوت أ�
 Monthly spending limit ($)	Plafond de dépenses mensuel ($)	حد الإنفاق الشهري ($)	Límite de gasto mensual ($)
 No camera app is available	Aucune appli appareil photo disponible	لا يتوفر تطبيق كاميرا	No hay ninguna app de cámara disponible
 Pick up where you left off	Reprends où tu en étais	تابع من حيث توقفت	Sigue donde lo dejaste
-You asked me to remind you	Tu m’as demandé de te rappeler	طلبت مني تذكيرك	Me pediste que te lo recordara
-Delete this conversation?	Supprimer cette conversation?	حذف هذه المحادثة؟	¿Eliminar esta conversación?
+You asked me to remind you	Tu m’as demandé de te le rappeler	طلبت مني تذكيرك	Me pediste que te lo recordara
+Delete this conversation?	Supprimer cette conversation ?	حذف هذه المحادثة؟	¿Eliminar esta conversación?
 Failed: {} is not installed	Échec : {} n’est pas installé	فشل: {} غير مثبّت	Error: {} no está instalado
 Give it a name of its own	Donne-lui son propre nom	امنحه اسمًا خاصًا به	Ponle un nombre propio
 “Make me a water tracker”	“Crée-moi un outil pour suivre l’eau que je bois”	“أنشئ لي أداة لتتبع شرب الماء”	“Créame un registro del agua que bebo”
 Tell me something to keep	Dis-moi quelque chose à retenir	أخبرني بشيء لأحفظه	Dime algo que deba recordar
-The search didn't work: {}.	La recherche n’a pas abouti: {}.	لم ينجح البحث: {}.	La búsqueda ha fallado: {}.
+The search didn't work: {}.	La recherche n’a pas abouti : {}.	لم ينجح البحث: {}.	La búsqueda ha fallado: {}.
 This stays on your phone.	Ça reste sur ton téléphone.	يبقى هذا على هاتفك.	Esto se queda en tu teléfono.
-Tokens per day. Highest: {}	Jetons par jour. Maximum: {}	الرموز يوميًا. الأعلى: {}	Tokens al día. Máximo: {}
+Tokens per day. Highest: {}	Jetons par jour. Maximum : {}	الرموز يوميًا. الأعلى: {}	Tokens al día. Máximo: {}
 WhatsApp is not installed	WhatsApp n’est pas installé	WhatsApp غير مثبّت	WhatsApp no está instalado
-What should be different?	Que faut-il changer?	ما الذي تريد تغييره؟	¿Qué quieres cambiar?
+What should be different?	Que faut-il changer ?	ما الذي تريد تغييره؟	¿Qué quieres cambiar?
 Change prices and limits	Modifier les tarifs et les limites	تغيير الأسعار والحدود	Cambiar precios y límites
 Daily spending limit ($)	Plafond de dépenses quotidien ($)	حد الإنفاق اليومي ($)	Límite de gasto diario ($)
 Choose from the gallery	Choisir dans la galerie	اختيار من المعرض	Elegir de la galería
@@ -107,8 +107,8 @@ Okay, I stayed offline.	D’accord, je suis resté hors ligne.	حسنًا، بق
 Show thinking and steps	Afficher la réflexion et les étapes	عرض التفكير والخطوات	Mostrar razonamiento y pasos
 Summarise this document	Résume ce document	لخّص هذا المستند	Resume este documento
 Test and choose a model	Tester et choisir un modèle	اختبار نموذج واختياره	Probar y elegir un modelo
-What should I call you?	Comment dois-je t’appeler?	بماذا أناديك؟	¿Cómo te llamo?
-What should I remember?	Que dois-je retenir?	ماذا تريد أن أتذكر؟	¿Qué debo recordar?
+What should I call you?	Comment dois-je t’appeler ?	بماذا أناديك؟	¿Cómo te llamo?
+What should I remember?	Que dois-je retenir ?	ماذا تريد أن أتذكر؟	¿Qué debo recordar?
 Always search on Wi-Fi	Toujours rechercher en Wi-Fi	البحث دائمًا عبر Wi-Fi	Buscar siempre con Wi-Fi
 Finished tasks removed	Tâches terminées supprimées	تمت إزالة المهام المكتملة	Tareas terminadas eliminadas
 I'll keep that in mind	Je garde ça en tête	سأضع ذلك في الحسبان	Lo tendré en cuenta
@@ -117,9 +117,9 @@ Opening eyes and ears…	J’ouvre les yeux et les oreilles…	أفتح عيني
 The microphone is busy	Le micro est occupé	الميكروفون مشغول	El micrófono está ocupado
 Token, if it needs one	Jeton, si nécessaire	رمز وصول، إذا لزم	Token, si lo necesita
 Turn on the flashlight	Allume la lampe torche	شغّل المصباح	Enciende la linterna
-What can I do for you?	Que puis-je faire pour toi?	كيف يمكنني مساعدتك؟	¿Qué puedo hacer por ti?
+What can I do for you?	Que puis-je faire pour toi ?	كيف يمكنني مساعدتك؟	¿Qué puedo hacer por ti?
 Media volume set to {}%	Volume multimédia réglé à {}%	تم ضبط صوت الوسائط على {}%	Volumen multimedia ajustado al {}%
-Send to {} on WhatsApp?	Envoyer à {} sur WhatsApp?	هل أرسل إلى {} عبر WhatsApp؟	¿Enviar a {} por WhatsApp?
+Send to {} on WhatsApp?	Envoyer à {} sur WhatsApp ?	هل أرسل إلى {} عبر WhatsApp؟	¿Enviar a {} por WhatsApp?
 Tap the arrow to send	Appuie sur la flèche pour envoyer	اضغط على السهم للإرسال	Toca la flecha para enviar
 The task pad is empty	La liste des tâches est vide	قائمة المهام فارغة	La lista de tareas está vacía
 Checking the answer…	Vérification de la réponse…	جارٍ التحقق من الإجابة…	Comprobando la respuesta…
@@ -136,8 +136,8 @@ Home screen widgets	Widgets d’accueil	أدوات الشاشة الرئيسية
 Improve this answer	Améliorer cette réponse	تحسين هذه الإجابة	Mejorar esta respuesta
 Model on this phone	Modèle sur ce téléphone	النموذج على هذا الهاتف	Modelo en este teléfono
 Add to home screen	Ajouter à l’écran d’accueil	إضافة إلى الشاشة الرئيسية	Añadir a la pantalla de inicio
-I'll remind you {}: {}	Je te rappellerai {}: {}	سأذكّرك {}: {}	Te recordaré {}: {}
-Reminder deleted: {}	Rappel supprimé: {}	تم حذف التذكير: {}	Recordatorio eliminado: {}
+I'll remind you {}: {}	Rappel prévu {} : {}	سأذكّرك {}: {}	Te recordaré {}: {}
+Reminder deleted: {}	Rappel supprimé : {}	تم حذف التذكير: {}	Recordatorio eliminado: {}
 Saved to Downloads	Enregistré dans Téléchargements	تم الحفظ في التنزيلات	Guardado en Descargas
 Thinking and steps	Réflexion et étapes	التفكير والخطوات	Razonamiento y pasos
 Timer started for {}	Minuteur lancé pour {}	تم تشغيل المؤقت لمدة {}	Temporizador iniciado para {}
@@ -152,9 +152,9 @@ Show me something	Montre-moi quelque chose	أرني شيئًا	Muéstrame algo
 Tell me about you	Parle-moi de toi	أخبرني عن نفسك	Háblame de ti
 Wallpaper changed	Fond d’écran modifié	تم تغيير الخلفية	Fondo de pantalla cambiado
 Another reaction	Une autre réaction	تفاعل آخر	Otra reacción
-Change my {} app: 	Modifie mon appli {}: 	عدّل تطبيقي {}: 	Cambia mi app {}: 
+Change my {} app: 	Modifie mon appli {} : 	عدّل تطبيقي {}: 	Cambia mi app {}: 
 Home screen only	Écran d’accueil uniquement	الشاشة الرئيسية فقط	Solo pantalla de inicio
-Let {} run “{}”?\n\n{}	Autoriser {} à exécuter “{}”?\n\n{}	هل تسمح لـ {} بتشغيل “{}”؟\n\n{}	¿Permitir que {} ejecute “{}”?\n\n{}
+Let {} run “{}”?\n\n{}	Autoriser {} à exécuter “{}” ?\n\n{}	هل تسمح لـ {} بتشغيل “{}”؟\n\n{}	¿Permitir que {} ejecute “{}”?\n\n{}
 Lock screen only	Écran de verrouillage uniquement	شاشة القفل فقط	Solo pantalla de bloqueo
 Make a small app	Créer une petite appli	إنشاء تطبيق صغير	Crear una app pequeña
 Opening settings	Ouverture des paramètres	جارٍ فتح الإعدادات	Abriendo los ajustes
@@ -169,7 +169,7 @@ WhatsApp sending	Envoi WhatsApp	الإرسال عبر WhatsApp	Envíos por Whats
 Writing {}… {} words	Rédaction de {}… {} mots	جارٍ كتابة {}… {} كلمة	Escribiendo {}… {} palabras
 Animated avatar	Avatar animé	صورة رمزية متحركة	Avatar animado
 Build a new one	Créer une nouvelle appli	إنشاء تطبيق جديد	Crear una nueva
-I'll remember: {}	Je retiens: {}	سأتذكر: {}	Recordaré: {}
+I'll remember: {}	Je retiens : {}	سأتذكر: {}	Recordaré: {}
 Never go online	Rester hors ligne	عدم الاتصال بالإنترنت أبدًا	No conectarse a internet
 Open in browser	Ouvrir dans le navigateur	فتح في المتصفح	Abrir en el navegador
 Opening the map	Ouverture de la carte	جارٍ فتح الخريطة	Abriendo el mapa
@@ -190,7 +190,7 @@ Tokens per day	Jetons par jour	الرموز يوميًا	Tokens al día
 Add something	Ajouter quelque chose	إضافة شيء	Añadir algo
 Conversations	Conversations	المحادثات	Conversaciones
 Flashlight on	Lampe torche allumée	المصباح مضاء	Linterna encendida
-In 10 minutes	Dans 10 minutes	بعد 10 دقائق	En 10 minutos
+In 10 minutes	Dans 10 minutes	بعد 10 دقائق	Dentro de 10 minutos
 Nothing found	Aucun résultat	لا توجد نتائج	No se ha encontrado nada
 Personal data	Données personnelles	البيانات الشخصية	Datos personales
 Previous page	Page précédente	الصفحة السابقة	Página anterior
@@ -198,7 +198,7 @@ Remind me to 	Rappelle-moi de 	ذكّرني بأن 	Recuérdame que
 Reply buttons	Boutons de réponse	أزرار الرد	Botones de respuesta
 Running code…	Exécution du code…	جارٍ تشغيل الكود…	Ejecutando código…
 Turn on Wi-Fi	Active le Wi-Fi	شغّل Wi-Fi	Activa el Wi-Fi
-What is this?	Qu’est-ce que c’est?	ما هذا؟	¿Qué es esto?
+What is this?	Qu’est-ce que c’est ?	ما هذا؟	¿Qué es esto?
 Your reaction	Ta réaction	تفاعلك	Tu reacción
 Add a server	Ajouter un serveur	إضافة خادم	Añadir un servidor
 Add a widget	Ajouter un widget	إضافة أداة	Añadir un widget
@@ -211,13 +211,13 @@ Send message	Envoyer un message	إرسال رسالة	Enviar mensaje
 Take a photo	Prendre une photo	التقاط صورة	Hacer una foto
 Your message	Ton message	رسالتك	Tu mensaje
 Your profile	Ton profil	ملفك الشخصي	Tu perfil
-Added to {}: {}	Ajouté à {}: {}	تمت الإضافة إلى {}: {}	Añadido a {}: {}
+Added to {}: {}	Ajouté à {} : {}	تمت الإضافة إلى {}: {}	Añadido a {}: {}
 Add to home	Ajouter à l’accueil	إضافة إلى الرئيسية	Añadir al inicio
 Ask Phonent	Demander à Phonent	اسأل Phonent	Preguntar a Phonent
 Change this	Modifier ceci	تغيير هذا	Cambiar esto
 Connecting…	Connexion…	جارٍ الاتصال…	Conectando…
 Flashlight 	Lampe torche 	المصباح 	Linterna 
-Forgotten: {}	Oublié: {}	تم النسيان: {}	Olvidado: {}
+Forgotten: {}	Oublié : {}	تم النسيان: {}	Olvidado: {}
 Good answer	Bonne réponse	إجابة جيدة	Buena respuesta
 Home screen	Écran d’accueil	الشاشة الرئيسية	Pantalla de inicio
 Lock screen	Écran de verrouillage	شاشة القفل	Pantalla de bloqueo
@@ -233,7 +233,7 @@ Don't send	Ne pas envoyer	عدم الإرسال	No enviar
 Not set up	Non configuré	غير مُعدّ	Sin configurar
 Occupation	Profession	المهنة	Ocupación
 Searching…	Recherche…	جارٍ البحث…	Buscando…
-Sent to {}: {}	Envoyé à {}: {}	تم الإرسال إلى {}: {}	Enviado a {}: {}
+Sent to {}: {}	Envoyé à {} : {}	تم الإرسال إلى {}: {}	Enviado a {}: {}
 This month	Ce mois-ci	هذا الشهر	Este mes
 This phone	Ce téléphone	هذا الهاتف	Este teléfono
 Waking up…	Réveil…	أستيقظ…	Despertando…
@@ -244,13 +244,13 @@ About you	À propos de toi	عنك	Sobre ti
 All chats	Toutes les discussions	كل المحادثات	Todos los chats
 App theme	Thème de l’appli	مظهر التطبيق	Tema de la app
 Change it	Modifier ça	غيّره	Cámbialo
-Forget it	Oublie ça	انسَ ذلك	Olvídalo
+Forget it	Oublier	انسَ ذلك	Olvidar
 {} is ready	{} est prêt	{} جاهز	{} está listo
 It builds	Il crée	ينشئ التطبيقات	Crea
 Listening	À l’écoute	أستمع	Escuchando
 Next page	Page suivante	الصفحة التالية	Página siguiente
 Reminders	Rappels	التذكيرات	Recordatorios
-Send to {}?	Envoyer à {}?	هل أرسل إلى {}؟	¿Enviar a {}?
+Send to {}?	Envoyer à {} ?	هل أرسل إلى {}؟	¿Enviar a {}?
 Thinking…	Réflexion…	أفكّر…	Pensando…
 This chat	Cette discussion	هذه المحادثة	Este chat
 Writing {}…	Rédaction de {}…	جارٍ كتابة {}…	Escribiendo {}…
@@ -277,8 +277,8 @@ Sent to {}	Envoyé à {}	تم الإرسال إلى {}	Enviado a {}
 Settings	Paramètres	الإعدادات	Ajustes
 Try this	Essaie ceci	جرّب هذا	Prueba esto
 Turn off	Désactiver	إيقاف	Desactivar
-Web: ask	Web: demander	الويب: السؤال أولًا	Web: preguntar
-Web: off	Web: désactivé	الويب: معطّل	Web: desactivada
+Web: ask	Web : demander	الويب: السؤال أولًا	Web: preguntar
+Web: off	Web : désactivé	الويب: معطّل	Web: desactivada
 Address	Adresse	العنوان	Dirección
 API key	Clé API	مفتاح API	Clave API
 Concise	Concis	موجز	Conciso
@@ -293,11 +293,11 @@ Profile	Profil	الملف الشخصي	Perfil
 Replies	Réponses	الردود	Respuestas
 See all	Tout voir	عرض الكل	Ver todo
 Turn on	Activer	تشغيل	Activar
-Web: on	Web: activé	الويب: مفعّل	Web: activada
+Web: on	Web : activé	الويب: مفعّل	Web: activada
 Cancel	Annuler	إلغاء	Cancelar
 Change	Modifier	تغيير	Cambiar
 Delete	Supprimer	حذف	Eliminar
-Done: {}	Terminé: {}	تم: {}	Listo: {}
+Done: {}	Terminé : {}	تم: {}	Listo: {}
 Formal	Formel	رسمي	Formal
 Got it	Compris	فهمت	Entendido
 Medium	Moyen	متوسط	Media
@@ -355,12 +355,12 @@ of {}	sur {}	من {}	de {}
 {} will take about {} minutes.	{} prendra environ {} minutes.	سيستغرق {} نحو {} دقائق.	{} tardará unos {} minutos.
 Writing the app… about {} s left	Écriture de l’appli… encore {} s environ	جارٍ كتابة التطبيق… بقي نحو {} ث	Escribiendo la app… quedan unos {} s
 Writing the app… almost done	Écriture de l’appli… presque fini	جارٍ كتابة التطبيق… أوشك على الانتهاء	Escribiendo la app… casi listo
-Which one do you mean?	De qui parlez-vous ?	من تقصد؟	¿A quién te refieres?
+Which one do you mean?	De qui parles-tu ?	من تقصد؟	¿A quién te refieres?
 None of them	Aucun	لا أحد منهم	Ninguno
 Turn it on	Activer	تشغيل	Activar
-Turn on Phonent once in the accessibility settings, and I press Send for you from then on.	Activez Phonent une fois dans les réglages d’accessibilité, et j’appuierai ensuite sur Envoyer pour vous.	فعّل Phonent مرة واحدة في إعدادات إمكانية الوصول، وسأضغط زر الإرسال بدلًا منك بعد ذلك.	Activa Phonent una vez en los ajustes de accesibilidad y después pulsaré Enviar por ti.
+Turn on Phonent once in the accessibility settings, and I press Send for you from then on.	Active Phonent une fois dans les paramètres d’accessibilité, et j’appuierai ensuite sur Envoyer pour toi.	فعّل Phonent مرة واحدة في إعدادات إمكانية الوصول، وسأضغط زر الإرسال بدلًا منك بعد ذلك.	Activa Phonent una vez en los ajustes de accesibilidad y después pulsaré Enviar por ti.
 Choose a model file	Choisir un fichier de modèle	اختيار ملف نموذج	Elegir un archivo de modelo
-Any model in the LiteRT-LM format (.litertlm) works. You can also put it in this folder:	Tout modèle au format LiteRT-LM (.litertlm) convient. Vous pouvez aussi le placer dans ce dossier :	يعمل أي نموذج بصيغة LiteRT-LM (.litertlm). يمكنك أيضًا وضعه في هذا المجلد:	Sirve cualquier modelo en formato LiteRT-LM (.litertlm). También puedes ponerlo en esta carpeta:
+Any model in the LiteRT-LM format (.litertlm) works. You can also put it in this folder:	Tout modèle au format LiteRT-LM (.litertlm) convient. Tu peux aussi le placer dans ce dossier :	يعمل أي نموذج بصيغة LiteRT-LM (.litertlm). يمكنك أيضًا وضعه في هذا المجلد:	Sirve cualquier modelo en formato LiteRT-LM (.litertlm). También puedes ponerlo en esta carpeta:
 This file can't be read.	Ce fichier est illisible.	تعذرت قراءة هذا الملف.	No se puede leer este archivo.
 Only .litertlm model files work.	Seuls les modèles .litertlm fonctionnent.	تعمل ملفات النماذج .litertlm فقط.	Solo funcionan los modelos .litertlm.
 There isn't enough free space for this model.	Il n’y a pas assez d’espace pour ce modèle.	لا توجد مساحة كافية لهذا النموذج.	No hay espacio suficiente para este modelo.
@@ -370,7 +370,7 @@ The model couldn't be copied.	Le modèle n’a pas pu être copié.	تعذر ن�
 Control	Contrôle	التحكم	Control
 What Phonent may do	Ce que Phonent peut faire	ما يمكن لـ Phonent فعله	Qué puede hacer Phonent
 What Phonent did	Ce que Phonent a fait	ما فعله Phonent	Qué ha hecho Phonent
-Sending, sharing and deleting always ask first.	Envoyer, partager et supprimer demandent toujours ton accord.	الإرسال والمشاركة والحذف تتطلب موافقتك دائمًا.	Enviar, compartir y borrar siempre piden permiso.
+Sending, sharing and deleting always ask first.	Envoyer, partager et supprimer demandent toujours ton accord.	الإرسال والمشاركة والحذف تتطلب موافقتك دائمًا.	Enviar, compartir y eliminar siempre piden permiso.
 Allow	Autoriser	السماح	Permitir
 Ask	Demander	السؤال	Preguntar
 Voice	Voix	الصوت	Voz
@@ -379,7 +379,7 @@ Messages	Messages	الرسائل	Mensajes
 Reminders and routines	Rappels et routines	التذكيرات والروتين	Recordatorios y rutinas
 Mini apps	Mini-applis	التطبيقات المصغرة	Miniaplicaciones
 Web	Web	الويب	Web
-Phone controls	Commandes du téléphone	أدوات الهاتف	Controles del teléfono
+Phone controls	Commandes du téléphone	التحكم في الهاتف	Controles del teléfono
 Nothing yet. What I do for you will be listed here.	Rien pour l’instant. Ce que je fais pour toi apparaîtra ici.	لا شيء بعد. سيظهر هنا ما أفعله لك.	Nada todavía. Lo que haga por ti aparecerá aquí.
 Names, messages and facts are left out.	Les noms, messages et informations n’y figurent pas.	لا تُدرج الأسماء والرسائل والمعلومات.	No se incluyen nombres, mensajes ni datos.
 Undo	Annuler	تراجع	Deshacer
@@ -389,7 +389,7 @@ Nothing to undo	Rien à annuler	لا يوجد ما يمكن التراجع عن�
 Undo unavailable. Check the current value.	Annulation impossible. Vérifie la valeur actuelle.	التراجع غير متاح. تحقق من القيمة الحالية.	No se puede deshacer. Comprueba el valor actual.
 Changed since then. Nothing was overwritten.	Modifié depuis. Rien n’a été remplacé.	تغيّر منذ ذلك الحين. لم يُستبدل شيء.	Ha cambiado desde entonces. No se ha sobrescrito nada.
 Couldn't undo. Check the current value and try again.	Annulation impossible. Vérifie la valeur actuelle et réessaie.	تعذّر التراجع. تحقق من القيمة الحالية وحاول مجددًا.	No se pudo deshacer. Comprueba el valor actual e inténtalo de nuevo.
-Android can't restore the wallpaper. Open wallpaper settings.	Android ne peut pas rétablir le fond d’écran. Ouvre ses réglages.	لا يستطيع Android استعادة الخلفية. افتح إعدادات الخلفية.	Android no puede restaurar el fondo. Abre sus ajustes.
+Android can't restore the wallpaper. Open wallpaper settings.	Android ne peut pas rétablir le fond d’écran. Ouvre les paramètres du fond d’écran.	لا يستطيع Android استعادة الخلفية. افتح إعدادات الخلفية.	Android no puede restaurar el fondo. Abre los ajustes del fondo de pantalla.
 Android can't undo this alarm. Open Clock → Alarms.	Android ne peut pas annuler cette alarme. Ouvre Horloge → Alarmes.	لا يستطيع Android إلغاء هذا المنبه. افتح الساعة ← المنبهات.	Android no puede deshacer esta alarma. Abre Reloj → Alarmas.
 Android can't undo this timer. Open Clock → Timers.	Android ne peut pas annuler ce minuteur. Ouvre Horloge → Minuteurs.	لا يستطيع Android إلغاء هذا المؤقت. افتح الساعة ← المؤقتات.	Android no puede deshacer este temporizador. Abre Reloj → Temporizadores.
 Android can't undo this here. Check the app you used.	Android ne peut pas annuler ceci ici. Vérifie l’appli utilisée.	لا يستطيع Android التراجع عن هذا هنا. تحقق من التطبيق المستخدم.	Android no puede deshacerlo aquí. Revisa la aplicación usada.
@@ -415,7 +415,7 @@ Restoring…	Restauration…	جارٍ الاستعادة…	Restaurando…
 Backup saved	Sauvegarde enregistrée	حُفظت النسخة الاحتياطية	Copia guardada
 Backup restored	Sauvegarde restaurée	استُعيدت النسخة الاحتياطية	Copia restaurada
 That didn't work. Nothing was changed.	Échec. Rien n’a été modifié.	لم ينجح ذلك. لم يتغير شيء.	No ha funcionado. No se ha cambiado nada.
-Could not open the backup. Check the password or choose another backup.	Impossible d’ouvrir la sauvegarde. Vérifie le mot de passe ou choisis-en une autre.	تعذّر فتح النسخة. تحقق من كلمة المرور أو اختر نسخة أخرى.	No se pudo abrir la copia. Comprueba la contraseña o elige otra.
+Could not open the backup. Check the password or choose another backup.	Impossible d’ouvrir la sauvegarde. Vérifie le mot de passe ou choisis une autre sauvegarde.	تعذّر فتح النسخة. تحقق من كلمة المرور أو اختر نسخة أخرى.	No se pudo abrir la copia. Comprueba la contraseña o elige otra copia.
 Could not save the backup. Check your data and free space, then try again.	Impossible d’enregistrer. Vérifie tes données et l’espace libre, puis réessaie.	تعذّر الحفظ. تحقق من بياناتك والمساحة المتاحة ثم حاول مجددًا.	No se pudo guardar. Comprueba tus datos y el espacio libre, e inténtalo de nuevo.
 Could not put all data back. Keep the app installed and get help before trying again.	Toutes les données n’ont pas pu être remises. Garde l’appli installée et demande de l’aide avant de réessayer.	تعذّرت إعادة كل البيانات. أبقِ التطبيق مثبتًا واطلب المساعدة قبل المحاولة مجددًا.	No se pudieron recuperar todos los datos. No desinstales la aplicación y pide ayuda antes de reintentar.
 Restore failed. Your previous data is back. Check free space and try again.	Échec de la restauration. Tes données précédentes sont revenues. Vérifie l’espace libre et réessaie.	فشلت الاستعادة. عادت بياناتك السابقة. تحقق من المساحة وحاول مجددًا.	Falló la restauración. Tus datos anteriores están de vuelta. Comprueba el espacio e inténtalo de nuevo.
@@ -423,13 +423,13 @@ Free up space on this phone and try restoring again.	Libère de l’espace sur c
 Update Phonent to open this newer backup.	Mets Phonent à jour pour ouvrir cette sauvegarde plus récente.	حدّث Phonent لفتح هذه النسخة الأحدث.	Actualiza Phonent para abrir esta copia más reciente.
 Yes	Oui	نعم	Sí
 Okay, I didn't do that.	D’accord, je ne l’ai pas fait.	حسنًا، لم أفعل ذلك.	De acuerdo, no lo he hecho.
-This tool is off. Turn it on in settings to use it.	Cet outil est désactivé. Active-le dans les réglages.	هذه الأداة متوقفة. شغّلها من الإعدادات لاستخدامها.	Esta herramienta está desactivada. Actívala en los ajustes.
+This tool is off. Turn it on in settings to use it.	Cet outil est désactivé. Active-le dans les paramètres.	هذه الأداة متوقفة. شغّلها من الإعدادات لاستخدامها.	Esta herramienta está desactivada. Actívala en los ajustes.
 This tool is unavailable. Check the name or reconnect the server.	Cet outil est indisponible. Vérifie le nom ou reconnecte le serveur.	هذه الأداة غير متاحة. تحقق من الاسم أو أعد توصيل الخادم.	Esta herramienta no está disponible. Comprueba el nombre o reconecta el servidor.
-I couldn't check access. Check the tool settings and try again.	Impossible de vérifier l’accès. Vérifie les réglages et réessaie.	تعذّر التحقق من الإذن. راجع إعدادات الأداة وحاول مجددًا.	No pude comprobar el permiso. Revisa los ajustes e inténtalo de nuevo.
+I couldn't check access. Check the tool settings and try again.	Impossible de vérifier l’accès. Vérifie les paramètres de l’outil et réessaie.	تعذّر التحقق من الإذن. راجع إعدادات الأداة وحاول مجددًا.	No pude comprobar el permiso. Revisa los ajustes e inténtalo de nuevo.
 I didn't find that in the document.	Je n’ai pas trouvé cela dans le document.	لم أجد ذلك في المستند.	No lo he encontrado en el documento.
 Approve this message	Approuve ce message	الموافقة على هذه الرسالة	Aprueba este mensaje
 Set a screen lock on this phone first	Configure d’abord un verrouillage d’écran	عيّن قفلًا للشاشة أولًا	Configura antes un bloqueo de pantalla
-Send by itself, approve now	Envoi automatique, approuver maintenant	إرسال تلقائي، الموافقة الآن	Enviar solo, aprobar ahora
+Send by itself, approve now	Envoi automatique, approuver maintenant	إرسال تلقائي، الموافقة الآن	Enviar automáticamente, aprobar ahora
 Ask me again then	Me redemander à ce moment	اسألني مجددًا حينها	Preguntarme entonces
 Send this to {} ({}) on WhatsApp {} ({})?\n\n{}	Envoyer ceci à {} ({}) sur WhatsApp {} ({}) ?\n\n{}	إرسال هذا إلى {} ({}) عبر WhatsApp {} ({})؟\n\n{}	¿Enviar esto a {} ({}) por WhatsApp {} ({})?\n\n{}
 Not planned, as you wished	Non programmé, comme tu le voulais	لم تُجدول، كما أردت	No programado, como querías
@@ -445,18 +445,18 @@ Start a timer?	Lancer un minuteur ?	بدء مؤقت؟	¿Iniciar un temporizador?
 Add a calendar event?	Ajouter un événement ?	إضافة حدث إلى التقويم؟	¿Añadir un evento?
 Add a task?	Ajouter une tâche ?	إضافة مهمة؟	¿Añadir una tarea?
 Set a reminder?	Créer un rappel ?	إنشاء تذكير؟	¿Crear un recordatorio?
-Delete a reminder?	Supprimer un rappel ?	حذف تذكير؟	¿Borrar un recordatorio?
+Delete a reminder?	Supprimer un rappel ?	حذف تذكير؟	¿Eliminar un recordatorio?
 Read your tasks?	Lire tes tâches ?	قراءة مهامك؟	¿Leer tus tareas?
 Mark a task as done?	Marquer une tâche comme faite ?	وضع علامة على مهمة كمكتملة؟	¿Marcar una tarea como hecha?
-Delete completed tasks?	Supprimer les tâches terminées ?	حذف المهام المكتملة؟	¿Borrar las tareas hechas?
+Delete completed tasks?	Supprimer les tâches terminées ?	حذف المهام المكتملة؟	¿Eliminar las tareas terminadas?
 Create a document?	Créer un document ?	إنشاء مستند؟	¿Crear un documento?
-Run code?	Exécuter du code ?	تشغيل الشيفرة؟	¿Ejecutar código?
+Run code?	Exécuter du code ?	تشغيل الكود؟	¿Ejecutar código?
 Create a mini app?	Créer une mini-appli ?	إنشاء تطبيق مصغر؟	¿Crear una miniaplicación?
 Change a mini app?	Modifier une mini-appli ?	تغيير تطبيق مصغر؟	¿Cambiar una miniaplicación?
 Open a mini app?	Ouvrir une mini-appli ?	فتح تطبيق مصغر؟	¿Abrir una miniaplicación?
 Search the web?	Chercher sur le web ?	البحث في الويب؟	¿Buscar en la web?
 Save this in memory?	Garder ceci en mémoire ?	حفظ هذا في الذاكرة؟	¿Guardar esto en la memoria?
-Delete this from memory?	Effacer ceci de la mémoire ?	حذف هذا من الذاكرة؟	¿Borrar esto de la memoria?
+Delete this from memory?	Effacer ceci de la mémoire ?	حذف هذا من الذاكرة؟	¿Eliminar esto de la memoria?
 Open an app?	Ouvrir une appli ?	فتح تطبيق؟	¿Abrir una aplicación?
 Switch the flashlight on or off?	Allumer ou éteindre la lampe ?	تشغيل المصباح أو إطفاؤه؟	¿Encender o apagar la linterna?
 Change the volume?	Changer le volume ?	تغيير مستوى الصوت؟	¿Cambiar el volumen?
@@ -467,15 +467,15 @@ Check battery, storage and memory?	Vérifier batterie, stockage et mémoire ?	ف
 Change the wallpaper?	Changer le fond d’écran ?	تغيير الخلفية؟	¿Cambiar el fondo de pantalla?
 Let the connected server run this action?	Laisser le serveur connecté exécuter cette action ?	السماح للخادم المتصل بتنفيذ هذا الإجراء؟	¿Permitir que el servidor conectado ejecute esta acción?
 Send this request to the connected server?	Envoyer cette demande au serveur connecté ?	إرسال هذا الطلب إلى الخادم المتصل؟	¿Enviar esta petición al servidor conectado?
-Planned {} for {}: {}. It is sent by itself if the phone is unlocked then. Otherwise I'll ask you	{} prévu pour {} : {}. Il partira seul si le téléphone est déverrouillé. Sinon, je te demanderai	تمت جدولة {} لـ {}: {}. ستُرسل تلقائيًا إذا كان الهاتف غير مقفل حينها، وإلا سأسألك	{} programado para {}: {}. Se enviará solo si el teléfono está desbloqueado. Si no, te preguntaré
+Planned {} for {}: {}. It is sent by itself if the phone is unlocked then. Otherwise I'll ask you	Programmé {} pour {} : {}. Il partira automatiquement si le téléphone est déverrouillé à ce moment-là. Sinon, je te demanderai	تمت الجدولة {} إلى {}: {}. ستُرسل تلقائيًا إذا كان الهاتف غير مقفل حينها، وإلا سأسألك	Programado {} para {}: {}. Se enviará automáticamente si el teléfono está desbloqueado en ese momento. Si no, te preguntaré
 I read the best matching parts: {} of {} pages.	J’ai lu les parties les plus proches : {} pages sur {}.	قرأت الأجزاء الأقرب: {} من {} صفحة.	He leído las partes más relacionadas: {} de {} páginas.
 You already have an app called {}. Ask me to change it, or pick another name.	Tu as déjà une appli appelée {}. Demande-moi de la modifier ou choisis un autre nom.	لديك تطبيق باسم {} بالفعل. اطلب مني تغييره أو اختر اسمًا آخر.	Ya tienes una aplicación llamada {}. Pídeme cambiarla o elige otro nombre.
 I'm still working on something else. Try again in a moment.	Je travaille encore sur autre chose. Réessaie dans un instant.	ما زلت أعمل على شيء آخر. حاول مجددًا بعد لحظة.	Todavía estoy con otra cosa. Inténtalo de nuevo en un momento.
 Your computer	Ton ordinateur	حاسوبك	Tu ordenador
 Connect to this computer?	Se connecter à cet ordinateur ?	الاتصال بهذا الحاسوب؟	¿Conectar con este ordenador?
-Your messages are encrypted as they travel to that computer over your home network. Only connect to a computer you trust, because its owner can read them.	Vos messages sont chiffrés pendant leur trajet vers cet ordinateur sur votre réseau domestique. Connectez-vous seulement à un ordinateur de confiance, car son propriétaire peut les lire.	رسائلك مشفّرة أثناء انتقالها إلى ذلك الحاسوب عبر شبكتك المنزلية. اتصل فقط بحاسوب تثق به، لأن صاحبه يستطيع قراءتها.	Tus mensajes viajan cifrados hasta ese ordenador por tu red doméstica. Conéctate solo a un ordenador de confianza, porque su propietario puede leerlos.
-This computer's certificate is not the one you connected to. Scan its code again if you trust it.	Le certificat de cet ordinateur n'est pas celui auquel vous vous étiez connecté. Scannez de nouveau son code si vous lui faites confiance.	شهادة هذا الحاسوب ليست الشهادة التي اتصلت بها. امسح رمزه مرة أخرى إذا كنت تثق به.	El certificado de este ordenador no es el que conectaste. Vuelve a escanear su código si confías en él.
-This connection is from an older version without encryption. Scan the code on your computer again.	Cette connexion vient d'une ancienne version sans chiffrement. Scannez de nouveau le code sur votre ordinateur.	هذا الاتصال من إصدار أقدم بلا تشفير. امسح الرمز على حاسوبك مرة أخرى.	Esta conexión es de una versión anterior sin cifrado. Vuelve a escanear el código de tu ordenador.
+Your messages are encrypted as they travel to that computer over your home network. Only connect to a computer you trust, because its owner can read them.	Tes messages sont chiffrés pendant leur trajet vers cet ordinateur sur ton réseau domestique. Connecte-toi seulement à un ordinateur de confiance, car son propriétaire peut les lire.	رسائلك مشفّرة أثناء انتقالها إلى ذلك الحاسوب عبر شبكتك المنزلية. اتصل فقط بحاسوب تثق به، لأن صاحبه يستطيع قراءتها.	Tus mensajes viajan cifrados hasta ese ordenador por tu red doméstica. Conéctate solo a un ordenador de confianza, porque su propietario puede leerlos.
+This computer's certificate is not the one you connected to. Scan its code again if you trust it.	Le certificat de cet ordinateur n’est plus le même que lors de ta connexion. Scanne de nouveau son code si tu fais confiance à cet ordinateur.	شهادة هذا الحاسوب ليست الشهادة التي اتصلت بها. امسح رمزه مرة أخرى إذا كنت تثق به.	El certificado de este ordenador no es el mismo que cuando te conectaste. Vuelve a escanear su código si confías en el ordenador.
+This connection is from an older version without encryption. Scan the code on your computer again.	Cette connexion vient d’une ancienne version sans chiffrement. Scanne de nouveau le code sur ton ordinateur.	هذا الاتصال من إصدار أقدم بلا تشفير. امسح الرمز على حاسوبك مرة أخرى.	Esta conexión es de una versión anterior sin cifrado. Vuelve a escanear el código de tu ordenador.
 Connected to your computer	Connecté à ton ordinateur	تم الاتصال بحاسوبك	Conectado a tu ordenador
 Answer on this phone instead	Répondre plutôt sur ce téléphone	الإجابة على هذا الهاتف بدلًا من ذلك	Responder en este teléfono
 Use this phone's model	Utiliser le modèle du téléphone	استخدام نموذج هذا الهاتف	Usar el modelo del teléfono
@@ -485,15 +485,15 @@ Use this phone's model	Utiliser le modèle du téléphone	استخدام نمو�
 Anyone with the code can use the model but can't access your files.	Toute personne ayant le code peut utiliser le modèle, mais pas accéder à tes fichiers.	يمكن لمن يملك الرمز استخدام النموذج لكن لا يمكنه الوصول إلى ملفاتك.	Quien tenga el código puede usar el modelo, pero no acceder a tus archivos.
 Look at the latest photo	Regarder la dernière photo	عرض أحدث صورة	Mirar la última foto
 Write text messages	Écrire des SMS	كتابة رسائل نصية	Escribir SMS
-Send WhatsApp messages	Envoyer des messages WhatsApp	إرسال رسائل واتساب	Enviar mensajes de WhatsApp
+Send WhatsApp messages	Envoyer des messages WhatsApp	إرسال رسائل WhatsApp	Enviar mensajes de WhatsApp
 Write emails	Écrire des e-mails	كتابة رسائل البريد	Escribir correos
-Open the dialer	Ouvrir le téléphone	فتح لوحة الاتصال	Abrir el teléfono
+Open the dialer	Ouvrir le clavier d’appel	فتح لوحة الاتصال	Abrir el marcador
 Control music	Contrôler la musique	التحكم بالموسيقى	Controlar la música
 Open maps	Ouvrir les cartes	فتح الخرائط	Abrir mapas
 Run small calculations	Faire de petits calculs	إجراء حسابات صغيرة	Hacer pequeños cálculos
 Remember things	Retenir des choses	تذكّر الأشياء	Recordar cosas
 Forget things	Oublier des choses	نسيان الأشياء	Olvidar cosas
-Read battery and storage	Lire la batterie et le stockage	قراءة البطارية والتخزين	Leer batería y almacenamiento
-The computer can't be reached. Check that both are on the same network, sharing is on, and the computer's firewall lets Phonent in.	Ordinateur injoignable. Vérifie que les deux sont sur le même réseau, que le partage est activé et que le pare-feu de l’ordinateur laisse passer Phonent.	تعذّر الوصول إلى الحاسوب. تأكد من أن الجهازين على الشبكة نفسها وأن المشاركة مفعّلة وأن جدار حماية الحاسوب يسمح لـ Phonent.	No se puede acceder al ordenador. Comprueba que ambos están en la misma red, que se está compartiendo y que el cortafuegos permite Phonent.
+Read battery and storage	Lire la batterie et le stockage	قراءة البطارية والتخزين	Consultar batería y almacenamiento
+The computer can't be reached. Check that both are on the same network, sharing is on, and the computer's firewall lets Phonent in.	Ordinateur injoignable. Vérifie que les deux sont sur le même réseau, que le partage est activé et que le pare-feu de l’ordinateur laisse passer Phonent.	تعذّر الوصول إلى الحاسوب. تأكد من أن الجهازين على الشبكة نفسها وأن المشاركة مفعّلة وأن جدار حماية الحاسوب يسمح لـ Phonent بالاتصال.	No se puede acceder al ordenador. Comprueba que ambos están en la misma red, que se está compartiendo y que el cortafuegos del ordenador deja pasar a Phonent.
 Not connected	Non connecté	غير متصل	No conectado
 Try again	Réessayer	حاول مجددًا	Reintentar
