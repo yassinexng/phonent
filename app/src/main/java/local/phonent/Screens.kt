@@ -487,7 +487,7 @@ object Welcome {
                 dots.layoutParams = size(-1, top = 16, bottom = 12)
                 addView(row(art.apply { layoutParams = size(0, 240, 1f) }, scroll(column(words, dots)).apply { layoutParams = size(0, -1, 1.5f, start = 16) }), size(-1, 0, 1f))
             } else if (screen.screenHeightDp < 560) {
-                art.layoutParams = size(-1, 240)
+                art.layoutParams = size(-1, 168)
                 dots.layoutParams = size(-1, top = 24, bottom = 20)
                 addView(scroll(column(art, words, dots)), size(-1, 0, 1f))
             } else { addView(art, size(-1, 0, 1f)); addView(words); addView(dots, size(-1, top = 24, bottom = 20)) }

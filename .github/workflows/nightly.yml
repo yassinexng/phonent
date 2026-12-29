@@ -25,6 +25,8 @@ jobs:
         run: |
           if [[ -f tests/small_models.py && -f tests/small_model.json ]]; then
             echo 'ready=true' >> "$GITHUB_OUTPUT"
+          elif [[ -f tests/small_models.py || -f tests/small_model.json ]]; then
+            echo 'One of the two small model files is missing.'; exit 1
           else
             echo 'Skipped: small model tests need both tests/small_models.py and tests/small_model.json.' >> "$GITHUB_STEP_SUMMARY"
           fi

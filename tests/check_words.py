@@ -29,6 +29,12 @@ for place, row in rows:
     expected = placeholders(english)
     if any(placeholders(cell) != expected for cell in cells[1:]):
         errors.append(f"{place}: placeholders differ")
+# Fixed texts in the code. Texts put together from parts are not found this way.
+SHOWN = re.compile(r'\b(?:text|button|toast|sheet|say|reply|status|confirm|field)\(\s*(?:m\.\w+, )?"((?:[^"\\]|\\.)*)"')
+for file in sorted((assets.parent / "java").rglob("*.kt")):
+    for literal in SHOWN.findall(file.read_text(encoding="utf-8")):
+        if "$" not in literal and re.search("[A-Za-z]{2}", literal) and literal.replace('\\"', '"').strip() not in keys:
+            errors.append(f"{file.name}: no translation for: {literal}")
 if errors:
     raise SystemExit("\n".join(errors))
 print(f"Checked {len(rows)} translations.")
