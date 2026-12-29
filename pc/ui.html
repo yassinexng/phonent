@@ -3,371 +3,918 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-__TOKEN__'; style-src 'nonce-__TOKEN__'; connect-src 'self'; img-src blob:; font-src data:; base-uri 'none'; form-action 'none'">
 <title>Phonent</title>
-<style>
+<style nonce="__TOKEN__">
+/* Look and Glass, monochrome. */
 :root {
-  color-scheme:dark; --bg:#0c0c0d; --panel:#151516; --field:#1c1c1e; --ink:#f5f5f5;
-  --soft:#a5a5a8; --line:#ffffff20; --edge:#ffffff36; --track:#515154;
-  font:100%/1.5 system-ui,sans-serif; background:var(--bg); color:var(--ink);
+  color-scheme:dark; --back:#0e0e0e; --glow:#4d4d4d; --side:#333; --low:#3d3d3d;
+  --ink:#f5f5f5; --soft:#b8b8b8; --accent:#dbdbdb; --on:#191919;
+  --pane:linear-gradient(#ffffff21,#ffffff0d); --rim:#ffffff52; --wash:#ffffff18; --sheet:#242424f5;
+  font:100%/1.5 Inter,system-ui,sans-serif; color:var(--ink); background:var(--back);
 }
-@media(prefers-color-scheme:light){
-  :root {color-scheme:light; --bg:#f3f3f4; --panel:#fdfdfd; --field:#f5f5f6; --ink:#161617;
-    --soft:#59595e; --line:#00000021; --edge:#00000038; --track:#737378}
+:root.light {
+  color-scheme:light; --back:#ededed; --glow:#fcfcfc; --side:#ccc; --low:#dbdbdb;
+  --ink:#171717; --soft:#525252; --accent:#333; --on:#fafafa;
+  --pane:linear-gradient(#ffffffc7,#ffffff6b); --rim:#00000026; --wash:#00000010; --sheet:#f8f8f8f5;
 }
 * {box-sizing:border-box; min-width:0}
 [hidden] {display:none!important}
-body {margin:auto; max-width:1392px; padding:0 4% 32px; overflow-wrap:anywhere}
-h1,h2,h3,p,form {margin:0}
-h1 {font-size:1.5rem; letter-spacing:-.04em; font-weight:650}
-h2 {font-size:1.25rem; letter-spacing:-.025em; font-weight:600}
-h3 {font-size:1.125rem; font-weight:550}
-p,small,.muted {color:var(--soft)}
-svg {flex:none; width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round}
-.row,button,summary,.picker {display:flex; align-items:center; gap:12px}
+body {
+  margin:0; height:100vh; height:100dvh; padding:16px; display:flex; gap:16px; overflow-wrap:anywhere;
+  background:radial-gradient(circle 90vw at 12% 92%,var(--low),transparent),
+    radial-gradient(circle 85vw at 102% 42%,var(--side),transparent),radial-gradient(circle 95vw at 10% 6%,var(--glow),transparent);
+}
+h1,h2,h3,p,ol,pre,ul,blockquote {margin:0}
+h1,h2,h3,strong,b {font-weight:600}
+h1,h2 {font-size:1.5rem; line-height:1.3; letter-spacing:-.025em}
+h3,dialog h2 {font-size:1.125rem}
+.soft,small,textarea::placeholder {color:var(--soft); opacity:1}
+small,.caption {font-size:.875rem}
+.row,button,.line {display:flex; align-items:center; gap:8px}
 .row {flex-wrap:wrap}
-header {min-height:96px; padding:16px 0; justify-content:space-between}
-#logo {width:36px; height:36px; stroke-width:3}
-button,input,textarea,select {font:inherit; color:inherit; background:none; border:0; padding:0}
-button,summary,.picker {min-height:48px; min-width:48px; cursor:pointer; font-weight:500}
-button {justify-content:center; padding:8px 16px; border:1px solid var(--edge); border-radius:32px; gap:8px}
-button svg {width:20px; height:20px}
-button:enabled:hover,.picker:hover,summary:hover {background:var(--line)}
-:disabled,.picker:has(:disabled) {opacity:.55; cursor:default}
-:focus-visible,.picker:focus-within {outline:2px solid var(--ink); outline-offset:3px}
-main {display:grid; grid-template-columns:minmax(0,1fr) clamp(320px,29%,376px); gap:24px; min-height:calc(100dvh - 128px)}
-section,aside {background:var(--panel); border:1px solid var(--line); border-radius:24px; display:flex; flex-direction:column; box-shadow:inset 0 1px #ffffff06}
-.bar {padding:16px 24px; border-bottom:1px solid var(--line); gap:16px}
-.picker {position:relative; padding:0 8px; border-radius:12px; max-width:100%; gap:8px; min-width:min(100%,7rem)}
-.picker span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.picker svg:last-child,summary svg {width:16px; color:var(--soft)}
-select {position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer}
-option {color:var(--ink); background:var(--panel)}
-#servers {margin-inline-start:-8px}
-#models {border-inline-start:1px solid var(--line); padding-inline-start:16px; border-radius:0}
-#custom {padding:16px 24px; border-bottom:1px solid var(--line)}
-input {border:1px solid var(--edge); border-radius:12px; padding:12px; width:100%; min-height:48px}
-#custom label {flex:1 1 16rem}
-#custom {align-items:end}
-#intro {margin:auto; padding:32px 24px; text-align:center; max-width:38rem}
-#wave {display:block; width:100%; max-width:360px; height:auto; margin:0 auto 24px; stroke-width:.85}
-#headline {font-size:clamp(1.6rem,2.5vw,2.25rem); line-height:1.25; letter-spacing:-.04em; margin-bottom:8px}
-#again {margin:24px auto 0}
-#log {flex:1 0 18rem; height:0; overflow:auto; padding:24px 8%; scrollbar-width:thin}
-article {margin-bottom:32px; white-space:pre-wrap}
-article strong {display:block; margin-bottom:8px; font-weight:600}
-article.user {margin-inline-start:auto; width:fit-content; max-width:88%; padding:12px 16px; background:var(--line); border-radius:20px}
-article small {display:block; margin-top:8px}
-#compose {margin:16px 24px 0; padding:12px; padding-inline-start:20px; border-radius:24px; border:1px solid var(--edge); background:var(--field); align-items:flex-end}
-#compose:focus-within {border-color:var(--ink)}
-textarea {resize:none; flex:1 1 8rem; min-height:48px; max-height:10rem; padding:12px 0; outline:none!important}
-textarea::placeholder {color:var(--soft)}
-#send,#stop {background:var(--ink); color:var(--bg); margin-inline-start:auto}
-#send {padding:0; border-radius:50%}
-#send:disabled {opacity:.8}
-#send svg {width:24px; height:24px; stroke-width:2}
-#hint {font-size:.875rem; text-align:center; margin:12px 16px 20px}
-.error:not(:empty) {padding:16px 24px; color:var(--ink); white-space:pre-wrap}
-aside .bar {justify-content:space-between}
-#share {border:none; padding:0; margin-inline-start:auto; border-radius:16px}
-#share span {background:var(--track); border-radius:32px; padding:4px; width:48px; display:flex}
-#share span::after {content:''; width:20px; height:20px; border-radius:50%; background:white; transition:transform 180ms}
-#share[aria-checked=true] span {background:var(--ink)}
-#share[aria-checked=true] span::after {background:var(--bg); transform:translateX(20px)}
-[dir=rtl] #share[aria-checked=true] span::after {transform:translateX(-20px)}
-#pair {margin:auto; width:100%; text-align:center; padding:24px}
-aside:has(#share[aria-checked="true"]) #art, :has(> #share[aria-checked="true"]) ~ * #art {display:none !important}
-#art {width:100%; max-width:208px; height:auto; display:block; margin:0 auto 16px}
-#qr {display:block; width:min(100%,224px); aspect-ratio:1; margin:0 auto 24px; padding:8px; background:white; border-radius:16px}
-#pair p {margin-top:8px}
-details {margin-top:16px}
-summary {justify-content:center; border-radius:12px; gap:8px; list-style:none}
-summary::-webkit-details-marker {display:none}
-details[open] summary svg {transform:rotate(180deg)}
-details label {display:block; text-align:start; margin-top:12px; color:var(--soft)}
-details input {color:var(--ink); margin-top:4px}
-details button,#retryQR {margin:16px auto}
-#network {margin:0 24px 16px; justify-content:center}
-footer {border-top:1px solid var(--line); padding:24px}
-footer .row {font-weight:550; gap:8px; margin-bottom:8px}
-footer p {font-size:.9375rem}
-@media(max-width:58rem){
-  body {padding:0 16px 16px}
-  main {grid-template-columns:100%; gap:16px}
-  section {min-height:max(30rem,calc(100dvh - 112px))}
-  aside {min-height:32rem}
-  #pair,footer {max-width:32rem; margin:auto}
-  footer {margin-block:0; width:100%}
+.apart {justify-content:space-between}
+.stack {display:grid; gap:12px; grid-template-columns:100%}
+.glass {background:var(--pane); border:1px solid var(--rim); border-radius:24px}
+svg {width:24px; height:24px; flex:none; fill:currentColor}
+button,input,textarea,select {font:inherit; color:inherit; border:none; background:none; padding:0}
+button,summary,select {min-height:48px; cursor:pointer}
+button {justify-content:center; font-weight:600; min-width:48px; max-width:100%; padding:8px 16px; border-radius:24px}
+button:enabled:hover,summary:hover,select:enabled:hover,[aria-current=true] {background-color:var(--wash)}
+.primary,.primary:enabled:hover {background:var(--accent); color:var(--on)}
+.primary:enabled:hover {filter:brightness(1.12)}
+.round {padding:0; width:48px; height:48px; flex:none; border-radius:50%}
+:disabled {cursor:default; opacity:.62}
+:focus-visible {outline:3px solid var(--ink); outline-offset:2px}
+#scroll:focus-visible,#history:focus-visible,pre:focus-visible {outline-offset:-3px}
+input,textarea,select {width:100%; min-height:52px; padding:12px 16px; border:1px solid var(--rim); border-radius:16px}
+select {text-overflow:ellipsis; padding-inline-end:8px}
+option {background:var(--back); color:var(--ink)}
+textarea {resize:vertical}
+summary {padding:12px 4px; font-weight:600; border-radius:12px}
+nav {display:flex; flex-direction:column; width:clamp(244px,22vw,304px); flex:none; padding:16px; gap:8px; overflow:auto}
+#brand {margin:0 8px 16px; min-height:48px; gap:12px}
+#logo {width:32px; height:32px; fill:none; stroke:currentColor; stroke-width:3; stroke-linecap:round}
+nav h3 {margin:20px 12px 0}
+nav button:not(.primary,.round) {justify-content:start; text-align:start; gap:12px; padding-inline:12px}
+#history {flex:1; min-height:60px; overflow:auto; padding:6px; margin-inline:-6px}
+#history:empty {flex:none; min-height:0; padding:0}
+#history:empty + small {margin-bottom:auto}
+#history button {width:100%; font-weight:400; border-radius:16px}
+#history span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+#history [aria-current=true] {font-weight:600}
+nav small {margin:0 12px 8px}
+nav small,nav .soft,.glass::placeholder {color:var(--ink)}
+main {flex:1; display:flex; flex-direction:column; position:relative; padding-inline:8px}
+header {gap:12px; padding:4px 0 12px}
+#modelBox {flex:1}
+#model {width:auto; max-width:100%; font-size:1.125rem; font-weight:600; border:0; padding-inline-start:8px}
+#connect {flex:none; max-width:55%}
+#space {min-height:0; flex:1; position:relative}
+#scroll {height:100%; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin}
+.column {width:min(100%,48rem); margin-inline:auto; padding:8px}
+#flow {min-height:100%; display:flex; flex-direction:column; padding-block:24px}
+#intro,#guide {margin:auto; width:min(100%,35rem); padding-block:16px}
+#intro h2 {margin-bottom:20px}
+#examples {gap:8px}
+#examples button,#sample {justify-content:start; text-align:start; font-weight:400; padding:14px 16px; border-radius:20px}
+#guide ol {padding-inline-start:24px; margin-top:20px}
+#guide li {padding-inline-start:8px; margin-block:16px}
+#guide li::marker {font-size:1.125rem; font-weight:600}
+#log:not(:empty) {padding-top:12px}
+#guide h3 {margin-bottom:4px}
+#guideModel select {border:1px solid var(--rim); margin-block:4px; width:100%; font-size:1rem; padding-inline-start:12px}
+#setup {gap:8px; margin-top:8px}
+#latest {position:absolute; bottom:8px; inset-inline:0; margin:auto}
+article {margin:0 0 12px}
+.bubble {width:fit-content; max-width:94%; border-radius:22px; padding:12px 16px}
+.user .bubble {margin-inline-start:auto; background:var(--accent); color:var(--on); white-space:pre-wrap; max-width:84%}
+.tools {gap:0; margin-top:4px}
+.tools button {font-size:.875rem; padding:4px 12px}
+.tools svg {width:20px; height:20px}
+.user .tools {justify-content:end}
+.answer > * + * {margin-top:12px}
+.answer[dir] {white-space:pre-wrap}
+.answer p,.answer li,blockquote {white-space:pre-wrap}
+.answer ul,.answer ol {padding-inline-start:24px}
+blockquote {padding-inline-start:12px; border-inline-start:3px solid var(--accent)}
+code,.code {background:var(--wash); border-radius:8px; padding:2px 4px}
+.code {padding:0 12px 12px; border-radius:16px}
+pre {overflow:auto; tab-size:4; padding:4px; font-size:1rem}
+pre code {background:none; padding:0}
+.error:not(:empty) {padding:8px; font-weight:600}
+#dock {max-height:45%; overflow:auto; flex:none}
+#compose {align-items:end}
+#compose button {width:52px; height:52px}
+#prompt {flex:1; resize:none; border-radius:26px; max-height:min(10rem,24vh); padding-block:13px}
+#hint {text-align:center; margin:8px 0 0}
+#detach {margin-bottom:8px; text-align:start; background:var(--wash)}
+dialog {width:min(30rem,calc(100% - 24px)); max-width:none; max-height:calc(100% - 24px); padding:20px; border-radius:28px;
+  border:1px solid var(--rim); color:inherit; background:var(--sheet); backdrop-filter:blur(18px); overscroll-behavior:contain}
+dialog::backdrop {background:#0006}
+dialog h2 {flex:1}
+dialog label {display:grid; gap:4px}
+dialog .line:first-child {justify-content:space-between}
+#drawer {padding:0; width:min(22rem,calc(100% - 24px)); margin-inline:12px auto}
+#drawer nav {width:100%; height:calc(100dvh - 32px); border:0; background:none}
+#qr {display:block; width:min(100%,320px); aspect-ratio:1; margin:auto; background:white; border-radius:16px; padding:8px}
+#pair .row button {flex:1 1 auto}
+#manual input {font-family:monospace}
+.sr {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+@media(min-width:720px){#menu,#closeNav {display:none}}
+@media(max-width:719px){
+  body {padding:8px}
+  main {padding:0}
+  header {gap:4px; flex-wrap:wrap; padding:0 0 8px}
+  #modelBox {flex-basis:6rem}
+  #connect {max-width:100%; padding:8px 12px; margin-inline-start:auto}
+  #hint {display:none}
+  .bubble {max-width:100%}
+  #flow {padding-block:8px}
 }
-@media(max-width:36rem){
-  body {padding:0 8px 8px}
-  header {padding:12px 8px; min-height:72px; gap:8px}
-  h1 {font-size:1.25rem; gap:8px!important}
-  #logo {width:28px}
-  .bar,#custom {padding:12px 16px; gap:4px}
-  #models {padding-inline-start:8px; border:0}
-  #compose {margin:8px; padding:8px 12px}
-  #hint {margin:4px 12px 12px}
-  #pair,footer,#intro,#log {padding:16px}
+@media(max-width:420px){
+  #connect {font-size:.875rem; max-width:calc(100% - 56px); padding-inline:8px}
+  #modelBox {flex-basis:4rem}
+  #model {font-size:1rem}
+  #prompt {padding-inline:12px}
+  #compose {gap:6px}
+  #compose button {width:48px; height:48px; margin-bottom:2px}
+  dialog {padding:16px}
 }
-@media(prefers-reduced-motion:reduce){*::after {transition:none!important}}
+@media(max-height:420px){body {overflow:auto; min-height:320px} #hint {display:none}}
+@media(prefers-reduced-motion:no-preference){
+  button {transition:transform 180ms,background-color 180ms}
+  button:enabled:active {transform:scale(.96)}
+  dialog[open],#intro:not([hidden]) {animation:enter 220ms cubic-bezier(.2,0,0,1)}
+  @keyframes enter {from {opacity:0; transform:translateY(12px)}}
+}
+/*
+Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION AND CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+*/
+@font-face {font-family:Inter; font-weight:400; font-display:swap; src:url(data:font/woff2;base64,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) format("woff2")}
+@font-face {font-family:Inter; font-weight:600; font-display:swap; src:url(data:font/woff2;base64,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) format("woff2")}
 </style>
 <body>
-<svg aria-hidden="true" style="position:absolute;width:0;height:0">
-  <symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
-  <symbol id="phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></symbol>
-  <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-1 5M20 5v6h-6"/></symbol>
+<svg class="sr" aria-hidden="true">
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20,2H4c-1.1,0 -2,0.9 -2,2v18l4,-4h14c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2z"/></symbol>
+  <symbol id="i-attach" viewBox="0 0 24 24"><path d="M16.5,6v11.5c0,2.21 -1.79,4 -4,4s-4,-1.79 -4,-4V5c0,-1.38 1.12,-2.5 2.5,-2.5s2.5,1.12 2.5,2.5v10.5c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1V6H10v9.5c0,1.38 1.12,2.5 2.5,2.5s2.5,-1.12 2.5,-2.5V5c0,-2.21 -1.79,-4 -4,-4S7,2.79 7,5v12.5c0,3.04 2.46,5.5 5.5,5.5s5.5,-2.46 5.5,-5.5V6h-1.5z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4,12l1.41,1.41L11,7.83V20h2V7.83l5.58,5.59L20,12l-8,-8 -8,8z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><path d="M6,6h12v12H6z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M20,12l-1.41,-1.41L13,16.17V4h-2v12.17l-5.58,-5.59L4,12l8,8z"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75zM20.71,7.04a1,1 0 0,0 0,-1.41l-2.34,-2.34a1,1 0 0,0 -1.41,0l-1.83,1.83 3.75,3.75z"/></symbol>
+  <symbol id="i-again" viewBox="0 0 24 24"><path d="M17.65,6.35A8,8 0 1,0 19.73,14h-2.08A6,6 0 1,1 12,6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3,17v2h6v-2zM3,5v2h10V5zM13,21v-2h8v-2h-8v-2h-2v6zM7,9v2H3v2h4v2h2V9zM21,13v-2H11v2zM15,9h2V7h4V5h-4V3h-2z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path d="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM13,17h-2v-6h2v6zM13,9h-2V7h2v2z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></g></symbol>
 </svg>
-<header class="row">
-  <h1 class="row"><svg id="logo" viewBox="0 0 36 36"><path d="M3 16v6M9 10v17M15 4v27M21 8v17M27 12v8M33 15v2"/></svg>Phonent</h1>
-  <button id="clear"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg><span data-t="new"></span></button>
-</header>
-<p class="error" id="failure" role="alert"></p>
+<nav id="nav" class="glass" data-label="chats">
+  <div class="line apart">
+    <h1 class="line" id="brand"><svg id="logo" aria-hidden="true" viewBox="0 0 36 36"><path d="M3 16v6M9 10v17M15 4v27M21 8v17M27 12v8M33 15v2"/></svg>Phonent</h1>
+    <button id="closeNav" class="round" data-icon="close" data-label="close"></button>
+  </div>
+  <button id="new" class="primary" data-icon="add"><span data-t="new"></span></button>
+  <h3 class="caption soft" data-t="chats"></h3>
+  <div id="history"></div>
+  <small data-t="lifetime"></small>
+  <button id="start" data-icon="info"><span data-t="guide"></span></button>
+  <button id="settings" data-icon="settings"><span data-t="settings"></span></button>
+</nav>
 <main>
-  <section aria-labelledby="headline">
-    <div class="bar row">
-      <label class="picker" id="servers">
-        <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="3"/><path d="M12 17v4M8 21h8"/></svg>
-        <span></span><select id="server"></select><svg><use href="#down"/></svg>
-      </label>
-      <label class="picker" id="models">
-        <svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg>
-        <span></span><select id="model"></select><svg><use href="#down"/></svg>
-      </label>
+  <header class="line">
+    <button id="menu" class="round" data-icon="chat" data-label="chats" aria-haspopup="dialog"></button>
+    <div id="modelBox"><select id="model" data-label="choose"></select><h3 id="title" data-t="new" hidden></h3></div>
+    <button class="glass" id="connect" data-icon="phone" aria-haspopup="dialog"><span data-t="connect"></span></button>
+  </header>
+  <div id="space">
+    <div id="scroll" tabindex="0" role="region" data-label="chat">
+      <div id="flow" class="column">
+        <section id="guide" hidden aria-labelledby="guideTitle">
+          <div class="row apart"><h2 id="guideTitle" tabindex="-1" data-t="guide"></h2><button id="skip"></button></div>
+          <ol>
+            <li><h3 data-t="choose"></h3><div id="guideModel"></div><p id="chosen" dir="auto"></p>
+              <div id="setup" class="stack">
+                <p data-t="missing"></p>
+                <p><b>Ollama</b> · <span data-t="ollama"></span></p>
+                <p><b>LM Studio</b> · <span data-t="studio"></span></p>
+                <p><b>llama.cpp</b> · <span data-t="llama"></span></p>
+                <div class="row"><button id="again" class="glass" data-icon="again"><span data-t="again"></span></button>
+                  <button id="configure" data-icon="settings"><span data-t="settings"></span></button></div>
+              </div>
+            </li>
+            <li><h3 data-t="try"></h3><p id="progress" class="soft"></p><button class="glass" id="sample" data-t="example1"></button></li>
+            <li><h3 data-t="connect"></h3><p id="phoneStep" class="soft"></p></li>
+          </ol>
+        </section>
+        <section id="intro" hidden>
+          <h2 data-t="hello"></h2>
+          <div class="stack" id="examples">
+            <button class="glass" data-t="example1"></button>
+            <button class="glass" data-t="example2"></button>
+            <button class="glass" data-t="example3"></button>
+          </div>
+        </section>
+        <div id="log"></div>
+      </div>
     </div>
-    <form id="custom" class="row" hidden>
-      <label><span data-t="local"></span><input required type="url" dir="ltr" id="base" placeholder="http://127.0.0.1:1919/v1"></label>
-      <button data-t="add"></button><button type="button" id="cancel" data-t="cancel"></button>
+    <button id="latest" class="round primary" data-icon="down" data-label="latest" hidden></button>
+  </div>
+  <div id="dock" class="column">
+    <div class="row" id="notice"><p id="failure" role="alert"></p><button id="help" data-icon="info"><span data-t="guide"></span></button></div>
+    <p id="feedback" role="status"></p>
+    <div id="live" class="sr" role="status" aria-atomic="true"></div>
+    <button id="detach" data-icon="close" hidden><span dir="auto"></span></button>
+    <input id="file" type="file" hidden accept="text/*,.md,.csv,.json,.log,.py,.js,.xml">
+    <form class="line" id="compose">
+      <button type="button" class="round glass" id="attach" data-icon="attach" data-label="attach"></button>
+      <textarea id="prompt" dir="auto" rows="1" autocomplete="off" spellcheck="false" class="glass" data-label="prompt" aria-describedby="hint"></textarea>
+      <button id="send" class="round primary" data-icon="send" data-label="send" disabled></button>
+      <button type="button" id="stop" class="round primary" data-icon="stop" data-label="stop" hidden></button>
     </form>
-    <div id="intro">
-      <svg id="wave" viewBox="0 0 360 112" aria-hidden="true"></svg>
-      <h2 id="headline"></h2><p id="sub"></p>
-      <button id="again" hidden><svg><use href="#refresh"/></svg><span data-t="again"></span></button>
-    </div>
-    <div id="log" role="log" tabindex="0" hidden></div>
-    <p id="chatError" class="error" role="alert"></p>
-    <form class="row" id="compose">
-      <textarea id="prompt" dir="auto" rows="1" autocomplete="off" spellcheck="false"></textarea>
-      <button id="send" disabled><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
-      <button type="button" id="stop" hidden><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg><span data-t="stop"></span></button>
+    <p id="hint" class="caption soft" data-t="hint"></p>
+  </div>
+</main>
+<dialog id="drawer" data-label="chats"></dialog>
+<dialog id="preferences" aria-labelledby="settingsTitle">
+  <div class="stack">
+    <div class="line"><h2 id="settingsTitle" data-t="settings"></h2><button class="round" data-icon="close" data-label="close"></button></div>
+    <label><span data-t="language"></span><select id="language">
+      <option value="en" lang="en">English</option><option value="fr" lang="fr">Français</option>
+      <option value="ar" lang="ar">العربية</option><option value="es" lang="es">Español</option>
+    </select></label>
+    <label><span data-t="theme"></span><select id="theme">
+      <option value="system" data-t="system"></option><option value="light" data-t="light"></option><option value="dark" data-t="dark"></option>
+    </select></label>
+    <label><span data-t="server"></span><select id="server"></select></label>
+    <form id="custom" class="stack" novalidate>
+      <label><span data-t="local"></span><input type="url" id="base" dir="ltr" autocomplete="off" spellcheck="false" aria-describedby="localHint"></label>
+      <small id="localHint" data-t="localHint"></small>
+      <button class="primary" data-t="add"></button>
     </form>
-    <p id="hint" data-t="hint"></p>
-  </section>
-  <aside aria-labelledby="your">
-    <div class="bar row">
-      <h2 class="row"><svg><use href="#phone"/></svg><span id="your" data-t="your"></span></h2>
-      <button id="share" role="switch" aria-checked="false" disabled><span></span></button>
-    </div>
-    <div id="pair">
-      <svg id="art" viewBox="0 0 208 168" aria-hidden="true">
-        <g stroke-width="1"><circle cx="104" cy="84" r="58" opacity=".18"/><circle cx="104" cy="84" r="76" opacity=".27" stroke-dasharray="2 6"/>
-        <path d="M29 53h10m-5-5v10m123 67h14m-7-7v14M49 137h6m-3-3v6m112-98h6m-3-3v6"/></g>
-        <g transform="rotate(12 104 84)" stroke-width="2"><rect x="76" y="35" width="56" height="98" rx="11" fill="var(--field)"/>
-        <path d="M98 43h12M97 125h14M90 79q14-12 28 0m-23 6q9-8 18 0m-13 6q4-4 8 0"/><circle cx="104" cy="96" r="1"/></g>
-      </svg>
-      <img id="qr" hidden alt="QR"><button id="retryQR" hidden data-t="retryQR"></button>
-      <div aria-live="polite"><h3 id="status"></h3><p id="info"></p></div>
-      <details id="manual" hidden>
-        <summary><span data-t="manual"></span><svg><use href="#down"/></svg></summary>
+    <p class="error" role="alert" id="settingsError"></p>
+  </div>
+</dialog>
+<dialog id="pair" aria-labelledby="pairTitle">
+  <div class="stack">
+    <div class="line"><h2 id="pairTitle" data-t="connect"></h2><button class="round" data-icon="close" data-label="close"></button></div>
+    <div><span data-t="model"></span> · <bdi id="pairModel"></bdi></div>
+    <div role="status"><strong id="status"></strong><p id="info"></p><small id="seen"></small></div>
+    <img id="qr" hidden alt="">
+    <button id="retryQR" hidden data-t="retryQR"></button>
+    <label id="network" hidden><span data-t="network"></span><select id="ip" dir="ltr"></select></label>
+    <p id="instructions"></p>
+    <p class="soft" data-t="warning"></p>
+    <div class="row"><button class="primary" id="share" disabled></button>
+      <button id="rotate" hidden data-icon="again"><span data-t="rotate"></span></button></div>
+    <p class="error" role="alert" id="pairError"></p>
+    <details id="manual" hidden>
+      <summary data-t="manual"></summary>
+      <div class="stack">
         <label><span data-t="address"></span><input id="address" dir="ltr" readonly></label>
         <label><span data-t="key"></span><input id="key" dir="ltr" readonly></label>
-        <button id="rotate"><svg><use href="#refresh"/></svg><span data-t="rotate"></span></button>
-      </details>
-    </div>
-    <label class="picker" id="network" hidden><span></span><select id="ip"></select><svg><use href="#down"/></svg></label>
-    <footer>
-      <div class="row"><svg viewBox="0 0 24 24"><path d="M12 2q4 3 9 3v6q0 7-9 11-9-4-9-11V5q5 0 9-3Z"/><path d="M12 8v5m0 3v.2"/></svg><span data-t="home"></span></div>
-      <p data-t="warning"></p>
-    </footer>
-  </aside>
-</main>
-<script>
+      </div>
+    </details>
+    <details id="firewall">
+      <summary data-t="firewall"></summary>
+      <div class="stack"><p id="port"></p>
+        <p><b>Windows</b> · <span data-t="windows"></span></p>
+        <p><b>macOS</b> · <span data-t="mac"></span></p>
+        <p><b>Linux</b> · <span data-t="linux"></span></p>
+      </div>
+    </details>
+  </div>
+</dialog>
+<dialog id="editor" aria-labelledby="editTitle">
+  <form class="stack" id="resend">
+    <div class="line"><h2 id="editTitle" data-t="editTitle"></h2><button type="button" class="round" data-icon="close" data-label="close"></button></div>
+    <bdi id="editFile" hidden></bdi>
+    <textarea dir="auto" id="edited" rows="5" data-label="mine" autofocus></textarea>
+    <small data-t="branch"></small>
+    <button class="primary" id="resendButton" data-icon="send"><span data-t="send"></span></button>
+  </form>
+</dialog>
+<script nonce="__TOKEN__">
 'use strict';
 const $ = id => document.getElementById(id);
-const lang = navigator.language.split('-')[0];
-const index = Math.max(0, ['en','fr','ar','es'].indexOf(lang));
-document.documentElement.lang = index ? lang : 'en';
-document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+const token = document.currentScript.nonce;
 const words = {
+  chats:'All chats|Toutes les discussions|كل المحادثات|Todos los chats',
+  chat:'Chat|Discussion|محادثة|Chat',
   new:'New chat|Nouvelle discussion|محادثة جديدة|Nuevo chat',
-  erase:'Clear this conversation?|Effacer cette discussion ?|مسح هذه المحادثة؟|¿Borrar esta conversación?',
-  server:'Server|Serveur|الخادم|Servidor', model:'Model|Modèle|النموذج|Modelo',
-  local:'Local server URL|URL du serveur local|عنوان الخادم المحلي|URL del servidor local',
-  add:'Add server|Ajouter un serveur|إضافة خادم|Añadir servidor', cancel:'Cancel|Annuler|إلغاء|Cancelar',
+  lifetime:'Chats last until you reload or close this window.|Les discussions restent ici jusqu’à ce que tu recharges ou fermes cette fenêtre.|تبقى المحادثات حتى تعيد تحميل النافذة أو تغلقها.|Los chats se conservan hasta que recargues o cierres esta ventana.',
+  close:'Close|Fermer|إغلاق|Cerrar',
+  settings:'Settings|Paramètres|الإعدادات|Ajustes',
+  language:'Language|Langue|اللغة|Idioma',
+  theme:'Theme|Thème|المظهر|Tema',
+  system:'System|Système|النظام|Sistema',
+  dark:'Dark|Sombre|داكن|Oscuro',
+  light:'Light|Clair|فاتح|Claro',
+  server:'Server|Serveur|الخادم|Servidor',
+  local:'Local server address|Adresse du serveur local|عنوان الخادم المحلي|Dirección del servidor local',
+  localHint:'Use HTTP, the local port and the API path ending in /v1.|Utilise HTTP, le port local et le chemin de l’API se terminant par /v1.|استخدم HTTP والمنفذ المحلي ومسار الواجهة المنتهي بـ ‎/v1.|Usa HTTP, el puerto local y la ruta de la API terminada en /v1.',
+  custom:'Custom server|Serveur personnalisé|خادم مخصّص|Servidor personalizado',
+  add:'Add server|Ajouter un serveur|إضافة خادم|Añadir servidor',
+  invalid:'Could not add this address. Check the local HTTP address and port.|Adresse non ajoutée. Vérifie l’adresse HTTP locale et le port.|تعذّرت إضافة العنوان. تحقّق من عنوان HTTP المحلي والمنفذ.|No se pudo añadir la dirección. Comprueba la dirección HTTP local y el puerto.',
+  notFound:'Server not found. Start it and check the address.|Serveur introuvable. Démarre-le et vérifie l’adresse.|لم يُعثر على الخادم. شغّله وتحقّق من العنوان.|Servidor no encontrado. Inícialo y comprueba la dirección.',
+  added:'Server found. Choose a model in the chat.|Serveur trouvé. Choisis un modèle dans la discussion.|عُثر على الخادم. اختر نموذجًا في المحادثة.|Servidor encontrado. Elige un modelo en el chat.',
+  guide:'Getting started|Premiers pas|البدء|Primeros pasos',
+  skip:'Skip|Passer|تخطّي|Omitir',
+  done:'Done|Terminé|تم|Listo',
+  model:'Model|Modèle|النموذج|Modelo',
+  choose:'Choose a model|Choisir un modèle|اختيار نموذج|Elegir un modelo',
   again:'Look again|Rechercher|البحث مجددًا|Volver a buscar',
   finding:'Looking for models…|Recherche de modèles…|جارٍ البحث عن النماذج…|Buscando modelos…',
-  missing:'No model server found|Aucun serveur de modèles trouvé|لم يُعثر على خادم نماذج|No se encontró ningún servidor',
-  install:'Install or open LM Studio, download a model, then start the local server in Developer.|Installez ou ouvrez LM Studio, téléchargez un modèle et démarrez le serveur local dans Developer.|ثبّت LM Studio أو افتحه، ونزّل نموذجًا ثم شغّل الخادم المحلي من Developer.|Instala o abre LM Studio, descarga un modelo e inicia el servidor local en Developer.',
-  down:'Model server stopped|Serveur de modèles arrêté|توقّف خادم النماذج|Servidor detenido',
-  restart:'Restart the server or choose another model.|Redémarrez le serveur ou choisissez un autre modèle.|أعد تشغيل الخادم أو اختر نموذجًا آخر.|Reinicia el servidor o elige otro modelo.',
-  choose:'Choose a model|Choisissez un modèle|اختر نموذجًا|Elige un modelo',
-  load:'Load a model in your server, then select it above.|Chargez un modèle sur le serveur puis sélectionnez-le ci-dessus.|حمّل نموذجًا في الخادم ثم اختره أعلاه.|Carga un modelo en el servidor y selecciónalo arriba.',
-  hello:'What’s on your mind?|À quoi pensez-vous ?|بم تفكر؟|¿Qué tienes en mente?',
-  intro:'Chat with a model running on this computer.|Discutez avec un modèle sur cet ordinateur.|تحدث مع نموذج يعمل على هذا الحاسوب.|Habla con un modelo en este equipo.',
-  prompt:'Write a message…|Écrivez un message…|اكتب رسالة…|Escribe un mensaje…',
-  send:'Send|Envoyer|إرسال|Enviar', stop:'Stop|Arrêter|إيقاف|Detener', stopped:'Stopped|Arrêté|توقّف|Detenido',
+  missing:'No models found. Start one of these servers on this computer:|Aucun modèle trouvé. Démarre un de ces serveurs sur cet ordinateur :|لم يُعثر على نماذج. شغّل أحد هذه الخوادم على هذا الحاسوب:|No se encontraron modelos. Inicia uno de estos servidores en este equipo:',
+  ollama:'Open Ollama and download a chat model.|Ouvre Ollama et télécharge un modèle de discussion.|افتح Ollama ونزّل نموذج محادثة.|Abre Ollama y descarga un modelo de chat.',
+  studio:'Load a model and start the local server in Developer.|Charge un modèle et démarre le serveur local dans Developer.|حمّل نموذجًا وشغّل الخادم المحلي من Developer.|Carga un modelo e inicia el servidor local en Developer.',
+  llama:'Run llama-server with a GGUF model on port 8080.|Lance llama-server avec un modèle GGUF sur le port 8080.|شغّل llama-server بنموذج GGUF على المنفذ 8080.|Ejecuta llama-server con un modelo GGUF en el puerto 8080.',
+  restart:'Model unavailable. Start the server or choose another model.|Modèle indisponible. Démarre le serveur ou choisis un autre modèle.|النموذج غير متاح. شغّل الخادم أو اختر نموذجًا آخر.|Modelo no disponible. Inicia el servidor o elige otro modelo.',
+  try:'Try a question|Pose une question|جرّب طرح سؤال|Haz una pregunta',
+  draft:'Pick an example or type your question, then press Send.|Choisis un exemple ou écris ta question, puis appuie sur Envoyer.|اختر مثالًا أو اكتب سؤالك ثم اضغط على إرسال.|Elige un ejemplo o escribe tu pregunta y pulsa Enviar.',
+  received:'Reply received|Réponse reçue|وصل الرد|Respuesta recibida',
+  phoneStep:'Open “Connect a phone” above to turn on sharing.|Ouvre « Connecter un téléphone » en haut pour activer le partage.|افتح «توصيل هاتف» في الأعلى لتفعيل المشاركة.|Abre «Conectar un teléfono» arriba para activar el uso compartido.',
+  hello:'What can I do for you?|Que puis-je faire pour toi?|كيف يمكنني مساعدتك؟|¿Qué puedo hacer por ti?',
+  example1:'Why is the sky blue?|Pourquoi le ciel est-il bleu ?|لماذا السماء زرقاء؟|¿Por qué el cielo es azul?',
+  example2:'Help me plan a week of simple meals|Aide-moi à prévoir des repas simples pour la semaine|ساعدني في تخطيط وجبات بسيطة لأسبوع|Ayúdame a planificar comidas sencillas para una semana',
+  example3:'Write a tip calculator in Python|Écris une calculatrice de pourboire en Python|اكتب برنامجًا لحساب الإكرامية بلغة Python|Escribe una calculadora de propinas en Python',
+  prompt:'Ask or tell me to do something|Pose une question ou demande une action|اسألني أو اطلب مني فعل شيء|Pregúntame o pídeme algo',
+  send:'Send|Envoyer|إرسال|Enviar',
+  stop:'Stop|Arrêter|إيقاف|Detener',
+  stopped:'Stopped|Arrêté|توقّف|Detenido',
+  thinking:'Thinking…|Réflexion…|أفكّر…|Pensando…',
+  latest:'Jump to latest|Voir les derniers messages|الانتقال إلى الأحدث|Ir a lo más reciente',
   hint:'Enter to send · Shift + Enter for a new line|Entrée pour envoyer · Maj + Entrée pour une nouvelle ligne|Enter للإرسال · Shift + Enter لسطر جديد|Intro para enviar · Mayús + Intro para otra línea',
-  your:'Your phone|Votre téléphone|هاتفك|Tu teléfono', share:'Share model with phone|Partager le modèle avec le téléphone|مشاركة النموذج مع الهاتف|Compartir el modelo con el teléfono',
-  off:'Sharing is off|Partage désactivé|المشاركة متوقفة|No se está compartiendo',
-  explain:'Turn on sharing to use this model on your phone.|Activez le partage pour utiliser ce modèle sur votre téléphone.|فعّل المشاركة لاستخدام هذا النموذج على هاتفك.|Activa el uso compartido para usar este modelo en tu teléfono.',
+  mine:'Your message|Ton message|رسالتك|Tu mensaje',
+  edit:'Edit and send again|Modifier et renvoyer|تعديل وإعادة الإرسال|Editar y reenviar',
+  editTitle:'Edit your message|Modifie ton message|عدّل رسالتك|Edita tu mensaje',
+  branch:'This starts a new chat from here. The original stays in your chats.|Une nouvelle discussion commencera ici. L’originale restera dans tes discussions.|ستبدأ محادثة جديدة من هنا. تبقى المحادثة الأصلية ضمن محادثاتك.|Se iniciará un chat nuevo desde aquí. Se conservará el original.',
+  retry:'Try again|Réessayer|حاول مجددًا|Reintentar',
+  copy:'Copy|Copier|نسخ|Copiar',
+  copyCode:'Copy code|Copier le code|نسخ الشفرة|Copiar código',
+  copied:'Copied|Copié|تم النسخ|Copiado',
+  copyError:'Could not copy. Select the text and copy it manually.|Copie impossible. Sélectionne le texte et copie-le manuellement.|تعذّر النسخ. حدّد النص وانسخه يدويًا.|No se pudo copiar. Selecciona el texto y cópialo manualmente.',
+  attach:'Attach a text file|Joindre un fichier texte|إرفاق ملف نصي|Adjuntar un archivo de texto',
+  remove:'Remove attachment|Retirer la pièce jointe|إزالة المرفق|Quitar archivo adjunto',
+  summary:'Summarise this document|Résume ce document|لخّص هذا المستند|Resume este documento',
+  fileError:'Could not read the file. Choose a non-empty UTF-8 text file up to 512 KiB.|Lecture impossible. Choisis un fichier texte UTF-8 non vide de 512 Kio maximum.|تعذّرت قراءة الملف. اختر ملفًا نصيًا غير فارغ بترميز UTF-8 لا يتجاوز 512 كيلوبايت.|No se pudo leer el archivo. Elige un archivo de texto UTF-8 no vacío de hasta 512 KiB.',
+  connect:'Connect a phone|Connecter un téléphone|توصيل هاتف|Conectar un teléfono',
+  on:'Sharing is on|Partage activé|المشاركة مفعّلة|Uso compartido activado',
+  off:'Sharing is off|Partage désactivé|المشاركة متوقفة|Uso compartido desactivado',
+  share:'Start sharing|Activer le partage|بدء المشاركة|Empezar a compartir',
+  unshare:'Stop sharing|Arrêter le partage|إيقاف المشاركة|Dejar de compartir',
   wait:'Waiting for your phone|En attente du téléphone|بانتظار هاتفك|Esperando tu teléfono',
-  scan:'Scan it with your phone’s camera, then tap Connect. Not connecting? Allow this port in your firewall.|Scannez-le avec l’appareil photo du téléphone, puis touchez Connecter. Pas de connexion ? Autorisez ce port dans le pare-feu.|امسحه بكاميرا هاتفك ثم اضغط على اتصال. لا يتصل؟ اسمح بهذا المنفذ في جدار الحماية.|Escanéalo con la cámara del teléfono y toca Conectar. ¿No conecta? Permite este puerto en el cortafuegos.',
-  connected:'Your phone is connected|Votre téléphone est connecté|هاتفك متصل|Tu teléfono está conectado',
+  home:'Connect both devices to the same home network. Turn on sharing to see the code.|Connecte les deux appareils au même réseau domestique. Active le partage pour voir le code.|وصّل الجهازين بالشبكة المنزلية نفسها. فعّل المشاركة لرؤية الرمز.|Conecta ambos dispositivos a la misma red doméstica. Activa el uso compartido para ver el código.',
+  scan:'Scan the code with your phone’s camera and tap Connect.|Scanne le code avec l’appareil photo et touche Connecter.|امسح الرمز بكاميرا هاتفك واضغط على اتصال.|Escanea el código con la cámara y toca Conectar.',
+  connected:'Phone connected|Téléphone connecté|تم توصيل الهاتف|Teléfono conectado',
   seen:'Last seen|Dernière activité|آخر نشاط|Última actividad',
-  retryQR:'Reload QR code|Recharger le code QR|إعادة تحميل رمز QR|Recargar código QR',
+  retryQR:'QR code unavailable. Reload code|Code QR indisponible. Recharger|رمز QR غير متاح. أعد تحميله|Código QR no disponible. Volver a cargar',
   manual:'Type it in instead|Saisir manuellement|إدخال يدوي|Introducir a mano',
-  address:'Address|Adresse|العنوان|Dirección', key:'Key|Clé|المفتاح|Clave', rotate:'New key|Nouvelle clé|مفتاح جديد|Nueva clave',
-  revoke:'Replace the key? The old one will stop working immediately.|Remplacer la clé ? L’ancienne cessera de fonctionner immédiatement.|استبدال المفتاح؟ سيتوقف المفتاح القديم فورًا.|¿Cambiar la clave? La anterior dejará de funcionar de inmediato.',
-  home:'Home network only|Réseau domestique uniquement|للشبكة المنزلية فقط|Solo en tu red doméstica',
-  warning:'The phone connection is encrypted. Anyone with the code can use the model, but cannot access your files.|La connexion au téléphone est chiffrée. Le code donne accès au modèle, mais pas à vos fichiers.|الاتصال بالهاتف مشفّر. يمكن لمن لديه الرمز استخدام النموذج دون الوصول إلى ملفاتك.|La conexión con el teléfono está cifrada. Quien tenga el código puede usar el modelo, pero no acceder a tus archivos.',
-  offline:'Cannot reach Phonent. Restart it and reopen this window.|Phonent inaccessible. Redémarrez Phonent et rouvrez cette fenêtre.|تعذّر الاتصال بـ Phonent. أعد تشغيله وافتح النافذة مجددًا.|No se puede contactar con Phonent. Reinícialo y vuelve a abrir esta ventana.',
-  failed:'No complete reply. Check the model server and try again.|Réponse incomplète. Vérifiez le serveur et réessayez.|الرد غير مكتمل. تحقق من الخادم وحاول مجددًا.|Respuesta incompleta. Comprueba el servidor y vuelve a intentarlo.'
+  address:'Address|Adresse|العنوان|Dirección',
+  network:'Home network address|Adresse du réseau domestique|عنوان الشبكة المنزلية|Dirección de red doméstica',
+  key:'Key|Clé|المفتاح|Clave',
+  rotate:'New code|Nouveau code|رمز جديد|Código nuevo',
+  revoke:'Replace the code? The old one will stop working immediately.|Remplacer le code ? L’ancien cessera de fonctionner immédiatement.|استبدال الرمز؟ سيتوقف الرمز القديم عن العمل فورًا.|¿Cambiar el código? El anterior dejará de funcionar de inmediato.',
+  warning:'The connection is encrypted. Anyone with the code can use the model but can’t access your files.|La connexion est chiffrée. Toute personne ayant le code peut utiliser le modèle, mais pas accéder à tes fichiers.|الاتصال مشفّر. يمكن لمن يملك الرمز استخدام النموذج لكن لا يمكنه الوصول إلى ملفاتك.|La conexión está cifrada. Quien tenga el código puede usar el modelo, pero no acceder a tus archivos.',
+  firewall:'Not connecting? Firewall help|Pas de connexion ? Aide sur le pare-feu|تعذّر الاتصال؟ مساعدة جدار الحماية|¿No conecta? Ayuda con el cortafuegos',
+  port:'Only allow incoming connections from your home network. TCP port:|N’autorise que les connexions de ton réseau domestique. Port TCP :|اسمح فقط بالاتصالات الواردة من شبكتك المنزلية. منفذ TCP:|Permite solo conexiones entrantes de tu red doméstica. Puerto TCP:',
+  windows:'In Windows Firewall, allow the server on private networks only.|Dans le pare-feu Windows, autorise le serveur sur les réseaux privés uniquement.|في جدار حماية Windows اسمح للخادم بالاتصال على الشبكات الخاصة فقط.|En el cortafuegos de Windows, permite el servidor solo en redes privadas.',
+  mac:'In Network → Firewall → Options, allow incoming connections for the server.|Dans Réseau → Pare-feu → Options, autorise les connexions entrantes du serveur.|في الشبكة ← جدار الحماية ← الخيارات، اسمح باتصالات الخادم الواردة.|En Red → Cortafuegos → Opciones, permite las conexiones entrantes del servidor.',
+  linux:'In your firewall, allow this TCP port from the local subnet only.|Dans ton pare-feu, ouvre ce port TCP uniquement au sous-réseau local.|في جدار الحماية افتح منفذ TCP هذا للشبكة الفرعية المحلية فقط.|En el cortafuegos, permite este puerto TCP solo desde la subred local.',
+  noNetwork:'No private address found. Join your home network and restart Phonent.|Aucune adresse privée. Connecte-toi au réseau domestique et redémarre Phonent.|لا يوجد عنوان خاص. اتصل بشبكتك المنزلية وأعد تشغيل Phonent.|No hay dirección privada. Conéctate a tu red doméstica y reinicia Phonent.',
+  shareError:'Could not change sharing. Check the home network address and port, then try again.|Partage non modifié. Vérifie l’adresse du réseau domestique et le port, puis réessaie.|تعذّر تغيير المشاركة. تحقّق من عنوان الشبكة المنزلية والمنفذ ثم أعد المحاولة.|No se pudo cambiar el uso compartido. Comprueba la dirección de red y el puerto e inténtalo de nuevo.',
+  keyError:'Could not save a new code. Check folder permissions.|Enregistrement du code impossible. Vérifie les droits du dossier.|تعذّر حفظ رمز جديد. تحقّق من أذونات المجلد.|No se pudo guardar el código. Comprueba los permisos de la carpeta.',
+  offline:'Cannot reach Phonent. Restart it and reopen this window.|Phonent inaccessible. Redémarre Phonent et rouvre cette fenêtre.|تعذّر الاتصال بـ Phonent. أعد تشغيله وافتح النافذة مجددًا.|No se puede contactar con Phonent. Reinícialo y vuelve a abrir esta ventana.',
+  long:'Chat too large. Use a shorter message or start a new chat.|Discussion trop longue. Raccourcis ton message ou commence une nouvelle discussion.|المحادثة طويلة جدًا. اختصر الرسالة أو ابدأ محادثة جديدة.|Chat demasiado largo. Acorta el mensaje o inicia un chat nuevo.',
+  refused:'The model refused the request. Shorten the message or choose another model.|Le modèle a refusé la demande. Raccourcis le message ou choisis un autre modèle.|رفض النموذج الطلب. اختصر الرسالة أو اختر نموذجًا آخر.|El modelo rechazó la petición. Acorta el mensaje o elige otro modelo.',
+  failed:'No complete reply. Check the model server and try again.|Réponse incomplète. Vérifie le serveur et réessaie.|الرد غير مكتمل. تحقق من الخادم وحاول مجددًا.|Respuesta incompleta. Comprueba el servidor y vuelve a intentarlo.'
 };
+const input=$('prompt'), scrollBox=$('scroll'), log=$('log');
+const systemLight=matchMedia('(prefers-color-scheme:light)'), narrow=matchMedia('(max-width:719px)');
+const languages=['en','fr','ar','es'];
+let index=0;
 const t = key => words[key].split('|')[index];
-function text(node, value) { if(node.textContent !== value) node.textContent = value }
-document.querySelectorAll('[data-t]').forEach(el => text(el,t(el.dataset.t)));
-for(const id of ['server','model','share','send','prompt','log','ip']) {
-  const name = t(({log:'new',ip:'address'})[id] || id);
-  $(id).setAttribute('aria-label',name);
-  $(id).title = name;
+function text(node,value) { if(node.textContent!==value) node.textContent=value }
+function element(tag,content='',className='') {
+  const node=document.createElement(tag);
+  node.className=className;
+  text(node,content);
+  return node;
 }
-$('prompt').placeholder = t('prompt');
-$('qr').alt = t('scan');
-// A bundle of crossing sine curves, tapered at both ends.
-for(let i=0;i<32;i++) {
-  const path = document.createElementNS('http://www.w3.org/2000/svg','path');
-  let d = 'M0 56';
-  for(let x=2;x<=360;x+=2) {
-    const u = x/360, a = i/31;
-    const y = 56 + Math.sin(Math.PI*u)**2 * (42*Math.sin(15*u-3*a-1)+11*Math.cos(23*u+4*a));
-    d += `L${x} ${y.toFixed(2)}`;
-  }
-  path.setAttribute('d',d);
-  path.setAttribute('opacity',.16+i/58);
-  $('wave').append(path);
+function icon(node,id) {
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  const use=document.createElementNS(svg.namespaceURI,'use');
+  use.setAttribute('href','#i-'+id);
+  svg.setAttribute('aria-hidden','true');
+  svg.append(use); node.prepend(svg);
 }
+document.querySelectorAll('[data-icon]').forEach(el=>icon(el,el.dataset.icon));
+function label(node,value) {
+  node.setAttribute('aria-label',value); node.title=value;
+}
+function preference(key) {
+  try { return localStorage.getItem('phonent.'+key) } catch { return null }
+}
+function save(key,value) {
+  try { localStorage.setItem('phonent.'+key,value) } catch { /* Private window: keep the choice until close. */ }
+}
+function theme() {
+  const mode=$('theme').value;
+  document.documentElement.classList.toggle('light',mode==='light' || mode==='system' && systemLight.matches);
+}
+function translate() {
+  const lang=$('language').value;
+  index=languages.indexOf(lang);
+  document.documentElement.lang=lang;
+  document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+  document.querySelectorAll('[data-t]').forEach(el=>text(el,t(el.dataset.t)));
+  document.querySelectorAll('[data-label]').forEach(el=>label(el,t(el.dataset.label)));
+  $('qr').alt=t('scan');
+  text($('live'),''); actionError='';
+  text($('settingsError'),''); text($('feedback'),'');
+  render(state); draw(); resize();
+}
+$('theme').onchange=()=>{save('theme',$('theme').value); theme()};
+systemLight.onchange=theme;
+$('language').onchange=()=>{save('language',$('language').value); translate()};
 
-async function api(route, body, signal) {
-  const response = await fetch('/api/'+route, {
-    method:body ? 'POST':'GET', headers:{'X-Phonent':'__TOKEN__','Content-Type':'application/json'},
-    body:JSON.stringify(body), cache:'no-store', mode:'same-origin', redirect:'error', signal
+// Native dialogs keep tab order, Escape and focus return together.
+function layout() {
+  if(narrow.matches) $('drawer').append($('nav'));
+  else {
+    $('drawer').close();
+    document.querySelector('main').before($('nav'));
+  }
+}
+narrow.onchange=layout;
+$('menu').onclick=()=>$('drawer').showModal();
+for(const button of document.querySelectorAll('dialog .round,#closeNav')) button.onclick=()=>button.closest('dialog').close();
+$('settings').onclick=$('configure').onclick=()=>{
+  text($('settingsError'),''); $('preferences').showModal();
+};
+$('connect').onclick=()=>{
+  text($('pairError'),''); $('pair').showModal(); pair(); loadQR();
+};
+$('pair').onclose=()=>{
+  $('manual').open=false; $('firewall').open=false;
+  pair(); loadQR();
+};
+
+let state,ready=false,busy=false,polling=false,revision=0,choices=[],stream;
+let qrURL,qrVersion=0,seenBefore=0,actionError='';
+let guiding=!preference('guide'),answered=false;
+async function api(route,body,signal) {
+  const response=await fetch('/api/'+route,{
+    method:body?'POST':'GET', headers:{'X-Phonent':token,'Content-Type':'application/json','Accept-Language':languages[index]},
+    body:JSON.stringify(body),cache:'no-store',mode:'same-origin',redirect:'error',signal
   });
   if(!response.ok) {
-    const data = await response.json().catch(()=>null);
-    throw new Error(data?.error?.message || data?.error || t(route==='chat'?'failed':'offline'));
+    const data=await response.json().catch(()=>null);
+    const message=data?.error?.message || data?.error || '';
+    if(response.status===403) throw new Error(t('offline'));
+    if(response.status===413) throw new Error(t('long'));
+    if(route==='chat') throw new Error(message.includes('refused')?t('refused'):t('failed'));
+    if(route==='choose') throw new Error(t('restart'));
+    if(route==='custom') throw new Error(t('invalid'));
+    if(route==='key') throw new Error(t('keyError'));
+    // TLS setup failures already come from the server in the requested language.
+    if(route==='share' && message && !message.startsWith('Cannot share') && !message.startsWith('Choose')) throw new Error(message);
+    throw new Error(t('shareError'));
   }
   return response;
 }
-let state, ready=false, wasReady=false, busy=false, polling=false, revision=0, stream;
-let messages=[], qrURL, qrVersion=0, actionError='';
 async function loadQR() {
-  const version = ++qrVersion;
+  const version=++qrVersion;
   if(qrURL) URL.revokeObjectURL(qrURL);
-  $('qr').hidden = $('retryQR').hidden = true;
+  $('qr').hidden=$('retryQR').hidden=true;
   $('qr').removeAttribute('src');
-  if(!state?.sharing || !state.link) return;
+  if(!$('pair').open || !state?.sharing || !state.link) return;
   try {
-    const image = await (await api('qr')).blob();
-    if(version !== qrVersion) return;
-    qrURL = URL.createObjectURL(image);
-    $('qr').src = qrURL;
+    const image=await (await api('qr')).blob();
+    if(version!==qrVersion) return;
+    qrURL=URL.createObjectURL(image);
+    $('qr').src=qrURL;
     await $('qr').decode();
-    if(version === qrVersion) $('qr').hidden=false;
-  } catch { if(version === qrVersion) $('retryQR').hidden=false }
+    if(version===qrVersion) $('qr').hidden=false;
+  } catch { if(version===qrVersion) $('retryQR').hidden=false }
 }
-$('retryQR').onclick = loadQR;
-function picker(id, entries, value) {
-  const el = $(id);
-  if(!entries.some(([v])=>v===value)) entries.unshift(['',t(id==='ip'?'address':id)]);
+$('retryQR').onclick=loadQR;
+function picker(id,entries,value,placeholder) {
+  const el=$(id);
+  if(!entries.some(([v])=>v===value)) entries.unshift(['',placeholder]);
   const signature=JSON.stringify(entries);
-  if(el.signature !== signature) {
+  if(el.signature!==signature) {
     el.replaceChildren(...entries.map(([v,name])=>new Option(name,v)));
     el.signature=signature;
   }
-  if(el.value !== value) el.value=value || '';
-  text(el.previousElementSibling,el.selectedOptions[0]?.text || '');
+  el.value=value || '';
+  el.title=el.selectedOptions[0]?.text || placeholder;
 }
+function phoneState() {
+  if(!state) return state===null?t('offline'):t('finding');
+  if(!state.sharing) return t('off');
+  return state.seen?.requests>seenBefore?t('connected'):t('wait');
+}
+function pair() {
+  const {sharing=false,addresses=[],address,seen,model}=state || {};
+  const url=address && new URL(address);
+  text($('pairModel'),model || t('choose'));
+  text($('status'),state?(sharing?t('on'):t('off')):phoneState());
+  text($('info'),sharing?phoneState():'');
+  text($('seen'),sharing && seen?.time?t('seen')+' · '+new Date(seen.time*1000).toLocaleString(languages[index]):'');
+  text($('instructions'),!state?'':sharing?t('scan'):!ready?t('choose'):!address?t('noNetwork'):t('home'));
+  text($('share'),sharing?t('unshare'):t('share'));
+  $('rotate').hidden=$('manual').hidden=!sharing;
+  $('network').hidden=addresses.length<2;
+  picker('ip',addresses.map(a=>[a,a]),url?.hostname,t('network'));
+  text($('port'),url?t('port')+' '+url.port:t('noNetwork'));
+  if(!sharing) $('manual').open=false;
+  for(const id of ['address','key']) {
+    const value=$('pair').open && sharing?state[id] || '':'';
+    if($(id).value!==value) $(id).value=value;
+  }
+}
+function guide() {
+  $('guide').hidden=!guiding;
+  const first=guiding && !chat.turns.length;
+  const slot=first?$('guideModel'):$('modelBox');
+  if($('model').parentNode!==slot) slot.append($('model'));
+  $('title').hidden=!first;
+  $('intro').hidden=guiding || !!chat.turns.length;
+  $('setup').hidden=!state || !!choices.length;
+  $('model').hidden=first && !$('setup').hidden;
+  text($('chosen'),!first && ready?state.model:'');
+  text($('progress'),answered?t('received'):stream?t('thinking'):ready?t('draft'):'');
+  $('sample').hidden=answered || !ready || !!stream;
+  text($('phoneStep'),state?.sharing?phoneState():t('phoneStep'));
+  text($('skip'),answered && state?.sharing?t('done'):t('skip'));
+}
+function showGuide(show) {
+  $('drawer').close(); guiding=show;
+  if(!show) save('guide','done');
+  guide(); controls();
+  if(show) { scrollBox.scrollTop=0; $('guideTitle').focus() }
+  else input.focus();
+}
+$('skip').onclick=()=>showGuide(false);
+$('start').onclick=$('help').onclick=()=>showGuide(true);
 function controls() {
-  $('send').disabled = !ready || busy || !$('prompt').value.trim();
-  $('send').hidden = !!stream;
-  $('stop').hidden = !stream;
-  $('clear').disabled = !!stream;
-  $('server').disabled = busy || !!stream;
-  $('model').disabled = busy || !!stream || !$('model').value && $('model').length<2;
-  $('share').disabled = busy || (!ready && !state?.sharing);
-  $('ip').disabled = $('rotate').disabled = busy;
-  $('again').disabled = busy;
+  const locked=busy || !!stream;
+  $('new').disabled=!!stream || reading;
+  $('send').disabled=!ready || locked || reading || (!input.value.trim() && !chat.file);
+  $('send').hidden=!!stream; $('stop').hidden=!stream;
+  $('server').disabled=locked || !state?.servers.length;
+  $('model').disabled=locked || !choices.length;
+  $('custom').querySelector('button').disabled=locked;
+  $('share').disabled=busy || (!state?.sharing && (!ready || !state?.address));
+  $('ip').disabled=busy || !!state?.sharing;
+  $('rotate').disabled=busy;
+  $('again').disabled=busy || polling;
+  $('attach').disabled=reading || !!chat.file;
+  $('resendButton').disabled=locked || !ready || !$('edited').value.trim();
+  document.querySelectorAll('.resubmit').forEach(button=>button.disabled=locked || reading || !ready);
+  const issue=actionError || (state===null?t('offline'):state===undefined?t('finding'):
+    ready || guiding && !chat.turns.length?'':choices.length && !state.model?t('choose'):t('restart'));
+  text($('failure'),issue); $('notice').hidden=!issue;
+  $('help').hidden=guiding && !chat.turns.length || !state || ready;
 }
 function render(next) {
   const prev=state;
   state=next;
-  const {servers=[],server,model,sharing=false,addresses=[],address,link,seen}=next || {};
-  const current=servers.find(s=>s.base===server) || servers[0];
-  ready=!!(current && current.base===server && current.models.includes(model));
-  wasReady ||= ready;
-  picker('server',[...servers.map(s=>[s.base,s.name]),['custom',t('add')]],current?.base);
-  picker('model',(current?.models||[]).map(m=>[m,m]),ready?model:null);
-  const ip=address && new URL(address).hostname;
-  picker('ip',addresses.map(a=>[a,a]),ip || addresses[0]);
-  $('network').hidden=addresses.length<2;
-  const [title,desc] = !next ? ['down','offline'] : ready ? ['hello','intro'] : wasReady ? ['down','restart'] :
-    !servers.length ? ['missing','install'] : ['choose','load'];
-  text($('headline'),t(title)); text($('sub'),t(desc));
-  $('intro').hidden=ready && messages.length>0;
-  $('again').hidden=ready;
-  text($('failure'),[next?.error,actionError].filter(Boolean).join(' '));
-  $('share').setAttribute('aria-checked',String(sharing));
-  $('art').hidden=sharing;
-  const connected=sharing && seen?.time;
-  text($('status'),t(!next?'offline':!sharing?'off':connected?'connected':'wait'));
-  text($('info'),connected ? t('seen')+' · '+new Date(seen.time*1000).toLocaleString() :
-    !next?'':t(sharing?'scan':ready?'explain':'choose'));
-  $('manual').hidden=!sharing;
-  if(!sharing) $('manual').open=false;
-  for(const id of ['address','key']) {
-    const value=sharing ? next[id] || '' : '';
-    if($(id).value!==value) $(id).value=value;
-  }
-  if(prev?.link!==link || prev?.sharing!==sharing) loadQR();
-  controls();
+  const {servers=[],server,model,sharing,seen}=state || {};
+  if(!sharing) seenBefore=seen?.requests || 0;
+  const serverName=s=>s.name==='Custom'?t('custom'):s.name;
+  choices=servers.flatMap(s=>s.models.map(model=>({server:s.base,model,name:serverName(s)})));
+  const selected=choices.findIndex(c=>c.server===server && c.model===model);
+  ready=selected>=0;
+  picker('model',choices.map((c,i)=>[String(i),servers.length>1?c.name+' · '+c.model:c.model]),
+    ready?String(selected):'',state===undefined?t('finding'):t('choose'));
+  picker('server',servers.map(s=>[s.base,serverName(s)+' · '+s.base]),ready?server:'',t('server'));
+  if(prev?.link!==state?.link || prev?.sharing!==sharing) loadQR();
+  guide(); pair(); controls();
 }
-async function poll(force=false) {
+async function poll() {
   if(busy || polling) return;
   polling=true;
   const stamp=revision;
   try {
     const next=await (await api('state')).json();
-    if(stamp===revision && (force || JSON.stringify(state)!==JSON.stringify(next))) render(next);
+    if(stamp===revision && JSON.stringify(state)!==JSON.stringify(next)) render(next);
   } catch { if(stamp===revision && state!==null) render(null) }
-  finally { polling=false }
+  finally { polling=false; $('again').disabled=busy }
 }
 async function change(route,body) {
   if(busy) return;
-  revision++; busy=true; controls(); actionError='';
+  revision++; busy=true; actionError=''; controls();
+  const error=$('pair').open?$('pairError'):$('preferences').open?$('settingsError'):null;
+  if(error) text(error,'');
   try {
-    render(await (await api(route,body)).json());
-    if(route==='custom') $('custom').hidden=true;
+    const next=await (await api(route,body)).json();
+    render(next);
+    if(route==='custom') {
+      const url=new URL(body.base);
+      const found=next.servers.find(s=>s.base===url.href.replace(/\/+$/,'') || s.name==='Custom');
+      text($('settingsError'),!found?t('notFound'):found.models.length?t('added'):t('restart'));
+    }
   } catch(e) {
-    actionError=e instanceof TypeError?t('offline'):e.message;
+    const message=e instanceof TypeError?t('offline'):e.message;
+    if(error && error.closest('dialog').open) text(error,message);
+    else actionError=message;
     render(state);
   } finally { busy=false; controls() }
 }
-$('again').onclick=()=>{actionError=''; poll(true)};
+$('again').onclick=()=>{actionError=''; controls(); poll()};
 $('server').onchange=()=>{
-  const base=$('server').value;
-  if(base==='custom') {
-    render(state); $('custom').hidden=false; $('base').focus(); return;
-  }
-  const server=state.servers.find(s=>s.base===base);
-  if(server) change('choose',{server:base,model:server.models[0] || null});
+  const server=state.servers.find(s=>s.base===$('server').value);
+  if(!server?.models.length) {text($('settingsError'),t('restart')); render(state); return}
+  change('choose',{server:server.base,model:server.models[0]});
 };
-$('model').onchange=()=>{if($('model').value) change('choose',{server:$('server').value,model:$('model').value})};
-$('custom').onsubmit=e=>{e.preventDefault(); change('custom',{base:$('base').value})};
-$('cancel').onclick=()=>{$('custom').hidden=true; $('server').focus()};
+$('model').onchange=()=>{
+  const choice=choices[$('model').value];
+  if(choice) change('choose',{server:choice.server,model:choice.model});
+};
+$('custom').onsubmit=e=>{e.preventDefault(); change('custom',{base:$('base').value.trim()})};
 $('ip').onchange=()=>change('address',{address:$('ip').value});
 $('share').onclick=()=>change('share',{on:!state.sharing});
 $('rotate').onclick=()=>{if(confirm(t('revoke'))) change('key',{})};
 for(const id of ['address','key']) $(id).onclick=e=>e.target.select();
 
+function action(parent,name,run,symbol) {
+  const button=element('button',name);
+  if(symbol) icon(button,symbol);
+  button.onclick=run; parent.append(button);
+  return button;
+}
+let feedbackTimer;
+function feedback(message) {
+  clearTimeout(feedbackTimer); text($('feedback'),message);
+  feedbackTimer=setTimeout(()=>text($('feedback'),''),5000);
+}
+async function copy(value) {
+  try { await navigator.clipboard.writeText(value); feedback(t('copied')) }
+  catch { feedback(t('copyError')) }
+}
+// Only formatting can come from the model. Even links and HTML remain inert text.
+function inline(parent,line) {
+  const marks=/`([^`\n]+)`|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*/g;
+  let at=0;
+  for(const m of line.matchAll(marks)) {
+    parent.append(line.slice(at,m.index),element(m[1]?'code':m[2]?'strong':'em',m[1] || m[2] || m[3]));
+    at=m.index+m[0].length;
+  }
+  parent.append(line.slice(at));
+}
+function codeBlock(parent,language,value) {
+  const block=element('div','','code'), bar=element('div','','row apart tools');
+  bar.append(element('bdi',language));
+  action(bar,t('copyCode'),()=>copy(value));
+  const pre=element('pre'); pre.dir='ltr'; pre.tabIndex=0;
+  pre.append(element('code',value)); block.append(bar,pre); parent.append(block);
+}
+function markdown(parent,value) {
+  const lines=value.replace(/\r\n?/g,'\n').split('\n');
+  let group;
+  for(let i=0;i<lines.length;i++) {
+    const line=lines[i], fence=line.match(/^ {0,3}(```|~~~)(.*)$/);
+    if(fence) {
+      const start=++i;
+      while(i<lines.length && lines[i].trim()!==fence[1]) i++;
+      codeBlock(parent,fence[2].trim(),lines.slice(start,i).join('\n'));
+      group=null; continue;
+    }
+    if(!line.trim()) {group=null; continue}
+    const mark=line.match(/^\s*(#{1,6}|[-*+]|\d{1,9}\.|>)\s+(.*)$/);
+    const tag=!mark?'p':mark[1][0]==='#'?'h3':mark[1]==='>'?'blockquote':mark[1].endsWith('.')?'ol':'ul';
+    if(!group || group.localName!==tag || tag==='h3') {
+      group=element(tag); group.dir='auto'; parent.append(group);
+      if(tag==='ol') group.start=parseInt(mark[1],10);
+    }
+    let target=group;
+    if(tag==='ul' || tag==='ol') {
+      target=element('li'); group.append(target);
+    } else if(group.hasChildNodes()) group.append('\n');
+    inline(target,mark?mark[2]:line);
+  }
+}
+
+// Only preferences persist. Keep drafts and attachments with their window's chat.
+function fresh(turns=[]) { return {turns,draft:'',file:null} }
+let chat=fresh(),reading=false,editing;
+const chats=[chat];
+function historyList() {
+  const list=$('history'); list.replaceChildren();
+  for(const item of chats) {
+    if(item===chat && !item.turns.length) continue;
+    const name=item.turns[0]?.question || item.draft.trim() || item.file?.name || t('new');
+    const button=action(list,'',()=>openChat(item),'chat');
+    const title=element('span',name); title.dir='auto'; button.append(title);
+    button.title=name;
+    if(item===chat) button.setAttribute('aria-current','true');
+    button.disabled=!!stream || reading;
+  }
+}
+function openChat(next) {
+  $('drawer').close();
+  chat.draft=input.value;
+  if(!chats.includes(next)) chats.unshift(next);
+  chat=next; input.value=chat.draft;
+  guiding=false; guide(); draw(); resize(); input.focus();
+  bottom();
+}
+$('new').onclick=()=>{
+  const empty=chats.find(c=>!c.turns.length && !c.file && !(c===chat?input.value:c.draft));
+  openChat(empty || fresh());
+};
+function example(e) {
+  input.setRangeText(e.currentTarget.textContent,input.selectionStart,input.selectionEnd,'end');
+  resize(); input.focus();
+}
+for(const button of document.querySelectorAll('#examples button,#sample')) button.onclick=example;
+function showAttachment() {
+  $('detach').hidden=!chat.file;
+  if(chat.file) {
+    text($('detach').querySelector('span'),chat.file.name);
+    label($('detach'),t('remove')+' · '+chat.file.name);
+  }
+}
+$('attach').onclick=()=>$('file').click();
+$('detach').onclick=()=>{chat.file=null; showAttachment(); controls(); input.focus()};
+$('file').onchange=async e=>{
+  const file=e.target.files[0];
+  if(!file) return;
+  e.target.value=''; reading=true; controls(); historyList();
+  try {
+    if(file.size>512*1024) throw new Error();
+    const content=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+    if(content.includes('\0') || !content.trim()) throw new Error();
+    chat.file={name:file.name,content}; showAttachment();
+  } catch { feedback(t('fileError')) }
+  finally { reading=false; controls(); historyList(); input.focus() }
+};
+
+function bottom() { scrollBox.scrollTop=scrollBox.scrollHeight; $('latest').hidden=true }
+function following() { return scrollBox.scrollHeight-scrollBox.scrollTop-scrollBox.clientHeight<72 }
+scrollBox.onscroll=()=>{ $('latest').hidden=!chat.turns.length || following() };
+$('latest').onclick=()=>{bottom(); input.focus({preventScroll:true})};
+function draw() {
+  historyList(); showAttachment(); log.replaceChildren();
+  for(const turn of chat.turns) {
+    const user=element('article','','user'), mine=element('div','','bubble');
+    user.setAttribute('aria-label',t('mine')); mine.dir='auto';
+    if(turn.file) mine.append(element('bdi',turn.file.name),'\n');
+    mine.append(turn.question);
+    const tools=element('div','','row tools');
+    action(tools,t('copy'),()=>copy(turn.question));
+    action(tools,t('edit'),()=>{
+      editing=turn;
+      $('editFile').hidden=!turn.file;
+      text($('editFile'),turn.file?.name || '');
+      $('edited').value=turn.question; controls(); $('editor').showModal();
+    },'edit').className='resubmit';
+    user.append(mine,tools);
+    const reply=element('article'), output=element('div','','glass bubble answer');
+    reply.setAttribute('aria-label',turn.model); reply.append(output);
+    if(turn===stream?.turn) {
+      stream.output=output; output.dir='auto'; text(output,turn.answer || t('thinking'));
+    } else {
+      if(turn.answer) markdown(output,turn.answer);
+      else output.hidden=true;
+      if(turn.error) reply.append(element('p',t(turn.error),'error'));
+      const actions=element('div','','row tools');
+      if(turn.answer) action(actions,t('copy'),()=>copy(turn.answer));
+      action(actions,t('retry'),()=>branch(turn,turn.question),'again').className='resubmit';
+      reply.append(actions);
+    }
+    log.append(user,reply);
+  }
+}
+// Fork at the edited question: neither later messages nor an unsent draft are discarded.
+function branch(turn,question) {
+  if(stream || busy || reading || !ready || !question) return;
+  openChat(fresh(chat.turns.slice(0,chat.turns.indexOf(turn))));
+  send(question,turn.file);
+}
+$('resend').onsubmit=e=>{
+  e.preventDefault();
+  if($('resendButton').disabled) return;
+  $('editor').close(); branch(editing,$('edited').value.trim());
+};
+$('edited').oninput=controls;
+function resize() {
+  const follow=following();
+  input.placeholder=input.clientWidth<22*parseFloat(getComputedStyle(input).fontSize)?t('mine'):t('prompt');
+  input.style.height='auto'; input.style.height=input.scrollHeight+2+'px';
+  if(follow && chat.turns.length) bottom();
+  controls();
+}
+input.oninput=resize;
+let composerWidth;
+new ResizeObserver(([box])=>{
+  if(box.contentRect.width===composerWidth) return;
+  composerWidth=box.contentRect.width; resize();
+}).observe($('compose'));
+for(const field of [input,$('edited')]) field.onkeydown=e=>{
+  if(e.key==='Enter' && !e.shiftKey && !e.isComposing) {
+    e.preventDefault(); field.form.requestSubmit();
+  }
+};
+$('stop').onclick=()=>stream?.controller.abort();
+$('compose').onsubmit=e=>{
+  e.preventDefault();
+  if($('send').disabled) return;
+  send(input.value.trim() || t('summary'),chat.file);
+};
 async function readReply(response,append) {
   const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer='',finished=false;
@@ -395,56 +942,54 @@ async function readReply(response,append) {
     }
   } finally { reader.cancel().catch(()=>{}) }
 }
-const input=$('prompt'), log=$('log');
-function resize() {
-  input.style.height='auto'; input.style.height=input.scrollHeight+'px'; controls();
+function messages() {
+  const result=[];
+  for(const {question,file,answer} of chat.turns) {
+    const content=file?question+'\n\n'+JSON.stringify(file):question;
+    result.push({role:'user',content});
+    if(answer) result.push({role:'assistant',content:answer});
+  }
+  return result;
 }
-input.oninput=resize;
-input.onkeydown=e=>{
-  if(e.key==='Enter' && !e.shiftKey && !e.isComposing) {
-    e.preventDefault(); if(!stream) $('compose').requestSubmit();
-  }
-};
-$('clear').onclick=()=>{
-  if((messages.length || input.value) && !confirm(t('erase'))) return;
-  messages=[]; log.replaceChildren(); log.hidden=true;
-  $('intro').hidden=false; text($('chatError'),''); input.value=''; resize(); input.focus();
-};
-$('stop').onclick=()=>stream?.abort();
-$('compose').onsubmit=async e=>{
-  e.preventDefault();
-  if(stream || $('send').disabled) return;
-  stream=new AbortController();
-  const content=input.value.trim();
-  messages.push({role:'user',content});
-  input.value=''; resize(); input.focus();
-  $('intro').hidden=true; log.hidden=false; text($('chatError'),'');
-  const user=document.createElement('article'), reply=document.createElement('article');
-  user.className='user'; user.dir='auto'; text(user,content);
-  const name=document.createElement('strong'), output=document.createElement('div');
-  output.dir='auto'; text(name,state.model); text(output,'…');
-  reply.append(name,output); log.append(user,reply); log.scrollTop=log.scrollHeight;
-  let answer='';
+async function send(question,file) {
+  const turn={question,file,model:state.model,answer:''};
+  const controller=new AbortController();
+  stream={controller,turn}; chat.turns.push(turn);
+  input.value=chat.draft=''; chat.file=null;
+  guide(); draw(); resize(); input.focus(); bottom();
+  text($('live'),t('thinking'));
+  let frame;
   try {
-    const response=await api('chat',{messages},stream.signal);
+    const response=await api('chat',{messages:messages()},controller.signal);
     await readReply(response,part=>{
-      const follow=log.scrollHeight-log.scrollTop-log.clientHeight<64;
-      answer+=part; text(output,answer);
-      if(follow) log.scrollTop=log.scrollHeight;
+      turn.answer+=part;
+      if(!frame) frame=requestAnimationFrame(()=>{
+        frame=null;
+        const follow=following();
+        text(stream.output,turn.answer);
+        if(follow) bottom();
+      });
     });
-    if(!answer) throw new Error(t('failed'));
+    if(!turn.answer.trim()) throw new Error(t('failed'));
+    answered=true;
   } catch(err) {
-    if(stream.signal.aborted) {
-      const note=document.createElement('small'); text(note,t('stopped')); reply.append(note);
-    } else text($('chatError'),t('failed')+(err.message===t('failed')?'':' '+err.message));
+    turn.error=controller.signal.aborted?'stopped':err.message===t('long')?'long':
+      err.message===t('refused')?'refused':err.message===t('offline')?'offline':'failed';
   } finally {
-    if(answer) messages.push({role:'assistant',content:answer});
-    else text(output,'');
-    stream=null; controls();
+    cancelAnimationFrame(frame);
+    const follow=following();
+    if(document.activeElement===$('stop')) input.focus();
+    stream=null; guide(); draw(); controls();
+    text($('live'),turn.error?t(turn.error):t('received'));
+    if(follow) bottom();
+    else scrollBox.onscroll();
   }
-};
-text($('headline'),t('finding'));
-controls(); poll(); setInterval(poll,2000);
+}
+
+const lang=preference('language') || navigator.language.split('-')[0];
+$('language').value=languages.includes(lang)?lang:'en';
+$('theme').value=preference('theme') || 'system';
+layout(); theme(); translate(); poll(); setInterval(poll,2000);
 </script>
 </body>
 </html>
