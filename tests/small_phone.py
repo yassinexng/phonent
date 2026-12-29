@@ -95,12 +95,17 @@ def answers():
     finally:
         sh(f"rm -f {DIR}/fake-model", check=True)
 
+def turned(name, landscape):
+    """Waits for the screen to turn: a slow host needs longer. False when it never does."""
+    for _ in range(15):
+        if screenshot(name) == landscape:
+            time.sleep(2)  # The app draws itself again.
+            return screenshot(name) == landscape
+        time.sleep(2)
+    return False
+
 def rotate(landscape):
     sh(f"settings put system accelerometer_rotation 0; settings put system user_rotation {int(landscape)}", check=True)
-    for _ in range(15):  # A slow host needs longer. The caller still checks the result.
-        time.sleep(2)
-        if screenshot("turning") == landscape: break
-    time.sleep(2)  # The app draws itself again.
 
 def start():
     result = sh(f"am start -W -n {APP}/local.phonent.MainActivity", wait=120)
@@ -166,7 +171,7 @@ def run(args):
         check("Almost full storage", 0 < left <= 256, f"{left} MB free")
 
     start()
-    check("Starting orientation", screenshot("guide") == args.landscape)
+    check("Starting orientation", turned("guide", args.landscape))  # The home screen may stay upright.
     check("Shows the guide", tap(words["Skip"]))
     check("Opens the home screen", tap(words["Start"]) and home())
     screenshot("home")
@@ -177,7 +182,7 @@ def run(args):
     for landscape in (not args.landscape, args.landscape):
         rotate(landscape)
         name = "Landscape" if landscape else "Portrait"
-        check(name, screenshot(name) == landscape and home())
+        check(name, turned(name, landscape) and home())
     used = memory()
     check(f"Uses less than {LIMIT_MB} MB without a model", used is not None and used < LIMIT_MB, f"{used} MB")
 
