@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from urllib.parse import parse_qs, urlsplit
 from xml.etree import ElementTree
 
@@ -87,7 +88,12 @@ class Window:
         token = re.search(r'<script nonce="([\w-]+)"', page)
         require(token and 'X-Phonent' in page and '/api/' in page, 'Missing control page')
         self.headers = {'X-Phonent': token[1], 'Content-Type': 'application/json'}
+        deadline = time.monotonic() + 30  # A slow computer can miss the model server at first.
         state = self.api('state')
+        while not any(s['models'] == [MODEL] for s in state['servers']):
+            require(time.monotonic() < deadline, 'Model server not found')
+            time.sleep(1)
+            state = self.api('state')
         require(not state['sharing'], 'Sharing already on')
         server, = [s for s in state['servers'] if s['name'] == 'Ollama' and s['models'] == [MODEL]]
         self.api('choose', dict(server=server['base'], model=MODEL))
@@ -131,6 +137,11 @@ class Window:
     def stop(self):
         state = self.api('share', dict(on=False))
         require(not state['sharing'] and not state['link'], 'Sharing did not stop')
+        address = parse_qs(urlsplit(self.link).query)['address'][0]
+        target = urlsplit(address if '//' in address else '//' + address)
+        with socket.socket() as probe:
+            probe.settimeout(10)
+            require(probe.connect_ex((target.hostname, target.port)) != 0, 'The shared port is still open')
 
     def restart(self):
         require(self.offer(self.api('share', dict(on=True))) == self.link, 'Pairing changed on restart')
@@ -144,13 +155,15 @@ def check_files(config):
         require(file.stat().st_size > 0, 'Missing key')
         if os.name == 'nt':
             # Independent check of the effective grants, including inherited rules.
+            # PowerShell 7 hands down a module path that Windows PowerShell cannot load.
+            env = {k: v for k, v in os.environ.items() if k.upper() != 'PSMODULEPATH'}
             subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', '''
                 $ErrorActionPreference = 'Stop'
                 $acl = Get-Acl -LiteralPath $env:TEST_FILE
                 $rules = $acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])
                 $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
                 if ($rules.Count -ne 1 -or $rules[0].IdentityReference -ne $me) { exit 1 }
-            '''], env=dict(os.environ, TEST_FILE=str(file)), check=True, timeout=20)
+            '''], env=dict(env, TEST_FILE=str(file)), check=True, timeout=60)
         else:
             require(file.stat().st_mode & 0o777 == 0o600, 'Key is not private')
 
