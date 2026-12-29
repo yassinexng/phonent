@@ -184,8 +184,7 @@ class PinTest {
             override fun confirm(question: String, yes: String, answer: (Boolean) -> Unit) = answer(false)
         }
         // Not Brain.get: that one may still hold the application of an earlier test.
-        val brain = Brain::class.java.getDeclaredConstructor(android.content.Context::class.java)
-            .apply { isAccessible = true }.newInstance(app)
+        val brain = Brain(app) { android.app.ActivityManager.MemoryInfo().apply { totalMem = 8_000_000_000L } }
         exchange(original) {
             brain.ask("Write a poem about rain", null, listener)
             assertEquals(Computer.replaced, said.get(20, TimeUnit.SECONDS))

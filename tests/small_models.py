@@ -41,12 +41,13 @@ def specs():
     source = (APP / "Tools.kt").read_text()
     block = source.split("private val specs = listOf(", 1)[1].split("\n    )", 1)[0]
     for spec in block.split("Spec(")[1:]:
-        match = re.match(r'"(\w+)",\s*"([^"]*)",\s*(?:mapOf|emptyMap)\((.*?)\)', spec, re.S)
+        # The description comes last. A short name and the words that pick the tool stand before it.
+        match = re.match(r'"(\w+)",\s*(?:"[^"]*",\s*)*?"([^"]*)",\s*(?:mapOf|emptyMap)\(((?:"[^"]*"|[^")])*)\)', spec, re.S)
         if not match: raise ValueError("Cannot read a tool in Tools.kt")
         name, about, params = match.groups()
         props = {}
         for key, kind, text in re.findall(r'"(\w+)"\s+to\s+"(\w+)\|([^"]*)"', params):
-            props[key] = {"type": kind, "description": re.sub(r'\$\{.*\}', 'the available choices', text)}
+            props[key] = {"type": kind, "description": re.sub(r'\$\{.*\}', 'the available choices', text.split('|')[0])}
         optional = re.search(r'setOf\((.*?)\)', spec, re.S)
         keys = re.findall(r'"(\w+)"', optional[1]) if optional else []
         if len(props) != len(re.findall(r'"\s+to\s+"', params)) or not set(keys) <= props.keys():
