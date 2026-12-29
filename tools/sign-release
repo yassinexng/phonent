@@ -15,7 +15,7 @@ KEY=${PHONENT_KEY_FILE:-$HOME/.local/share/phonent-release/phonent.p12}; export 
 VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
 printf 'Phonent %s, commit %s\n' "$VERSION" "$(git rev-parse --short HEAD)"
 
-trap 'stty echo 2>/dev/null; unset PHONENT_KEY_PASSWORD again' EXIT
+trap 'code=$?; [ $code -eq 0 ] || echo "Stopped before the end (code $code). No finished release was made." >&2; stty echo 2>/dev/null; unset PHONENT_KEY_PASSWORD again' EXIT
 if [ -e "$KEY" ]; then
   printf 'Key: %s\n' "$KEY"; read -rsp 'Password of your key: ' PHONENT_KEY_PASSWORD; echo; export PHONENT_KEY_PASSWORD
   keytool -list -keystore "$KEY" -storepass:env PHONENT_KEY_PASSWORD -alias "$PHONENT_KEY_ALIAS" >/dev/null 2>&1 || stop "That password does not open the key. Nothing was built."
@@ -41,8 +41,9 @@ unset PHONENT_KEY_PASSWORD
 APK=app/build/outputs/apk/release/app-release.apk; OUT=build/release; [ -f "$APK" ] || stop "No APK was made."
 CERT=$("$SIGNER" verify --min-sdk-version 33 --print-certs "$APK") || stop "The signature is not valid."
 case $CERT in *"Android Debug"*) stop "This is signed with a test key, not with yours.";; esac
-SIGN=$(sed -n 's/.*certificate SHA-256 digest: //p' <<<"$CERT" | head -1)
-MINE=$("$(dirname "$SIGNER")"/aapt2 dump badging "$APK" | head -1)
+SIGN=$(sed -n '0,/certificate SHA-256 digest: /s/.*certificate SHA-256 digest: //p' <<<"$CERT")
+MINE=$("$(dirname "$SIGNER")"/aapt2 dump badging "$APK") || stop "The APK can't be read."
+MINE=${MINE%%$'\n'*}
 case $MINE in *"name='local.phonent'"*"versionName='$VERSION'"*) ;; *) stop "The APK is not Phonent $VERSION: $MINE";; esac
 rm -rf "$OUT"; mkdir -p "$OUT"; cp "$APK" "$OUT/phonent.apk"
 (cd "$OUT" && sha256sum phonent.apk > phonent.apk.sha256)
