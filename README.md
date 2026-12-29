@@ -60,7 +60,8 @@ A 2.5 GB model makes mistakes. Read what it writes before you rely on it. The fi
 ## Not checked yet
 
 - WhatsApp messages sent by themselves, planned or not
-- The Arabic and Spanish interface, landscape and tablets
+- Landscape and tablets
+- Most screens in French, Arabic and Spanish. The home and profile screens were checked: French and Spanish look right, but in Arabic the settings rows are not mirrored and some labels touch their values
 - Backup and restore on a real phone (only automated tests)
 - Picking a model file from another folder
 - More than one phone model: yours may be faster, slower or behave differently
