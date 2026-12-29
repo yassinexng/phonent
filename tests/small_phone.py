@@ -165,6 +165,14 @@ def restart(case):
         sh("input keyevent WAKEUP; wm dismiss-keyguard", check=True)
     start()
 
+def back(words):
+    """Back on an inner page returns to the page before it and never closes the app."""
+    def home(): return any(t == words["All chats"] for *_, t in screen())  # This button is only there.
+    inner = tap(words["All chats"]) and not home()
+    sh("input keyevent BACK", check=True); time.sleep(2)
+    front = any("ResumedActivity" in l and f"{APP}/" in l for l in sh("dumpsys activity activities").splitlines())
+    check("Back returns to home", inner and front and home(), f"inner page {bool(inner)}, still open {front}")
+
 def free_mb():
     return int(sh("df -k /data", check=True).splitlines()[-1].split()[3]) // 1024
 
@@ -209,6 +217,7 @@ def run(args):
             if ok: break
             time.sleep(5); sh(f"am start -W -n {APP}/local.phonent.MainActivity", wait=120); ok = home()
         check("Returns to home", ok, "" if ok else [t for *_, t in screen()][:12])
+    back(words)
     answers()
     for landscape in (not args.landscape, args.landscape):
         rotate(landscape)
