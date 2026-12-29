@@ -21,6 +21,14 @@ import org.json.JSONObject
 /** Runs files/tests.json and writes files/results.jsonl. Actions are recorded, not carried out, unless a test says "real". */
 class TestService : Service() {
     override fun onBind(i: Intent?) = null
+
+    private fun scripted(results: List<Pair<Ask, String>>): String {
+        if (results.isEmpty()) return "phone_status()"
+        val (call, result) = results.single()
+        check(call.name == "phone_status" && result == "Battery: 75%")
+        return "The battery is three quarters full."
+    }
+
     /** Speaks into a file with the phone's own voice, to test listening without a microphone. */
     private fun say(c: Context, text: String, language: String, to: File) {
         val ready = CountDownLatch(1)
@@ -57,6 +65,13 @@ class TestService : Service() {
         startForeground(1, Notification.Builder(this, "t").setSmallIcon(R.drawable.i_info).setContentTitle("Running tests").build())
         val app = applicationContext
         val dir = app.getExternalFilesDir(null)!!
+        if (i?.action == "language") {
+            val index = Words.codes.indexOf(i.getStringExtra("language").orEmpty())
+            if (index > 0) Options.set(app, Options.language, index)
+            File(dir, "language.txt").writeText(Words.codes[Options.get(app, Options.language)])
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (i?.action == "tree") {
             File(dir, "tree.txt").writeText(tree())
             stopSelf()
@@ -99,9 +114,12 @@ class TestService : Service() {
                 val start = System.currentTimeMillis()
                 if (t.has("say")) say(app, t.getString("say"), t.optString("lang", "en-US"), File(dir, "say.wav"))
                 val file = t.optString("file").ifEmpty { null }?.let { File(dir, it) }
-                if (t.has("say")) brain.hear(Media.speech(app, Uri.fromFile(File(dir, "say.wav"))), ui)
-                else brain.ask(t.getString("q"), file?.let(Uri::fromFile), ui)
-                end.await()
+                if (!real && File(dir, "fake-model").isFile) brain.testReply = ::scripted
+                try {
+                    if (t.has("say")) brain.hear(Media.speech(app, Uri.fromFile(File(dir, "say.wav"))), ui)
+                    else brain.ask(t.getString("q"), file?.let(Uri::fromFile), ui)
+                    end.await()
+                } finally { brain.testReply = null }
                 out.appendText(r.put("calls", calls).put("ms", System.currentTimeMillis() - start).toString() + "\n")
             }
             brain.intercept = null
