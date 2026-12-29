@@ -90,7 +90,8 @@ object Reminders {
             return manager.notify(id, Notification.Builder(c, "reminders").setSmallIcon(R.drawable.i_chat).setContentTitle("Send to ${item.person} on WhatsApp?").setContentText(item.text)
                 .setStyle(Notification.BigTextStyle().bigText(item.text)).setContentIntent(send).setAutoCancel(true)
                 .addAction(Notification.Action.Builder(null, "Review and send", send).build())
-                .addAction(Notification.Action.Builder(null, "Don't send", intent(c, "done", id)).build()).build())
+                .setDeleteIntent(intent(c, "dismiss", id))
+                .addAction(Notification.Action.Builder(null, "Don't send", intent(c, "decline", id)).build()).build())
         }
         manager.notify(id, Notification.Builder(c, "reminders").setSmallIcon(R.drawable.i_bell).setContentTitle(item.text).setContentText("You asked me to remind you")
             .setCategory(Notification.CATEGORY_REMINDER).setContentIntent(open).setAutoCancel(true).setDeleteIntent(intent(c, "done", id))
@@ -118,6 +119,11 @@ class ReminderReceiver : BroadcastReceiver() {
             "ring" -> Reminders.ring(c, id)
             "later" -> { Reminders.snooze(c, id); shade.cancel(id) }
             "done" -> { Reminders.cancel(c, id); shade.cancel(id) }
+            "decline", "dismiss" -> {
+                if (i.action == "decline") { Reminders.cancel(c, id); shade.cancel(id) }
+                Words.load(c)
+                android.widget.Toast.makeText(c, Words.say(Brain.NOT_SENT), android.widget.Toast.LENGTH_LONG).show()
+            }
             else -> Reminders.restore(c)
         }
     }

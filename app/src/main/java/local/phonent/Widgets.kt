@@ -52,7 +52,10 @@ object Tasks {
     }
     fun current(c: Context) = prefs(c).getInt("tab", 0).coerceIn(lists.indices)
     fun choose(c: Context, tab: Int) { prefs(c).edit().putInt("tab", tab).commit(); TasksWidget.refresh(c) }
-    fun match(name: String) = lists.firstOrNull { it.equals(name.trim(), true) } ?: lists[0]
+    fun match(name: String): String {
+        val key = Instant.fold(name.trim())
+        return lists.firstOrNull { Instant.fold(it) == key } ?: lists.first()
+    }
     fun add(c: Context, list: String, text: String) = save(c, all(c) + Task(list, text.trim(), false))
     @Synchronized fun set(c: Context, task: Task, done: Boolean) {
         val tasks = all(c).toMutableList()

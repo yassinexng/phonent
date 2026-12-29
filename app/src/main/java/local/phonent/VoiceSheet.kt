@@ -56,7 +56,7 @@ class VoiceSheet(private val main: MainActivity, private val onClose: () -> Unit
             override fun words(text: String) { if (!words.hasFocus()) { words.setText(text); words.setSelection(text.length) } }
             override fun level(value: Float) = this@VoiceSheet.level(value)
             override fun unavailable(needsDownload: Boolean) {
-                if (needsDownload) listen?.download()
+                if (needsDownload) runCatching { listen?.download() }.onFailure { main.toast("Speech download failed; you can type your request instead.") }
                 quiet()
                 if (words.text.isBlank()) record() else note.text = "Tap the arrow to send"
             }
@@ -82,13 +82,14 @@ class VoiceSheet(private val main: MainActivity, private val onClose: () -> Unit
         val text = words.text.toString().trim()
         val pieces = recorder?.stop()
         recorder = null
-        close()
+        close(cancelled = text.isEmpty() && pieces.isNullOrEmpty())
         if (text.isNotEmpty()) onText(text) else if (!pieces.isNullOrEmpty()) onSound(pieces)
     }
 
-    fun close() {
+    fun close(cancelled: Boolean = true) {
         if (!open) return
         open = false
+        if (cancelled) main.toast("Nothing was sent; you can type instead or tap the microphone to start again.")
         listen?.stop(); listen = null
         recorder?.cancel(); recorder = null
         onClose()
