@@ -64,6 +64,8 @@ def phone(line):
         number = re.sub(r"[^+\d]", "", raw)
         if number in INVENTED:
             continue
+        if re.fullmatch(r"063998\d{4}", number):
+            continue  # Reserved for films and books in France.
         if re.fullmatch(r"\d+\.\d+|(?:\d{1,3}\.){3}\d{1,3}|[01]{11}", raw):
             continue
         if re.fullmatch(r"\d{3}-[01]\d{2}-\d{4}", raw):

@@ -288,7 +288,8 @@ class Brain internal constructor(private val c: Context, private val memory: () 
         val paper = media != null && Media.kind(c, media) !in SENSES
         // Sums and short commands need no model. A second try at the same question always asks the model.
         val direct = media == null && !quoted && extra == 0.0
-        val instant = if (direct) Instant.read(text, LocalDateTime.now()) else null
+        val instant = if (direct) Instant.read(text, LocalDateTime.now())
+            ?: Instant.appName(text)?.takeIf(tools::installed)?.let { Instant.Call("open_app", mapOf("name" to it)) } else null
         if (direct && instant == null) Exact.answer(text, LocalDateTime.now(), java.util.Locale.getDefault())?.let {
             ui.step(it.working)
             ui.reply(it.text)

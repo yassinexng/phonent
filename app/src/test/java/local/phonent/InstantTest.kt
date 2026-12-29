@@ -4,6 +4,7 @@ import java.time.LocalDateTime
 import kotlin.system.measureNanoTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -262,4 +263,24 @@ class InstantJsonTest {
         text("Text 0600000000 that bread and milk are at home", "0600000000", "bread and milk are at home")
     }
 
+
+    @Test fun earlyHoursAtNightAreNotTheAfternoon() {
+        val now = java.time.LocalDateTime.parse("2026-12-31T10:00")
+        for (q in listOf("صحيني الساعة 3 بالليل", "ذكرني بشرب الدواء الساعة 2 بالليل", "Despiértame a las 3 de la noche"))
+            assertNull(q, Instant.read(q, now)?.takeIf { "15:00" in it.toString() || "14:00" in it.toString() })
+    }
+
+    @Test fun musicIsPlayedAndPointingWordsAreNotTasks() {
+        val now = java.time.LocalDateTime.parse("2026-12-31T10:00")
+        for (q in listOf("Lance la musique", "Start the music", "Inicia la música")) assertTrue(q, Instant.read(q, now)?.tool != "open_app")
+        for (q in listOf("Ajoute cette chanson à ma liste", "Añade esta canción a mi lista")) assertTrue(q, Instant.read(q, now)?.tool != "add_task")
+    }
+
+    @Test fun aPlainRequestNamesTheAppToOpen() {
+        assertEquals("Reddit", Instant.appName("Open Reddit"))
+        assertEquals("Reddit", Instant.appName("Ouvre l'application Reddit"))
+        assertEquals("City Bank", Instant.appName("Open City Bank app, please"))
+        assertEquals("YouTube Music", Instant.appName("Launch YouTube Music"))
+        for (q in listOf("Lance la musique", "Why open Reddit?", "Reddit")) assertNull(q, Instant.appName(q))
+    }
 }

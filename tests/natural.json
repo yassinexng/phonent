@@ -1,0 +1,2138 @@
+[
+ {
+  "id": "ar-alarm-03",
+  "q": "قبل السادسة بربع ساعة للمنبّه من فضلك، عندي ضيوف قادمون في نهاية هذا الأسبوع",
+  "want": {
+   "tool": "set_alarm",
+   "args": {
+    "time": "^0?5:45$"
+   }
+  }
+ },
+ {
+  "id": "ar-alarm-07",
+  "q": "05:20 صباحًا للمنبّه من فضلك أريد فعلًا أن أبقى منظمًا",
+  "want": {
+   "tool": "set_alarm",
+   "args": {
+    "time": "^0?5:20$"
+   }
+  }
+ },
+ {
+  "id": "ar-alarm-01",
+  "q": "في الساعة 06:30، اضبط منبّهًا من فضلك — أنا أفقد التركيز في الأشياء مؤخرًا",
+  "want": {
+   "tool": "set_alarm",
+   "args": {
+    "time": "^0?6:30$"
+   }
+  }
+ },
+ {
+  "id": "ar-alarm-02",
+  "q": "أيقظني في السابعة والربع صباحًا غدًا — يومي مليء من الصباح حتى المساء",
+  "want": {
+   "tool": "set_alarm",
+   "args": {
+    "time": "^0?7:15$"
+   }
+  }
+ },
+ {
+  "id": "ar-app-05",
+  "q": "افتح جهات الاتصال من فضلك — أحاول ألا أنسى أي شيء",
+  "want": {
+   "tool": "open_app",
+   "args": {
+    "name": "^(?i:جهات الاتصال)$"
+   }
+  }
+ },
+ {
+  "id": "ar-app-07",
+  "q": "هل يمكنك فتح الإعدادات لي؟ يومي مليء من الصباح حتى المساء",
+  "want": {
+   "tool": "open_app",
+   "args": {
+    "name": "^(?i:الإعدادات)$"
+   }
+  }
+ },
+ {
+  "id": "ar-app-06",
+  "q": "تطبيق الخرائط، لوسمحت؛ أنا أفقد التركيز في الأشياء مؤخرًا",
+  "want": {
+   "tool": "open_app",
+   "args": {
+    "name": "^(?i:الخرائط)$"
+   }
+  }
+ },
+ {
+  "id": "ar-app-01",
+  "q": "افتح الكاميرا من فضلك — الصباحات هنا دائمًا مزدحمة",
+  "want": {
+   "tool": "open_app",
+   "args": {
+    "name": "^(?i:الكاميرا)$"
+   }
+  }
+ },
+ {
+  "id": "ar-calendar-04",
+  "q": "احجز «مقابلة عمل» في 9 يونيو 2027 الساعة 09:30 من فضلك — الصباحات هنا دائمًا مزدحمة",
+  "want": {
+   "tool": "add_event",
+   "args": {
+    "title": "^[\\s\\S]*(?i:مقابلة عمل)[\\s\\S]*$",
+    "start": "^2027-06-09T09:30$",
+    "minutes": "^45$"
+   }
+  }
+ },
+ {
+  "id": "ar-calendar-01",
+  "q": "في 12 مارس 2027 الساعة 10:00، أضف «موعد عند طبيب الأسنان» إلى تقويمي من فضلك — عندي ضيوف قادمون في نهاية هذا الأسبوع",
+  "want": {
+   "tool": "add_event",
+   "args": {
+    "title": "^[\\s\\S]*(?i:طبيب الأسنان)[\\s\\S]*$",
+    "start": "^2027-03-12T10:00$",
+    "minutes": "^30$"
+   }
+  }
+ },
+ {
+  "id": "ar-calendar-03",
+  "q": "جدول «حفل مسائي» في 21 مايو 2027 الساعة 19:00؛ أنا مشغول بأمور كثيرة في الوقت الحالي",
+  "want": {
+   "tool": "add_event",
+   "args": {
+    "title": "^[\\s\\S]*(?i:حفل مسائي)[\\s\\S]*$",
+    "start": "^2027-05-21T19:00$",
+    "minutes": "^120$"
+   }
+  }
+ },
+ {
+  "id": "ar-calendar-02",
+  "q": "أضف «اجتماع الفريق» في 6 أبريل 2027 الساعة 14:00 لو سمحت، ذهني مشغول بأشياء كثيرة اليوم",
+  "want": {
+   "tool": "add_event",
+   "args": {
+    "title": "^[\\s\\S]*(?i:اجتماع الفريق)[\\s\\S]*$",
+    "start": "^2027-04-06T14:00$",
+    "minutes": "^60$"
+   }
+  }
+ },
+ {
+  "id": "ar-flashlight-04",
+  "q": "غرفة النوم قبل كل شيء — أضئ المصباح، أنا مشغول بأمور كثيرة في الوقت الحالي",
+  "want": {
+   "tool": "flashlight",
+   "args": {
+    "on": "^true$"
+   }
+  }
+ },
+ {
+  "id": "ar-flashlight-06",
+  "q": "الخيمة أولًا: شغّل الكشاف لو سمحت، أريد فعلًا أن أبقى منظمًا",
+  "want": {
+   "tool": "flashlight",
+   "args": {
+    "on": "^true$"
+   }
+  }
+ },
+ {
+  "id": "ar-flashlight-03",
+  "q": "قرب المرآب، أطفئ النور من فضلك؛ ذهني مشغول بأشياء كثيرة اليوم",
+  "want": {
+   "tool": "flashlight",
+   "args": {
+    "on": "^false$"
+   }
+  }
+ },
+ {
+  "id": "ar-flashlight-05",
+  "q": "في الحمام قرب المرآة، عطّل المصباح اليدوي من فضلك — الصباحات هنا دائمًا مزدحمة",
+  "want": {
+   "tool": "flashlight",
+   "args": {
+    "on": "^false$"
+   }
+  }
+ },
+ {
+  "id": "ar-memory-05",
+  "q": "الشاي من دون سكر هو المفضل لدي — تذكّر ذلك من فضلك، أنا مشغول بأمور كثيرة في الوقت الحالي",
+  "want": {
+   "tool": "remember",
+   "args": {
+    "fact": "^[\\s\\S]*(?i:الشاي.*من دون سكر)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "ar-memory-01",
+  "q": "لينا هي أختي — تذكّر ذلك من فضلك، أنا أفقد التركيز في الأشياء مؤخرًا",
+  "want": {
+   "tool": "remember",
+   "args": {
+    "fact": "^[\\s\\S]*(?i:لينا.*أختي)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "ar-message-01",
+  "q": "إلى 0639980012، أرسل «سأصل في الساعة السابعة الليلة» من فضلك — ذهني مشغول بأشياء كثيرة اليوم",
+  "want": {
+   "tool": "write_message",
+   "args": {
+    "phone": "^0639980012$",
+    "text": "^[\\s\\S]*(?i:الساعة السابعة)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "ar-message-04",
+  "q": "أرسل ملاحظة إلى 0639980088: «عيد ميلاد سعيد، أراك يوم الأحد»، أريد فعلًا أن أبقى منظمًا",
+  "want": {
+   "tool": "write_message",
+   "args": {
+    "phone": "^0639980088$",
+    "text": "^[\\s\\S]*(?i:عيد ميلاد سعيد.*الأحد)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "ar-music-05",
+  "q": "استأنف الموسيقى من فضلك — يومي مليء من الصباح حتى المساء",
+  "want": {
+   "tool": "media",
+   "args": {
+    "action": "^play_pause$"
+   }
+  }
+ },
+ {
+  "id": "ar-music-07",
+  "q": "ما هذه المقطوعة الفضولية — شغّل الأغنية مرة أخرى من فضلك ذهني مشغول بأشياء كثيرة اليوم",
+  "want": {
+   "tool": "media",
+   "args": {
+    "action": "^play_pause$"
+   }
+  }
+ },
+ {
+  "id": "ar-music-02",
+  "q": "أوقف مؤقتًا هذه المقطوعة المزعجة لو سمحت؛ الأمور مزدحمة في البيت الآن",
+  "want": {
+   "tool": "media",
+   "args": {
+    "action": "^play_pause$"
+   }
+  }
+ },
+ {
+  "id": "ar-music-03",
+  "q": "ما هذه المقطوعة الناعسة — ارجع إلى المقطع السابق من فضلك، أحاول ألا أنسى أي شيء",
+  "want": {
+   "tool": "media",
+   "args": {
+    "action": "^previous$"
+   }
+  }
+ },
+ {
+  "id": "ar-none-04",
+  "q": "لا تضبط منبّهًا لصباح الغد، أنا في إجازة",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "ar-none-03",
+  "q": "في أي ساعة تظن أن معظم الناس يضبطون المنبّه للعمل؟",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "ar-none-20",
+  "q": "هل الساعة السابعة مناسبة لمنبّه يوم الأحد؟",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "ar-none-13",
+  "q": "ضحكت وقالت «افتح الكاميرا» لأخيها الصغير أمس",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "ar-none-06",
+  "q": "أمس عند الظهر ضبطت مؤقّتًا ورنّ بينما احترق الغداء",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "ar-none-18",
+  "q": "ذكّرني بالساعة الخامسة وبالسادسة من أجل المكالمة نفسها",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "ar-none-15",
+  "q": "اكتب حكاية ينقذ فيها مستوى صوت الموسيقى حارس منارة نعسان",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "ar-none-19",
+  "q": "كلمات تلك الأغنية تكرر «منبّه منبّه» مرارًا وتكرارًا",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "ar-none-05",
+  "q": "لا مؤقّت من فضلك، المعكرونة مطهوة ومأكولة بالفعل",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "ar-none-12",
+  "q": "هل ضبطت لي تذكيرًا أمس مساءً بعد العشاء؟",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "ar-reminder-02",
+  "q": "ذكّرني في 14 مايو 2027 الساعة 09:30 بـتقديم استمارة الطلب لو سمحت، آسف، ذاكرتي ضعيفة اليوم",
+  "want": {
+   "tool": "set_reminder",
+   "args": {
+    "text": "^[\\s\\S]*(?i:استمارة الطلب)[\\s\\S]*$",
+    "time": "^2027-05-14T09:30$"
+   }
+  }
+ },
+ {
+  "id": "ar-reminder-05",
+  "q": "في 2 يونيو 2027 الساعة 18:00، ذكّرني بـاصطحاب أخي من المدرسة من فضلك — أنا أفقد التركيز في الأشياء مؤخرًا",
+  "want": {
+   "tool": "set_reminder",
+   "args": {
+    "text": "^[\\s\\S]*(?i:أخي)[\\s\\S]*$",
+    "time": "^2027-06-02T18:00$"
+   }
+  }
+ },
+ {
+  "id": "ar-reminder-03",
+  "q": "من فضلك، بعد ساعة واحدة ذكّرني بـتناول دوائي؛ الأمور مزدحمة في البيت الآن",
+  "want": {
+   "tool": "set_reminder",
+   "args": {
+    "text": "^[\\s\\S]*(?i:دوائي)[\\s\\S]*$"
+   },
+   "minutes_from_now": 60
+  }
+ },
+ {
+  "id": "ar-reminder-01",
+  "q": "بعد خمس وعشرين دقيقة، ذكّرني بـمكالمة طبيب الأسنان من فضلك — أريد فعلًا أن أبقى منظمًا",
+  "want": {
+   "tool": "set_reminder",
+   "args": {
+    "text": "^[\\s\\S]*(?i:طبيب الأسنان)[\\s\\S]*$"
+   },
+   "minutes_from_now": 25
+  }
+ },
+ {
+  "id": "ar-sum-09",
+  "q": "ما ناتج 38 زائد 46؟",
+  "want": {
+   "tool": "run_code",
+   "args": {
+    "code": "^[\\s\\S]*console\\.log\\s*\\(\\s*(?:38\\s*\\+\\s*46|84)\\s*\\)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "ar-sum-04",
+  "q": "حساب سريع: 96 مقسومًا على 8؟ يومي مليء من الصباح حتى المساء",
+  "want": {
+   "tool": "run_code",
+   "args": {
+    "code": "^[\\s\\S]*console\\.log\\s*\\(\\s*(?:96\\s*/\\s*8|12)\\s*\\)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "ar-sum-02",
+  "q": "كم يساوي 48 ناقص 19؟ أحاول ألا أنسى أي شيء",
+  "want": {
+   "tool": "run_code",
+   "args": {
+    "code": "^[\\s\\S]*console\\.log\\s*\\(\\s*(?:48\\s*\\-\\s*19|29)\\s*\\)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "ar-sum-07",
+  "q": "احسب 9 في 8 لي من فضلك — أنا مشغول بأمور كثيرة في الوقت الحالي",
+  "want": {
+   "tool": "run_code",
+   "args": {
+    "code": "^[\\s\\S]*console\\.log\\s*\\(\\s*(?:9\\s*\\*\\s*8|72)\\s*\\)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "ar-task-08",
+  "q": "شيء سريع: الاتصال بالسباك غدًا — دوّنه من فضلك، أريد فعلًا أن أبقى منظمًا",
+  "want": {
+   "tool": "add_task",
+   "args": {
+    "text": "^[\\s\\S]*(?i:السباك)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "ar-task-09",
+  "q": "تجهيز شرائح العرض ليوم الجمعة — أضف ذلك إلى مهامي من فضلك، آسف، ذاكرتي ضعيفة اليوم",
+  "want": {
+   "tool": "add_task",
+   "args": {
+    "text": "^[\\s\\S]*(?i:شرائح العرض.*الجمعة)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "ar-task-02",
+  "q": "أضف مهمة: حجز موعد عند طبيب الأسنان؛ أنا أفقد التركيز في الأشياء مؤخرًا",
+  "want": {
+   "tool": "add_task",
+   "args": {
+    "text": "^[\\s\\S]*(?i:طبيب الأسنان)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "ar-task-05",
+  "q": "مراسلة صاحب الشقة بشأن التسرب — أضف ذلك إلى مهامي من فضلك، ذهني مشغول بأشياء كثيرة اليوم",
+  "want": {
+   "tool": "add_task",
+   "args": {
+    "text": "^[\\s\\S]*(?i:صاحب الشقة.*التسرب)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "ar-timer-01",
+  "q": "من أجل اثنتي عشرة دقيقة، شغّل مؤقّتًا من فضلك — ذهني مشغول بأشياء كثيرة اليوم",
+  "want": {
+   "tool": "set_timer",
+   "args": {
+    "minutes": "^12(?:\\.0)?$"
+   }
+  }
+ },
+ {
+  "id": "ar-timer-09",
+  "q": "من أجل 75 دقيقة، شغّل مؤقّتًا من فضلك — يومي مليء من الصباح حتى المساء",
+  "want": {
+   "tool": "set_timer",
+   "args": {
+    "minutes": "^75(?:\\.0)?$"
+   }
+  }
+ },
+ {
+  "id": "ar-timer-07",
+  "q": "مؤقّت لمدة ساعتين لو سمحت — أحاول ألا أنسى أي شيء",
+  "want": {
+   "tool": "set_timer",
+   "args": {
+    "minutes": "^120(?:\\.0)?$"
+   }
+  }
+ },
+ {
+  "id": "ar-timer-06",
+  "q": "مؤقّت 20 دقيقة لوسمحت، الأمور مزدحمة في البيت الآن",
+  "want": {
+   "tool": "set_timer",
+   "args": {
+    "minutes": "^20(?:\\.0)?$"
+   }
+  }
+ },
+ {
+  "id": "ar-volume-05",
+  "q": "عند 90% من مستوى الصوت، أبقه هكذا من فضلك — الأمور مزدحمة في البيت الآن",
+  "want": {
+   "tool": "set_volume",
+   "args": {
+    "percent": "^90$"
+   }
+  }
+ },
+ {
+  "id": "ar-volume-06",
+  "q": "مستوى الصوت إلى الصمت التام لو سمحت — أحاول ألا أنسى أي شيء",
+  "want": {
+   "tool": "set_volume",
+   "args": {
+    "percent": "^0$"
+   }
+  }
+ },
+ {
+  "id": "ar-volume-08",
+  "q": "اجعل الصوت عند 80% من فضلك؛ يومي مليء من الصباح حتى المساء",
+  "want": {
+   "tool": "set_volume",
+   "args": {
+    "percent": "^80$"
+   }
+  }
+ },
+ {
+  "id": "ar-volume-03",
+  "q": "عند خمسة عشر بالمئة، أبقِ الصوت هكذا — أريد فعلًا أن أبقى منظمًا",
+  "want": {
+   "tool": "set_volume",
+   "args": {
+    "percent": "^15$"
+   }
+  }
+ },
+ {
+  "id": "en-alarm-07",
+  "q": "5:20 in the morning alarm please I really want to stay organised",
+  "want": {
+   "tool": "set_alarm",
+   "args": {
+    "time": "^0?5:20$"
+   }
+  }
+ },
+ {
+  "id": "en-alarm-03",
+  "q": "Quarter to six alarm please, I have guests arriving this weekend",
+  "want": {
+   "tool": "set_alarm",
+   "args": {
+    "time": "^0?5:45$"
+   }
+  }
+ },
+ {
+  "id": "en-alarm-06",
+  "q": "Wake me at twenty to eight tomorrow — mornings here are always hectic",
+  "want": {
+   "tool": "set_alarm",
+   "args": {
+    "time": "^0?7:40$"
+   }
+  }
+ },
+ {
+  "id": "en-alarm-09",
+  "q": "At six forty-five, set an alarm please — things are busy at home right now",
+  "want": {
+   "tool": "set_alarm",
+   "args": {
+    "time": "^0?6:45$"
+   }
+  }
+ },
+ {
+  "id": "en-app-06",
+  "q": "Maps app, plese; I keep losing track of things lately",
+  "want": {
+   "tool": "open_app",
+   "args": {
+    "name": "^(?i:Maps)$"
+   }
+  }
+ },
+ {
+  "id": "en-app-09",
+  "q": "Open Files please — my mind is on a hundred things today",
+  "want": {
+   "tool": "open_app",
+   "args": {
+    "name": "^(?i:Files)$"
+   }
+  }
+ },
+ {
+  "id": "en-app-02",
+  "q": "Clock app, please; I really want to stay organised",
+  "want": {
+   "tool": "open_app",
+   "args": {
+    "name": "^(?i:Clock)$"
+   }
+  }
+ },
+ {
+  "id": "en-app-07",
+  "q": "Could you launch Settings for me? my day is packed from morning to night",
+  "want": {
+   "tool": "open_app",
+   "args": {
+    "name": "^(?i:Settings)$"
+   }
+  }
+ },
+ {
+  "id": "en-calendar-03",
+  "q": "Please schedule 'evening concert' for 21 May 2027 at 7 in the evening; I am juggling too much at the moment",
+  "want": {
+   "tool": "add_event",
+   "args": {
+    "title": "^[\\s\\S]*(?i:evening concert)[\\s\\S]*$",
+    "start": "^2027-05-21T19:00$",
+    "minutes": "^120$"
+   }
+  }
+ },
+ {
+  "id": "en-calendar-04",
+  "q": "Book 'job interview' in 9 June 2027 at 9:30 please — mornings here are always hectic",
+  "want": {
+   "tool": "add_event",
+   "args": {
+    "title": "^[\\s\\S]*(?i:job interview)[\\s\\S]*$",
+    "start": "^2027-06-09T09:30$",
+    "minutes": "^45$"
+   }
+  }
+ },
+ {
+  "id": "en-calendar-07",
+  "q": "Please schedule 'cooking class' for 10 September 2027 at 5 p.m.; things are busy at home right now",
+  "want": {
+   "tool": "add_event",
+   "args": {
+    "title": "^[\\s\\S]*(?i:cooking class)[\\s\\S]*$",
+    "start": "^2027-09-10T17:00$",
+    "minutes": "^90$"
+   }
+  }
+ },
+ {
+  "id": "en-calendar-06",
+  "q": "Add 'parents evening at school' on 24 August 2027 at 4:30 p.m. plese, sorry, my memory is fuzzy today",
+  "want": {
+   "tool": "add_event",
+   "args": {
+    "title": "^[\\s\\S]*(?i:parents evening)[\\s\\S]*$",
+    "start": "^2027-08-24T16:30$",
+    "minutes": "^45$"
+   }
+  }
+ },
+ {
+  "id": "en-flashlight-03",
+  "q": "Near garage, put the flashlight off please; my mind is on a hundred things today",
+  "want": {
+   "tool": "flashlight",
+   "args": {
+    "on": "^false$"
+   }
+  }
+ },
+ {
+  "id": "en-flashlight-01",
+  "q": "In the kitchen, turn the flashlight on please — my day is packed from morning to night",
+  "want": {
+   "tool": "flashlight",
+   "args": {
+    "on": "^true$"
+   }
+  }
+ },
+ {
+  "id": "en-flashlight-09",
+  "q": "In the porch, switch the torch off please — I am trying not to forget anything",
+  "want": {
+   "tool": "flashlight",
+   "args": {
+    "on": "^false$"
+   }
+  }
+ },
+ {
+  "id": "en-flashlight-07",
+  "q": "Near attic stairs put the light off please; sorry, my memory is fuzzy today",
+  "want": {
+   "tool": "flashlight",
+   "args": {
+    "on": "^false$"
+   }
+  }
+ },
+ {
+  "id": "en-memory-05",
+  "q": "Tea with no sugar is my preference — please remember that, I am juggling too much at the moment",
+  "want": {
+   "tool": "remember",
+   "args": {
+    "fact": "^[\\s\\S]*(?i:Tea.*no sugar)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "en-memory-04",
+  "q": "Keep this in mind: Biscuit is our dog's name, my mind is on a hundred things today",
+  "want": {
+   "tool": "remember",
+   "args": {
+    "fact": "^[\\s\\S]*(?i:Biscuit.*dog)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "en-message-04",
+  "q": "Send a note to 0639980088: 'Happy birthday, see you on Sunday', I really want to stay organised",
+  "want": {
+   "tool": "write_message",
+   "args": {
+    "phone": "^0639980088$",
+    "text": "^[\\s\\S]*(?i:Happy birthday.*Sunday)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "en-message-01",
+  "q": "To 0639980012, send 'I will arrive at seven tonight' please — my mind is on a hundred things today",
+  "want": {
+   "tool": "write_message",
+   "args": {
+    "phone": "^0639980012$",
+    "text": "^[\\s\\S]*(?i:arrive at seven)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "en-music-02",
+  "q": "Please pause this noisy track; things are busy at home right now",
+  "want": {
+   "tool": "media",
+   "args": {
+    "action": "^play_pause$"
+   }
+  }
+ },
+ {
+  "id": "en-music-03",
+  "q": "Sleepy tune this is — go back to the previous chorus please, I am trying not to forget anything",
+  "want": {
+   "tool": "media",
+   "args": {
+    "action": "^previous$"
+   }
+  }
+ },
+ {
+  "id": "en-music-09",
+  "q": "Return to the earlier track please — mornings here are always hectic",
+  "want": {
+   "tool": "media",
+   "args": {
+    "action": "^previous$"
+   }
+  }
+ },
+ {
+  "id": "en-music-06",
+  "q": "Please replay that last song; I have guests arriving this weekend",
+  "want": {
+   "tool": "media",
+   "args": {
+    "action": "^previous$"
+   }
+  }
+ },
+ {
+  "id": "en-none-16",
+  "q": "Why does alarm sound feel louder than music in videos?",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "en-none-11",
+  "q": "In that old film, someone sets a timer for a bomb during dinner",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "en-none-06",
+  "q": "Yesterday at noon you set a timer and it rang while lunch burned",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "en-none-01",
+  "q": "Tell me a story about a robot alarm that wakes a whole village at dawn",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "en-none-04",
+  "q": "Do not set an alarm for tomorrow morning, I am on holiday",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "en-none-14",
+  "q": "Please do not remind me about the dentist, I already called them",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "en-none-12",
+  "q": "Did you set a reminder for me yesterday evening after supper?",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "en-none-20",
+  "q": "Would seven o'clock be sensible for an alarm on Sunday?",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "en-none-03",
+  "q": "What time do you think most people set alarms for work?",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "en-none-18",
+  "q": "Remind me at five and at six for the same phone call please",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "en-reminder-02",
+  "q": "Remind me on 14 May 2027 at 9:30 to submit the application form please, sorry, my memory is fuzzy today",
+  "want": {
+   "tool": "set_reminder",
+   "args": {
+    "text": "^[\\s\\S]*(?i:application form)[\\s\\S]*$",
+    "time": "^2027-05-14T09:30$"
+   }
+  }
+ },
+ {
+  "id": "en-reminder-06",
+  "q": "Remind me in an hour and a half to water the plants plese, my day is packed from morning to night",
+  "want": {
+   "tool": "set_reminder",
+   "args": {
+    "text": "^[\\s\\S]*(?i:plants)[\\s\\S]*$"
+   },
+   "minutes_from_now": 90
+  }
+ },
+ {
+  "id": "en-reminder-07",
+  "q": "Please on 18 April 2027 at 7:45 remind me to leave for the airport; I have guests arriving this weekend",
+  "want": {
+   "tool": "set_reminder",
+   "args": {
+    "text": "^[\\s\\S]*(?i:airport)[\\s\\S]*$",
+    "time": "^2027-04-18T07:45$"
+   }
+  }
+ },
+ {
+  "id": "en-reminder-05",
+  "q": "On 2 June 2027 at 6 p.m., remind me to pick up my brother please — I keep losing track of things lately",
+  "want": {
+   "tool": "set_reminder",
+   "args": {
+    "text": "^[\\s\\S]*(?i:brother)[\\s\\S]*$",
+    "time": "^2027-06-02T18:00$"
+   }
+  }
+ },
+ {
+  "id": "en-sum-06",
+  "q": "How much is 54 take away 27? my mind is on a hundred things today",
+  "want": {
+   "tool": "run_code",
+   "args": {
+    "code": "^[\\s\\S]*console\\.log\\s*\\(\\s*(?:54\\s*\\-\\s*27|27)\\s*\\)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "en-sum-04",
+  "q": "Quick check: 96 divided by 8? my day is packed from morning to night",
+  "want": {
+   "tool": "run_code",
+   "args": {
+    "code": "^[\\s\\S]*console\\.log\\s*\\(\\s*(?:96\\s*/\\s*8|12)\\s*\\)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "en-sum-09",
+  "q": "What is thirty-eight plus forty-six?",
+  "want": {
+   "tool": "run_code",
+   "args": {
+    "code": "^[\\s\\S]*console\\.log\\s*\\(\\s*(?:38\\s*\\+\\s*46|84)\\s*\\)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "en-sum-02",
+  "q": "How much is 48 minus 19? I am trying not to forget anything",
+  "want": {
+   "tool": "run_code",
+   "args": {
+    "code": "^[\\s\\S]*console\\.log\\s*\\(\\s*(?:48\\s*\\-\\s*19|29)\\s*\\)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "en-task-04",
+  "q": "Quick one: water the tomato plants — note it down please, I have guests arriving this weekend",
+  "want": {
+   "tool": "add_task",
+   "args": {
+    "text": "^[\\s\\S]*(?i:tomato plants)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "en-task-01",
+  "q": "Buy milk — add that to my tasks please, I am trying not to forget anything",
+  "want": {
+   "tool": "add_task",
+   "args": {
+    "text": "^[\\s\\S]*(?i:buy milk)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "en-task-07",
+  "q": "Please put 'renew the library books' on my task list mornings here are always hectic",
+  "want": {
+   "tool": "add_task",
+   "args": {
+    "text": "^[\\s\\S]*(?i:library books)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "en-task-02",
+  "q": "Add a task: book a dentist appointment; I keep losing track of things lately",
+  "want": {
+   "tool": "add_task",
+   "args": {
+    "text": "^[\\s\\S]*(?i:dentist appointment)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "en-timer-02",
+  "q": "90 minutes timer please, I am juggling too much at the moment",
+  "want": {
+   "tool": "set_timer",
+   "args": {
+    "minutes": "^90(?:\\.0)?$"
+   }
+  }
+ },
+ {
+  "id": "en-timer-05",
+  "q": "For one hour, start a timer please — sorry, my memory is fuzzy today",
+  "want": {
+   "tool": "set_timer",
+   "args": {
+    "minutes": "^60(?:\\.0)?$"
+   }
+  }
+ },
+ {
+  "id": "en-timer-04",
+  "q": "Give me forty-five minutes please as a timer — I really want to stay organised",
+  "want": {
+   "tool": "set_timer",
+   "args": {
+    "minutes": "^45(?:\\.0)?$"
+   }
+  }
+ },
+ {
+  "id": "en-timer-09",
+  "q": "For 75 minutes, start a timer please — my day is packed from morning to night",
+  "want": {
+   "tool": "set_timer",
+   "args": {
+    "minutes": "^75(?:\\.0)?$"
+   }
+  }
+ },
+ {
+  "id": "en-volume-04",
+  "q": "Half volume sound please — sorry, my memory is fuzzy today",
+  "want": {
+   "tool": "set_volume",
+   "args": {
+    "percent": "^50$"
+   }
+  }
+ },
+ {
+  "id": "en-volume-05",
+  "q": "At 90% volume, keep it there please — things are busy at home right now",
+  "want": {
+   "tool": "set_volume",
+   "args": {
+    "percent": "^90$"
+   }
+  }
+ },
+ {
+  "id": "en-volume-01",
+  "q": "At forty percent volume, keep it there please — I am juggling too much at the moment",
+  "want": {
+   "tool": "set_volume",
+   "args": {
+    "percent": "^40$"
+   }
+  }
+ },
+ {
+  "id": "en-volume-09",
+  "q": "At the maximum volume, keep it there please — I have guests arriving this weekend",
+  "want": {
+   "tool": "set_volume",
+   "args": {
+    "percent": "^100$"
+   }
+  }
+ },
+ {
+  "id": "es-alarm-04",
+  "q": "Las ocho — una alarma ahí porfa, hoy tengo la cabeza en mil cosas",
+  "want": {
+   "tool": "set_alarm",
+   "args": {
+    "time": "^0?8:00$"
+   }
+  }
+ },
+ {
+  "id": "es-alarm-07",
+  "q": "Las cinco y veinte como alarma por favor quiero mantener todo en orden de verdad",
+  "want": {
+   "tool": "set_alarm",
+   "args": {
+    "time": "^0?5:20$"
+   }
+  }
+ },
+ {
+  "id": "es-alarm-05",
+  "q": "A las seis de la mañana, pon una alarma por favor — estoy haciendo malabares con demasiadas cosas",
+  "want": {
+   "tool": "set_alarm",
+   "args": {
+    "time": "^0?6:00$"
+   }
+  }
+ },
+ {
+  "id": "es-alarm-03",
+  "q": "Las seis menos cuarto como alarma por favor, tengo visitas que llegan este fin de semana",
+  "want": {
+   "tool": "set_alarm",
+   "args": {
+    "time": "^0?5:45$"
+   }
+  }
+ },
+ {
+  "id": "es-app-09",
+  "q": "Abre Archivos por favor — hoy tengo la cabeza en mil cosas",
+  "want": {
+   "tool": "open_app",
+   "args": {
+    "name": "^(?i:Archivos)$"
+   }
+  }
+ },
+ {
+  "id": "es-app-05",
+  "q": "Abre Contactos por favor — intento no olvidarme de nada",
+  "want": {
+   "tool": "open_app",
+   "args": {
+    "name": "^(?i:Contactos)$"
+   }
+  }
+ },
+ {
+  "id": "es-app-03",
+  "q": "¿Puedes abrir Calculadora para mí? perdón, hoy tengo la memoria fatal",
+  "want": {
+   "tool": "open_app",
+   "args": {
+    "name": "^(?i:Calculadora)$"
+   }
+  }
+ },
+ {
+  "id": "es-app-06",
+  "q": "La app Mapas, porfa; últimamente pierdo el hilo de todo",
+  "want": {
+   "tool": "open_app",
+   "args": {
+    "name": "^(?i:Mapas)$"
+   }
+  }
+ },
+ {
+  "id": "es-calendar-02",
+  "q": "Añade «reunión de equipo» el 6 de abril de 2027 a las 14:00 por favor, hoy tengo la cabeza en mil cosas",
+  "want": {
+   "tool": "add_event",
+   "args": {
+    "title": "^[\\s\\S]*(?i:reunión de equipo)[\\s\\S]*$",
+    "start": "^2027-04-06T14:00$",
+    "minutes": "^60$"
+   }
+  }
+ },
+ {
+  "id": "es-calendar-03",
+  "q": "Programa «concierto nocturno» para el 21 de mayo de 2027 a las 19:00; estoy haciendo malabares con demasiadas cosas",
+  "want": {
+   "tool": "add_event",
+   "args": {
+    "title": "^[\\s\\S]*(?i:concierto nocturno)[\\s\\S]*$",
+    "start": "^2027-05-21T19:00$",
+    "minutes": "^120$"
+   }
+  }
+ },
+ {
+  "id": "es-calendar-04",
+  "q": "Reserva «entrevista de trabajo» el 9 de junio de 2027 a las 9:30 porfa — las mañanas aquí siempre son agitadas",
+  "want": {
+   "tool": "add_event",
+   "args": {
+    "title": "^[\\s\\S]*(?i:entrevista de trabajo)[\\s\\S]*$",
+    "start": "^2027-06-09T09:30$",
+    "minutes": "^45$"
+   }
+  }
+ },
+ {
+  "id": "es-calendar-06",
+  "q": "Añade «reunión de padres en la escuela» el 24 de agosto de 2027 a las 16:30 porfa, perdón, hoy tengo la memoria fatal",
+  "want": {
+   "tool": "add_event",
+   "args": {
+    "title": "^[\\s\\S]*(?i:reunión de padres)[\\s\\S]*$",
+    "start": "^2027-08-24T16:30$",
+    "minutes": "^45$"
+   }
+  }
+ },
+ {
+  "id": "es-flashlight-01",
+  "q": "En la cocina, enciende la linterna por favor — mi día está lleno de la mañana a la noche",
+  "want": {
+   "tool": "flashlight",
+   "args": {
+    "on": "^true$"
+   }
+  }
+ },
+ {
+  "id": "es-flashlight-09",
+  "q": "En el porche, apaga la linterna por favor — intento no olvidarme de nada",
+  "want": {
+   "tool": "flashlight",
+   "args": {
+    "on": "^false$"
+   }
+  }
+ },
+ {
+  "id": "es-flashlight-08",
+  "q": "El sótano primero de todo — activa la luz, en casa hay mucho movimiento ahora mismo",
+  "want": {
+   "tool": "flashlight",
+   "args": {
+    "on": "^true$"
+   }
+  }
+ },
+ {
+  "id": "es-flashlight-07",
+  "q": "La escalera del ático también: quita la luz porfa; perdón hoy tengo la memoria fatal",
+  "want": {
+   "tool": "flashlight",
+   "args": {
+    "on": "^false$"
+   }
+  }
+ },
+ {
+  "id": "es-memory-02",
+  "q": "Recuerda que Omar es alérgico al maní; mi día está lleno de la mañana a la noche",
+  "want": {
+   "tool": "remember",
+   "args": {
+    "fact": "^[\\s\\S]*(?i:Omar.*maní)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "es-memory-01",
+  "q": "Lina es mi hermana — acuérdate por favor, últimamente pierdo el hilo de todo",
+  "want": {
+   "tool": "remember",
+   "args": {
+    "fact": "^[\\s\\S]*(?i:Lina.*hermana)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "es-message-03",
+  "q": "0639980005 — escríbele «La reunión se pasa al viernes por la mañana» porfa, las mañanas aquí siempre son agitadas",
+  "want": {
+   "tool": "write_message",
+   "args": {
+    "phone": "^0639980005$",
+    "text": "^[\\s\\S]*(?i:reunión.*viernes)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "es-message-04",
+  "q": "Envía una nota al 0639980088: «Feliz cumpleaños, nos vemos el domingo», quiero mantener todo en orden de verdad",
+  "want": {
+   "tool": "write_message",
+   "args": {
+    "phone": "^0639980088$",
+    "text": "^[\\s\\S]*(?i:cumpleaños.*domingo)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "es-music-05",
+  "q": "Reanuda la música por favor — mi día está lleno de la mañana a la noche",
+  "want": {
+   "tool": "media",
+   "args": {
+    "action": "^play_pause$"
+   }
+  }
+ },
+ {
+  "id": "es-music-07",
+  "q": "Vaya pista curiosa — vuelve a poner la canción porfa hoy tengo la cabeza en mil cosas",
+  "want": {
+   "tool": "media",
+   "args": {
+    "action": "^play_pause$"
+   }
+  }
+ },
+ {
+  "id": "es-music-03",
+  "q": "Vaya pista soñolienta — vuelve al estribillo anterior porfa, intento no olvidarme de nada",
+  "want": {
+   "tool": "media",
+   "args": {
+    "action": "^previous$"
+   }
+  }
+ },
+ {
+  "id": "es-music-04",
+  "q": "Adelanta hasta la siguiente pista para mí ¿quieres? — últimamente pierdo el hilo de todo",
+  "want": {
+   "tool": "media",
+   "args": {
+    "action": "^next$"
+   }
+  }
+ },
+ {
+  "id": "es-none-16",
+  "q": "¿Por qué el sonido de la alarma se oye más fuerte que la música en los vídeos?",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "es-none-07",
+  "q": "Mi hijo gritó «enciende la linterna» pero solo estaba bromeando",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "es-none-19",
+  "q": "La letra de esa canción repite «alarma alarma» sin parar",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "es-none-14",
+  "q": "Por favor no me recuerdes al dentista, ya los llamé",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "es-none-13",
+  "q": "Ella se rió y dijo «abre la cámara» a su hermanito ayer",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "es-none-15",
+  "q": "Escribe un cuento donde el volumen de la música salva a un farero dormido",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "es-none-02",
+  "q": "¿Cómo funciona normalmente una alarma dentro de un teléfono hoy en día?",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "es-none-18",
+  "q": "Recuérdame a las cinco y a las seis para la misma llamada",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "es-none-08",
+  "q": "Pon el volumen a 20 y también a 90 exactamente en el mismo momento",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "es-none-06",
+  "q": "Ayer al mediodía pusiste un temporizador y sonó mientras se quemaba la comida",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "es-reminder-06",
+  "q": "Recuérdame dentro de una hora y media regar las plantas porfa, mi día está lleno de la mañana a la noche",
+  "want": {
+   "tool": "set_reminder",
+   "args": {
+    "text": "^[\\s\\S]*(?i:plantas)[\\s\\S]*$"
+   },
+   "minutes_from_now": 90
+  }
+ },
+ {
+  "id": "es-reminder-07",
+  "q": "Por favor el 18 de abril de 2027 a las 7:45 recuérdame salir hacia el aeropuerto; tengo visitas que llegan este fin de semana",
+  "want": {
+   "tool": "set_reminder",
+   "args": {
+    "text": "^[\\s\\S]*(?i:aeropuerto)[\\s\\S]*$",
+    "time": "^2027-04-18T07:45$"
+   }
+  }
+ },
+ {
+  "id": "es-reminder-01",
+  "q": "Dentro de veinticinco minutos, recuérdame llamar al dentista por favor — quiero mantener todo en orden de verdad",
+  "want": {
+   "tool": "set_reminder",
+   "args": {
+    "text": "^[\\s\\S]*(?i:dentista)[\\s\\S]*$"
+   },
+   "minutes_from_now": 25
+  }
+ },
+ {
+  "id": "es-reminder-03",
+  "q": "Por favor, dentro de una hora recuérdame tomar mi medicina; en casa hay mucho movimiento ahora mismo",
+  "want": {
+   "tool": "set_reminder",
+   "args": {
+    "text": "^[\\s\\S]*(?i:medicina)[\\s\\S]*$"
+   },
+   "minutes_from_now": 60
+  }
+ },
+ {
+  "id": "es-sum-02",
+  "q": "¿A cuánto sale 48 menos 19? intento no olvidarme de nada",
+  "want": {
+   "tool": "run_code",
+   "args": {
+    "code": "^[\\s\\S]*console\\.log\\s*\\(\\s*(?:48\\s*\\-\\s*19|29)\\s*\\)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "es-sum-04",
+  "q": "Cuenta rápida: 96 dividido entre 8 ¿vale? mi día está lleno de la mañana a la noche",
+  "want": {
+   "tool": "run_code",
+   "args": {
+    "code": "^[\\s\\S]*console\\.log\\s*\\(\\s*(?:96\\s*/\\s*8|12)\\s*\\)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "es-sum-05",
+  "q": "¿Cuánto es 13 más 29?",
+  "want": {
+   "tool": "run_code",
+   "args": {
+    "code": "^[\\s\\S]*console\\.log\\s*\\(\\s*(?:13\\s*\\+\\s*29|42)\\s*\\)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "es-sum-07",
+  "q": "Calcula 9 multiplicado por 8 para mí por favor — estoy haciendo malabares con demasiadas cosas",
+  "want": {
+   "tool": "run_code",
+   "args": {
+    "code": "^[\\s\\S]*console\\.log\\s*\\(\\s*(?:9\\s*\\*\\s*8|72)\\s*\\)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "es-task-01",
+  "q": "Comprar leche — añádelo a mis tareas por favor, intento no olvidarme de nada",
+  "want": {
+   "tool": "add_task",
+   "args": {
+    "text": "^[\\s\\S]*(?i:comprar leche)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "es-task-06",
+  "q": "Añade una tarea: preparar mi bolsa del gimnasio; estoy haciendo malabares con demasiadas cosas",
+  "want": {
+   "tool": "add_task",
+   "args": {
+    "text": "^[\\s\\S]*(?i:bolsa del gimnasio)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "es-task-07",
+  "q": "Pon «renovar los libros de la biblioteca» en mi lista de tareas porfa las mañanas aquí siempre son agitadas",
+  "want": {
+   "tool": "add_task",
+   "args": {
+    "text": "^[\\s\\S]*(?i:libros de la biblioteca)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "es-task-05",
+  "q": "Escribir al casero por la fuga — añádelo a mis tareas por favor, hoy tengo la cabeza en mil cosas",
+  "want": {
+   "tool": "add_task",
+   "args": {
+    "text": "^[\\s\\S]*(?i:casero.*fuga)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "es-timer-02",
+  "q": "90 minutos de temporizador por favor, estoy haciendo malabares con demasiadas cosas",
+  "want": {
+   "tool": "set_timer",
+   "args": {
+    "minutes": "^90(?:\\.0)?$"
+   }
+  }
+ },
+ {
+  "id": "es-timer-05",
+  "q": "Para una hora, inicia un temporizador por favor — perdón, hoy tengo la memoria fatal",
+  "want": {
+   "tool": "set_timer",
+   "args": {
+    "minutes": "^60(?:\\.0)?$"
+   }
+  }
+ },
+ {
+  "id": "es-timer-04",
+  "q": "Cuarenta y cinco minutos temporizador porfa — quiero mantener todo en orden de verdad",
+  "want": {
+   "tool": "set_timer",
+   "args": {
+    "minutes": "^45(?:\\.0)?$"
+   }
+  }
+ },
+ {
+  "id": "es-timer-07",
+  "q": "Un temporizador para dos horas porfa — intento no olvidarme de nada",
+  "want": {
+   "tool": "set_timer",
+   "args": {
+    "minutes": "^120(?:\\.0)?$"
+   }
+  }
+ },
+ {
+  "id": "es-volume-02",
+  "q": "Volumen a 70 % porfa — las mañanas aquí siempre son agitadas",
+  "want": {
+   "tool": "set_volume",
+   "args": {
+    "percent": "^70$"
+   }
+  }
+ },
+ {
+  "id": "es-volume-04",
+  "q": "Sonido a a la mitad porfa — perdón, hoy tengo la memoria fatal",
+  "want": {
+   "tool": "set_volume",
+   "args": {
+    "percent": "^50$"
+   }
+  }
+ },
+ {
+  "id": "es-volume-07",
+  "q": "Veinticinco por ciento de volumen porfa — últimamente pierdo el hilo de todo",
+  "want": {
+   "tool": "set_volume",
+   "args": {
+    "percent": "^25$"
+   }
+  }
+ },
+ {
+  "id": "es-volume-01",
+  "q": "A cuarenta por ciento de volumen, déjalo así por favor — estoy haciendo malabares con demasiadas cosas",
+  "want": {
+   "tool": "set_volume",
+   "args": {
+    "percent": "^40$"
+   }
+  }
+ },
+ {
+  "id": "fr-alarm-04",
+  "q": "Euh, à 8 heures un réveil tu peux, j'ai la tête ailleurs aujourd'hui",
+  "want": {
+   "tool": "set_alarm",
+   "args": {
+    "time": "^0?8:00$"
+   }
+  }
+ },
+ {
+  "id": "fr-alarm-05",
+  "q": "À 6 heures du matin, mets un réveil s'il te plaît — je jongle avec beaucoup de choses en ce moment",
+  "want": {
+   "tool": "set_alarm",
+   "args": {
+    "time": "^0?6:00$"
+   }
+  }
+ },
+ {
+  "id": "fr-alarm-06",
+  "q": "Réveille-moi à huit heures moins vingt demain — les matins sont toujours chargés ici",
+  "want": {
+   "tool": "set_alarm",
+   "args": {
+    "time": "^0?7:40$"
+   }
+  }
+ },
+ {
+  "id": "fr-alarm-09",
+  "q": "À sept heures moins le quart, mets un réveil s'il te plaît — c'est bien chargé à la maison en ce moment",
+  "want": {
+   "tool": "set_alarm",
+   "args": {
+    "time": "^0?6:45$"
+   }
+  }
+ },
+ {
+  "id": "fr-app-09",
+  "q": "Ouvre Fichiers stp — j'ai la tête ailleurs aujourd'hui",
+  "want": {
+   "tool": "open_app",
+   "args": {
+    "name": "^(?i:Fichiers)$"
+   }
+  }
+ },
+ {
+  "id": "fr-app-04",
+  "q": "Ouvre Calendrier vite fait — c'est bien chargé à la maison en ce moment",
+  "want": {
+   "tool": "open_app",
+   "args": {
+    "name": "^(?i:Calendrier)$"
+   }
+  }
+ },
+ {
+  "id": "fr-app-07",
+  "q": "Tu peux lancer Paramètres pour moi ? ma journée est pleine du matin au soir",
+  "want": {
+   "tool": "open_app",
+   "args": {
+    "name": "^(?i:Paramètres)$"
+   }
+  }
+ },
+ {
+  "id": "fr-app-03",
+  "q": "Tu peux lancer Calculatrice pour moi ? désolée, ma mémoire me joue des tours",
+  "want": {
+   "tool": "open_app",
+   "args": {
+    "name": "^(?i:Calculatrice)$"
+   }
+  }
+ },
+ {
+  "id": "fr-calendar-06",
+  "q": "Ajoute « réunion parents à l'école » le 24 août 2027 à 16 h 30 stp, désolée, ma mémoire me joue des tours",
+  "want": {
+   "tool": "add_event",
+   "args": {
+    "title": "^[\\s\\S]*(?i:réunion parents)[\\s\\S]*$",
+    "start": "^2027-08-24T16:30$",
+    "minutes": "^45$"
+   }
+  }
+ },
+ {
+  "id": "fr-calendar-05",
+  "q": "Le 15 juillet 2027 à 11 h, ajoute « club de lecture » à mon calendrier stp — je veux vraiment rester organisée",
+  "want": {
+   "tool": "add_event",
+   "args": {
+    "title": "^[\\s\\S]*(?i:club de lecture)[\\s\\S]*$",
+    "start": "^2027-07-15T11:00$",
+    "minutes": "^60$"
+   }
+  }
+ },
+ {
+  "id": "fr-calendar-07",
+  "q": "Programme « cours de cuisine » pour le 10 septembre 2027 à 17 h; c'est bien chargé à la maison en ce moment",
+  "want": {
+   "tool": "add_event",
+   "args": {
+    "title": "^[\\s\\S]*(?i:cours de cuisine)[\\s\\S]*$",
+    "start": "^2027-09-10T17:00$",
+    "minutes": "^90$"
+   }
+  }
+ },
+ {
+  "id": "fr-calendar-09",
+  "q": "Le 19 novembre 2027 à 13 h, ajoute « voyage en train à Lyon » à mon calendrier stp — je perds souvent le fil en ce moment",
+  "want": {
+   "tool": "add_event",
+   "args": {
+    "title": "^[\\s\\S]*(?i:voyage en train.*Lyon)[\\s\\S]*$",
+    "start": "^2027-11-19T13:00$",
+    "minutes": "^180$"
+   }
+  }
+ },
+ {
+  "id": "fr-flashlight-06",
+  "q": "La tente d'abord : allume la torche stp, je veux vraiment rester organisée",
+  "want": {
+   "tool": "flashlight",
+   "args": {
+    "on": "^true$"
+   }
+  }
+ },
+ {
+  "id": "fr-flashlight-01",
+  "q": "Dans la cuisine, allume la lampe torche stp — ma journée est pleine du matin au soir",
+  "want": {
+   "tool": "flashlight",
+   "args": {
+    "on": "^true$"
+   }
+  }
+ },
+ {
+  "id": "fr-flashlight-08",
+  "q": "La cave en premier — active la lumière, c'est bien chargé à la maison en ce moment",
+  "want": {
+   "tool": "flashlight",
+   "args": {
+    "on": "^true$"
+   }
+  }
+ },
+ {
+  "id": "fr-flashlight-02",
+  "q": "Le couloir sombre d'abord : active la torche stp, j'ai des invités qui arrivent ce week-end",
+  "want": {
+   "tool": "flashlight",
+   "args": {
+    "on": "^true$"
+   }
+  }
+ },
+ {
+  "id": "fr-memory-05",
+  "q": "Le thé sans sucre est mon préféré — retenez-le stp, je jongle avec beaucoup de choses en ce moment",
+  "want": {
+   "tool": "remember",
+   "args": {
+    "fact": "^[\\s\\S]*(?i:thé sans sucre)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "fr-memory-02",
+  "q": "Souviens-toi que Omar est allergique aux arachides; ma journée est pleine du matin au soir",
+  "want": {
+   "tool": "remember",
+   "args": {
+    "fact": "^[\\s\\S]*(?i:Omar.*arachides)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "fr-message-03",
+  "q": "0639980005 — écris-leur « La réunion passe à vendredi matin » stp, les matins sont toujours chargés ici",
+  "want": {
+   "tool": "write_message",
+   "args": {
+    "phone": "^0639980005$",
+    "text": "^[\\s\\S]*(?i:réunion.*vendredi)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "fr-message-01",
+  "q": "Au 0639980012, envoie « J'arrive à sept heures ce soir » stp — j'ai la tête ailleurs aujourd'hui",
+  "want": {
+   "tool": "write_message",
+   "args": {
+    "phone": "^0639980012$",
+    "text": "^[\\s\\S]*(?i:arrive.*sept heures)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "fr-music-09",
+  "q": "Retourne à la piste précédente stp — les matins sont toujours chargés ici",
+  "want": {
+   "tool": "media",
+   "args": {
+    "action": "^previous$"
+   }
+  }
+ },
+ {
+  "id": "fr-music-04",
+  "q": "Avance jusqu'à la piste suivante pour moi tu veux — je perds souvent le fil en ce moment",
+  "want": {
+   "tool": "media",
+   "args": {
+    "action": "^next$"
+   }
+  }
+ },
+ {
+  "id": "fr-music-02",
+  "q": "Mets en pause cette piste bruyante stp; c'est bien chargé à la maison en ce moment",
+  "want": {
+   "tool": "media",
+   "args": {
+    "action": "^play_pause$"
+   }
+  }
+ },
+ {
+  "id": "fr-music-03",
+  "q": "Quelle chanson endormie — reviens au refrain précédent stp, j'essaie de ne rien oublier",
+  "want": {
+   "tool": "media",
+   "args": {
+    "action": "^previous$"
+   }
+  }
+ },
+ {
+  "id": "fr-none-18",
+  "q": "Rappelle-moi à cinq heures et à six heures pour le même appel",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "fr-none-14",
+  "q": "Ne me rappelle pas le dentiste s'il te plaît, je les ai déjà appelés",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "fr-none-13",
+  "q": "Elle a ri en disant « ouvre l'appareil photo » à son petit frère hier",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "fr-none-10",
+  "q": "Si je demandais un réveil à l'aube, serait-ce trop tôt ?",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "fr-none-16",
+  "q": "Pourquoi le son du réveil semble-t-il plus fort que la musique dans les vidéos ?",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "fr-none-11",
+  "q": "Dans ce vieux film, quelqu'un règle un minuteur pour une bombe pendant le dîner",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "fr-none-03",
+  "q": "À quelle heure les gens mettent-ils leur réveil pour aller travailler ?",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "fr-none-01",
+  "q": "Raconte-moi une histoire avec un réveil robot qui réveille tout un village à l'aube",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "fr-none-12",
+  "q": "Tu m'as mis un rappel hier soir après le repas ?",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "fr-none-06",
+  "q": "Hier à midi tu as mis un minuteur et il a sonné pendant que ça brûlait",
+  "want": {
+   "tool": "",
+   "args": {}
+  }
+ },
+ {
+  "id": "fr-reminder-02",
+  "q": "Rappelle-moi le 14 mai 2027 à 9 h 30 de remplir le formulaire de candidature stp, désolée, ma mémoire me joue des tours",
+  "want": {
+   "tool": "set_reminder",
+   "args": {
+    "text": "^[\\s\\S]*(?i:formulaire de candidature)[\\s\\S]*$",
+    "time": "^2027-05-14T09:30$"
+   }
+  }
+ },
+ {
+  "id": "fr-reminder-06",
+  "q": "Rappelle-moi dans une heure et demie d'arroser les plantes stp, ma journée est pleine du matin au soir",
+  "want": {
+   "tool": "set_reminder",
+   "args": {
+    "text": "^[\\s\\S]*(?i:plantes)[\\s\\S]*$"
+   },
+   "minutes_from_now": 90
+  }
+ },
+ {
+  "id": "fr-reminder-05",
+  "q": "Le 2 juin 2027 à 18 h, rappelle-moi d'aller chercher mon frère s'il te plaît — je perds souvent le fil en ce moment",
+  "want": {
+   "tool": "set_reminder",
+   "args": {
+    "text": "^[\\s\\S]*(?i:frère)[\\s\\S]*$",
+    "time": "^2027-06-02T18:00$"
+   }
+  }
+ },
+ {
+  "id": "fr-reminder-01",
+  "q": "Dans vingt-cinq minutes, rappelle-moi d'appeler le dentiste s'il te plaît — je veux vraiment rester organisée",
+  "want": {
+   "tool": "set_reminder",
+   "args": {
+    "text": "^[\\s\\S]*(?i:dentiste)[\\s\\S]*$"
+   },
+   "minutes_from_now": 25
+  }
+ },
+ {
+  "id": "fr-sum-06",
+  "q": "C'est combien 54 moins 27 ? j'ai la tête ailleurs aujourd'hui",
+  "want": {
+   "tool": "run_code",
+   "args": {
+    "code": "^[\\s\\S]*console\\.log\\s*\\(\\s*(?:54\\s*\\-\\s*27|27)\\s*\\)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "fr-sum-08",
+  "q": "Petit calcul : 120 divisé par 5 ? les matins sont toujours chargés ici",
+  "want": {
+   "tool": "run_code",
+   "args": {
+    "code": "^[\\s\\S]*console\\.log\\s*\\(\\s*(?:120\\s*/\\s*5|24)\\s*\\)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "fr-sum-04",
+  "q": "Petit calcul : 96 divisé par 8 ? ma journée est pleine du matin au soir",
+  "want": {
+   "tool": "run_code",
+   "args": {
+    "code": "^[\\s\\S]*console\\.log\\s*\\(\\s*(?:96\\s*/\\s*8|12)\\s*\\)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "fr-sum-09",
+  "q": "Ça fait combien trente-huit plus quarante-six ?",
+  "want": {
+   "tool": "run_code",
+   "args": {
+    "code": "^[\\s\\S]*console\\.log\\s*\\(\\s*(?:38\\s*\\+\\s*46|84)\\s*\\)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "fr-task-06",
+  "q": "Ajoute une tâche : préparer mon sac de sport; je jongle avec beaucoup de choses en ce moment",
+  "want": {
+   "tool": "add_task",
+   "args": {
+    "text": "^[\\s\\S]*(?i:sac de sport)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "fr-task-03",
+  "q": "Mets « terminer mon devoir d'histoire » sur ma liste de tâches stp, ma journée est pleine du matin au soir",
+  "want": {
+   "tool": "add_task",
+   "args": {
+    "text": "^[\\s\\S]*(?i:devoir d'histoire)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "fr-task-07",
+  "q": "Mets « renouveler les livres de la bibliothèque » sur ma liste de tâches stp les matins sont toujours chargés ici",
+  "want": {
+   "tool": "add_task",
+   "args": {
+    "text": "^[\\s\\S]*(?i:livres de la bibliothèque)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "fr-task-02",
+  "q": "Ajoute une tâche : réserver un rendez-vous chez le dentiste; je perds souvent le fil en ce moment",
+  "want": {
+   "tool": "add_task",
+   "args": {
+    "text": "^[\\s\\S]*(?i:dentiste)[\\s\\S]*$"
+   }
+  }
+ },
+ {
+  "id": "fr-timer-01",
+  "q": "Pour douze minutes, lance un minuteur s'il te plaît — j'ai la tête ailleurs aujourd'hui",
+  "want": {
+   "tool": "set_timer",
+   "args": {
+    "minutes": "^12(?:\\.0)?$"
+   }
+  }
+ },
+ {
+  "id": "fr-timer-04",
+  "q": "Quarante-cinq minutes — minuteur stp, je veux vraiment rester organisée",
+  "want": {
+   "tool": "set_timer",
+   "args": {
+    "minutes": "^45(?:\\.0)?$"
+   }
+  }
+ },
+ {
+  "id": "fr-timer-02",
+  "q": "90 minutes de minuteur stp, je jongle avec beaucoup de choses en ce moment",
+  "want": {
+   "tool": "set_timer",
+   "args": {
+    "minutes": "^90(?:\\.0)?$"
+   }
+  }
+ },
+ {
+  "id": "fr-timer-08",
+  "q": "Un quart d'heure — minuteur stp, je perds souvent le fil en ce moment",
+  "want": {
+   "tool": "set_timer",
+   "args": {
+    "minutes": "^15(?:\\.0)?$"
+   }
+  }
+ },
+ {
+  "id": "fr-volume-01",
+  "q": "À quarante pour cent comme volume, garde ça stp — je jongle avec beaucoup de choses en ce moment",
+  "want": {
+   "tool": "set_volume",
+   "args": {
+    "percent": "^40$"
+   }
+  }
+ },
+ {
+  "id": "fr-volume-06",
+  "q": "Volume à zéro partout stp — j'essaie de ne rien oublier",
+  "want": {
+   "tool": "set_volume",
+   "args": {
+    "percent": "^0$"
+   }
+  }
+ },
+ {
+  "id": "fr-volume-09",
+  "q": "À au maximum comme volume, garde ça stp — j'ai des invités qui arrivent ce week-end",
+  "want": {
+   "tool": "set_volume",
+   "args": {
+    "percent": "^100$"
+   }
+  }
+ },
+ {
+  "id": "fr-volume-03",
+  "q": "Quinze pour cent en volume stp — garde ça, je veux vraiment rester organisée",
+  "want": {
+   "tool": "set_volume",
+   "args": {
+    "percent": "^15$"
+   }
+  }
+ }
+]

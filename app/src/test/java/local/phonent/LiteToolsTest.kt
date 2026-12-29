@@ -157,4 +157,10 @@ class LiteToolsTest {
             assertEquals("Okay, I didn't run it.", replies.single())
         }
     }
+
+    @Test fun askingAboutTheChargeOffersTheBatteryCheck() {
+        val tools = Tools(RuntimeEnvironment.getApplication())
+        for (q in listOf("How much charge is left? Answer in words.", "Combien de charge reste-t-il ?", "كم بقي من الشحن؟", "¿Cuánta carga queda?"))
+            assertTrue(q, "phone_status" in tools.shortlist(q))
+    }
 }

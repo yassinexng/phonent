@@ -23,6 +23,7 @@ object Instant {
         return buildString(plain.length) {
             for (c in plain) append(when (c) {
                 '’' -> '\''
+                'ـ' -> continue
                 '٪' -> '%'
                 in '٠'..'٩', in '۰'..'۹' -> c.digitToInt().digitToChar()
                 else -> c
@@ -30,10 +31,97 @@ object Instant {
         }
     }
 
-    private val polite = "please|pls|plz|s'il te plait|s'il vous plait|svp|stp|por favor|porfa|porfi|من فضلك|لو سمحت|رجاء|رجاءا|بليز"
+    private const val polite = "please|plese|pls|plz|s'il te plait|s'il vous plait|svp|stp|por favor|porfa|porfi|من فضلك|لو ?سمحت|رجاء|رجاءا|بليز"
     private val before = Regex("^(?:$polite)[,،]? ")
     private val after = Regex("[,،]? (?:$polite)$")
     internal fun stripPoliteness(s: String) = s.replace(before, "").replace(after, "")
+
+    private val greeting = Regex("^(?:$polite|hi|hey|hello|good (?:morning|evening)|ok(?:ay)?|um+|uh+|well|sorry|kindly|(?:could|would|can) you please|" +
+        "bonjour|salut|bonsoir|euh+|bon|desolee?|hola|oye|bueno|eh+|perdon|مرحبا|اهلا|السلام عليكم|اسف[ةه]?|امم+)(?: |$)")
+    private val courtesy = Regex("(?:^| )(?:$polite|thanks|thank you|for me|will you|would you|merci|vite fait|pour moi|tu veux|tu peux|" +
+        "gracias|para mi|quieres|vale|شكرا|لي)$")
+    private val tag = Regex(" (?:¿(?:quieres|vale)|will you|would you|tu veux|d'accord)[?؟]$", RegexOption.IGNORE_CASE)
+    private val boundary = Regex("[،؛;—–!]|,(?![0-9])|(?<=[?؟])|(?<![aApP]\\.[mM])\\.(?= |$)| +[-–] +")
+    private val aside = Regex("^(?:quick (?:one|check|question|calculation)|petit calcul|question rapide|cuenta rapida|calculo rapido|حساب سريع|شيء سريع) *: *")
+    private val reason = Regex(" (?:because|since|so that|parce que|car|puisque|porque|ya que|para que|لانني|لاني|لكي) ")
+    private val transition = Regex(" (?:so|therefore|donc|alors|asi que|por eso|لذلك|لذا) ")
+    private val context = Regex("^(?:because|since|parce que|car|puisque|porque|ya que|لانني|لاني|" +
+        "i (?:am|have|need|keep|want|really|feel)|i'm|i've|we're|my|things are|it is|it's|mornings?|" +
+        "je (?:suis|veux|dois|perds|jongle)|j'ai|j'essaie|ma|mon|c'est|les matins|" +
+        "(?:hoy )?tengo|estoy|quiero|intento|mi|ultimamente|en casa|las mananas|" +
+        "انا|عندي|احاول|اريد|ذهني|ذاكرتي|يومي|الامور|الصباحات)(?: |$)")
+    private val location = Regex("(?:near|in the|by the|dans (?:le|la|les)|pres de|en (?:la|el)|cerca de|في|قرب) .+|" +
+        ".+ (?:first(?: of all)?|too|d'abord|en premier|aussi|primero(?: de todo)?|tambien|اولا|قبل كل شيء|ايضا)|" +
+        "(?:what a|quelle?|vaya|ما هذه) (?:tune|track|song|chanson|piste|cancion|pista|المقطوعة|الاغنية) .+|.+ (?:tune|track|song) this is")
+    // A second instruction (even an incomplete one) or another time is never background.
+    private val conflict = Regex("(?<!\\p{L})(?:don't|dont|never|no|not|[a-z]+n't|ne|pas|jamais|nunca|لا|لن|لم|ليس|مش|" +
+        "if|unless|whether|how|why|would|did|was|were|said|says|told|wrote|asked|shouted|yesterday|story|movie|film|quote|then|instead|or|" +
+        "si|comment|pourquoi|hier|histoire|dit|etait|puis|ou|ayer|cuento|dijo|dice|estaba|luego|o|اذا|كيف|لماذا|امس|قالت?|قصة|ثم|او|" +
+        "open|launch|set|start|alarm|wake|timer|remind|add|note|remember|send|text|call|delete|cancel|turn|switch|put|flashlight|torch|volume|play|pause|skip|calculate|" +
+        "ouvre|lance|mets|regle|reveil|alarme|minuteur|rappelle|ajoute|retiens|envoie|appelle|allume|eteins|calcule|" +
+        "abre|inicia|pon|alarma|temporizador|recuerdame|anade|agrega|recuerda|envia|manda|llama|enciende|apaga|volumen|calcula|" +
+        "active|activa|desactive|desactiva|prende|quita|و?(?:افتح|اضبط|المنبه|منبه|موقت|ذكرني|اضف|تذكر|ارسل|اتصل|شغل|اطفي|عطل|اضي|الصوت|احسب)|" +
+        "minutes?|hours?|seconds?|noon|midnight|am|pm|heures?|midi|minuit|minutos?|horas?|mediodia|medianoche|الساعة|ساعة|دقيقة|دقايق)(?!\\p{L})|[0-9%§?؟«»“”\"]")
+    private val forget = Regex("\\b(?:not to forget|ne rien oublier|no olvidar(?:me)?)\\b")
+    private fun background(s: String): Boolean {
+        val words = s.replace(forget, "").removePrefix("i am ")
+        return !conflict.containsMatchIn(words) && words.split(' ').none { (number(it) ?: 0) in 2..59 }
+    }
+
+    // Keep original spelling for free text. Only remove whole edge phrases, never search for
+    // a command inside arbitrary prose. Two remaining pieces must be adjacent and consumed in full.
+    internal fun clauses(input: String): List<String>? {
+        val result = mutableListOf<String>()
+        var closed = false
+        for (piece in boundary.split(input)) {
+            var raw = piece.trim().replace(tag, "").removePrefix("¿").trim()
+            if (raw.isEmpty()) continue
+            val question = raw.endsWith('?') || raw.endsWith('؟')
+            raw = raw.trimEnd('?', '؟', ' ')
+            var s = fold(raw)
+            val link = transition.find(s)
+            if (link != null && context.containsMatchIn(s) && background(s.take(link.range.first))) {
+                s = s.drop(link.range.last + 1)
+                raw = raw.split(' ').takeLast(s.count { it == ' ' } + 1).joinToString(" ")
+            }
+            while (true) {
+                val prefix = greeting.find(s) ?: aside.find(s) ?: break
+                s = s.drop(prefix.value.length)
+                raw = raw.split(' ').takeLast(if (s.isEmpty()) 0 else s.count { it == ' ' } + 1).joinToString(" ")
+            }
+            if (s.isEmpty()) continue
+            val colon = s.indexOf(": ")
+            if (colon >= 0 && location.matches(s.take(colon).trimEnd()) && background(s.take(colon))) {
+                raw = raw.substringAfter(": ")
+                s = fold(raw)
+            }
+            val why = reason.find(s)
+            val end = why?.range?.first ?: s.indices.firstOrNull { i ->
+                s[i] == ' ' && context.containsMatchIn(s.drop(i + 1)) &&
+                    (courtesy.containsMatchIn(s.take(i)) || listItem.matches(s.take(i)))
+            }
+            if (end != null) {
+                val rest = if (why == null) s.drop(end + 1) else s.drop(why.range.last + 1)
+                if (!background(rest)) return null
+                s = s.take(end)
+                raw = raw.split(' ').take(s.count { it == ' ' } + 1).joinToString(" ")
+            }
+            while (true) {
+                val suffix = courtesy.find(s) ?: break
+                s = s.take(suffix.range.first)
+                raw = raw.split(' ').take(if (s.isEmpty()) 0 else s.count { it == ' ' } + 1).joinToString(" ")
+            }
+            if (s.isEmpty()) continue
+            if (!question && (context.containsMatchIn(s) || location.matches(s)) && background(s) &&
+                !(result.isEmpty() && fact.containsMatchIn(s) && rememberCue.containsMatchIn(fold(input)))) {
+                if (result.isNotEmpty()) closed = true
+                continue
+            }
+            if (closed || result.size == 2 || fold(raw) != s) return null
+            result.add(raw + if (question) "?" else "")
+        }
+        return result.takeIf { it.isNotEmpty() }
+    }
     private val fixed = buildMap<String, () -> Call> {
         fun rule(words: String, tool: String, vararg fields: Pair<String, Any>) {
             for (word in words.split('|')) put(fold(word)) { call(tool, *fields) }
@@ -59,6 +147,14 @@ object Instant {
         rule("go back to the previous song|play the previous song|play the previous track|passe a la chanson precedente|reviens au morceau precedent|" +
             "vuelve a la cancion anterior|pon la cancion anterior|شغل الاغنية السابقة|ارجع الى المقطع السابق", "media", "action" to "previous")
         rule("mute media volume|mute the music|coupe le son de la musique|silencia la musica|اكتم صوت الموسيقى", "set_volume", "percent" to 0)
+        for (lamp in listOf("light", "torch", "flashlight")) {
+            for (verb in listOf("turn", "switch", "put")) {
+                rule("$verb the $lamp on|$verb on the $lamp", "flashlight", "on" to true)
+                rule("$verb the $lamp off|$verb off the $lamp", "flashlight", "on" to false)
+            }
+        }
+        rule("allume la lumiere|active la lumiere|activa la luz|enciende la luz|prende la luz|اضي المصباح|شغل النور|شغل المصباح اليدوي", "flashlight", "on" to true)
+        rule("eteins la lumiere|coupe la lumiere|desactive la lumiere|apaga la luz|quita la luz|desactiva la luz|اطفي النور|عطل المصباح اليدوي|اطفي المصباح اليدوي", "flashlight", "on" to false)
         rule("read tasks|read my tasks|show my tasks|list my tasks|show tasks|lis mes taches|affiche mes taches|montre mes taches|lee mis tareas|muestra mis tareas|muestrame mis tareas|اقرا مهامي|اعرض مهامي|اعرض المهام", "read_tasks")
         rule("phone status|show phone status|check phone status|battery status|battery level|etat du telephone|affiche l'etat du telephone|niveau de batterie|estado del telefono|muestra el estado del telefono|nivel de bateria|حالة الهاتف|اعرض حالة الهاتف|حالة البطارية", "phone_status")
         rule("open settings|open the settings|ouvre les parametres|ouvre les reglages|abre ajustes|abre los ajustes|abre la configuracion|افتح الاعدادات", "open_settings", "page" to "main")
@@ -99,7 +195,12 @@ object Instant {
             "vingt trente quarante cinquante soixante") { t, u -> if (u == "un") "$t et un" else "$t $u" }
         put("une", 1); put("dix sept", 17); put("dix huit", 18); put("dix neuf", 19)
         put("vingt et une", 21)
-        put("soixante dix", 70); put("quatre vingts", 80); put("quatre vingt dix", 90)
+        put("quatre vingts", 80); put("quatre vingt", 80)
+        "un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize".split(' ')
+            .plus(listOf("dix sept", "dix huit", "dix neuf")).forEachIndexed { i, unit ->
+                put("quatre vingt $unit", 81 + i)
+                if (i >= 9) put(if (i == 10) "soixante et onze" else "soixante $unit", 61 + i)
+            }
         series("cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve",
             "veinte treinta cuarenta cincuenta sesenta setenta ochenta noventa") { t, u -> if (t == "veinte") "veinti$u" else "$t y $u" }
         put("una", 1); put("veintiun", 21); put("veintiuna", 21)
@@ -130,7 +231,7 @@ object Instant {
     private val spokenHalf = Regex("(?:an hour and a half|(?:one|1) hour and a half|one and a half hours|(?:une|1) heure et demie|(?:una|1) hora y media|ساعة و(?:النصف|نصف|نص))")
     private fun minutes(s: String, timer: Boolean): Double? {
         when (s) {
-            "an hour", "ساعة" -> return 60.0
+            "an hour", "ساعة", "ساعة واحدة" -> return 60.0
             "ساعتين", "ساعتان" -> return 120.0
             "دقيقة", "a minute" -> return 1.0
             "دقيقتين", "دقيقتان" -> return 2.0
@@ -172,11 +273,37 @@ object Instant {
     private val digital = Regex("([0-9]{1,2})(?::| ?h ?)([0-9]{2})")
     private val morning = Regex(" ?(?:a\\.?m\\.?|in the morning|du matin|de la manana|صباحا|الصبح|الفجر|ص)$")
     private val evening = Regex(" ?(?:p\\.?m\\.?|in the evening|in the afternoon|du soir|de la tarde|de la noche|مساءا?|بالليل|م)$")
+    private val night = Regex("de la noche|بالليل")
     private val half = Regex(" (?:heures? et demie|y media|والنصف|ونصف|ونص)$")
     private val quarter = Regex(" (?:heures? et quart|y cuarto|والربع|وربع)$")
     private val quarterTo = Regex(" (?:heures? moins le quart|menos cuarto|الا (?:ال)?ربع)$")
     private val hour = Regex("(?: heures?| ?h| o'clock)$")
-    private fun clock(value: String, reminder: Boolean): LocalTime? {
+    private val offset = Regex("(.+?) (?:minutes? )?(past|to) (.+)")
+    private val minutePart = Regex("(.+?) (heures? moins|heures?|menos|y|الا|و) ?(.+?)(?: minutes?| minutos?| دقايق| دقيقة)?")
+    private val beforeHour = Regex("قبل (.+?) ب(.+)")
+    private fun spokenClock(s: String): Pair<String, Int>? {
+        offset.matchEntire(s)?.let {
+            val (amount, direction, h) = it.destructured
+            val n = number(amount)?.takeIf { it in 1..59 } ?: return null
+            return h to if (direction == "to") -n else n
+        }
+        beforeHour.matchEntire(s)?.let {
+            val n = minutes(it.groupValues[2], false)?.takeIf { it < 60 } ?: return null
+            return it.groupValues[1] to -n.toInt()
+        }
+        if (number(s) != null) return null
+        minutePart.matchEntire(s)?.let {
+            val (h, link, rest) = it.destructured
+            val n = number(rest)?.takeIf { it in 1..59 } ?: return null
+            return h to if (link in setOf("heures moins", "heure moins", "menos", "الا")) -n else n
+        }
+        val h = s.substringBefore(' ')
+        val m = s.substringAfter(' ', "")
+        if (h !in numbers || m.firstOrNull()?.isLetter() != true) return null
+        return h to (number(m)?.takeIf { it in 10..59 } ?: return null)
+    }
+
+    private fun clock(value: String, reminder: Boolean, explicit: Boolean = false): LocalTime? {
         when (value) {
             "noon", "midi", "mediodia", "الظهر", "ظهرا" -> return LocalTime.NOON
             "midnight", "minuit", "medianoche", "منتصف الليل" -> return LocalTime.MIDNIGHT
@@ -192,7 +319,7 @@ object Instant {
             quarterTo.find(bare) != null -> bare.replace(quarterTo, "") to -15
             half.find(bare) != null -> bare.replace(half, "") to 30
             quarter.find(bare) != null -> bare.replace(quarter, "") to 15
-            else -> null
+            else -> spokenClock(bare)
         }
         val word = when {
             digits != null -> digits.groupValues[1]
@@ -205,11 +332,13 @@ object Instant {
         if (h > 23 || m > 59) return null
         if (period != null) {
             if (h !in 1..12) return null
+            // "3 at night" is before dawn, "9 at night" is not. Leave the early hours to a question.
+            if (h < 6 && night.containsMatchIn(period.value)) return null
             // Only explicit AM/PM disambiguates 12 at the day boundary.
             if (h == 12 && period.value.trim().replace(".", "") !in setOf("am", "pm", "ص", "م")) return null
             h = h % 12 + if (pm != null) 12 else 0
-        } else if (h in 1..12 && !bare.endsWith('h')) {
-            if (digits == null && (reminder || past == null || m < 0)) return null
+        } else if (!explicit && h in 1..12 && !bare.endsWith('h')) {
+            if (digits == null && (reminder || past == null)) return null
             if (reminder && ':' in bare && word.length == 1) return null
         }
         return LocalTime.of(h, 0).plusMinutes(m.toLong())
@@ -220,30 +349,45 @@ object Instant {
         "(?:(?:pon(?:me)?|programa|configura) (?:una |la )?)?alarma (?:para las? |a las? |al |para el |a )?|despiertame (?:a las? |para las? |al |a )|" +
         "(?:(?:(?:اضبط|ضبط|ظبط|ضع|شغل|حط(?:لي)?) )?(?:ال)?منبها?|ايقظني|صحيني|نبهني) (?:للساعة |(?:على |عند |في )?(?:الساعة )?))(.+)")
     private val timer = Regex("(?:(?:(?:set|start) (?:a )?)?timer(?: for)? |(?:(?:mets|lance|demarre|regle) )?(?:un |le |une |la )?(?:minuteur|minuterie)(?: de | pour | d'| a | sur | )|" +
-        "(?:(?:pon(?:me)?|inicia|configura|programa) (?:un |el )?)?(?:temporizador|timer)(?: de| por| para)? |" +
+        "(?:(?:pon(?:me)?|inicia|configura|programa) )?(?:un |el )?(?:temporizador|timer)(?: de| por| para)? |" +
         "(?:(?:اضبط(?: لي)?|شغل|ابدا|ضع|حط) )?(?:ال)?(?:موقتا?|تايمر)(?: لمدة | ل| ))(.+)")
     private val timerLast = Regex("(?:(?:set|start) (?:a )?)?(.+) timer")
-    private val volume = Regex("(?:(?:le )?volume(?: to| a)?|set (?:the )?(?:media )?volume(?: to)?|media volume(?: to)?|" +
+    private val volume = Regex("(?:(?:le )?volume(?: to| a)?|(?:el )?sonido (?:a|al)|sound (?:at|to)|set (?:the )?(?:media )?volume(?: to)?|media volume(?: to)?|" +
         "set (?:the )?music volume to|(?:mets|regle|fixe) le (?:volume|son)(?: multimedia| de la musique)?(?: a)?|(?:(?:pon|ajusta|fija) el )?volumen(?: multimedia| de la musica)?(?: al| a)?|" +
-        "(?:اضبط |اجعل |ضع |خلي )?(?:مستوى )?(?:الصوت|صوت الوسايط|صوت الموسيقى)(?: على| الى)?) (.+?)(?: ?%| percent| pour cent| por ciento| بالمية| في المية| بالماية| في الماية)?")
+        "(?:اضبط |اجعل |ضع |خلي )?(?:مستوى )?(?:الصوت|صوت الوسايط|صوت الموسيقى)(?: على| الى| عند)?) (.+?)(?: ?%| percent| pour cent| por ciento| بالمية| في المية| بالماية| في الماية)?")
     private val app = Regex("(?:(?:open(?: up)?|launch|start) (?:(?:the )?app |the |my )?|" +
         "(?:ouvre(?:-moi)?|lance|demarre) (?:l'application |l'appli |la |le |les |mon |mes |l')?|" +
         "(?:abre(?:me)?|inicia) (?:la aplicacion |la app |la |el |los |las |mi |mis )?|افتح(?: ?لي)? (?:تطبيق )?)(.+)")
+    // "Start the music" means playing it, not opening an app with that name.
+    private val playMusic = Regex("(?:.* )?(?:start|launch|lance|demarre|inicia)(?:[- ](?:moi|me))? (?:the |my |some |la |ma |de la |mi )?(?:music|musique|musica)")
+    /** The name in a plain "open …" request, for a caller that knows which apps are installed. */
+    internal fun appName(text: String): String? {
+        if (text.length > 80) return null
+        val input = spaces.replace(text.trim().trimEnd('.', '!', '۔').trim(), " ")
+        val s = stripPoliteness(fold(input))
+        if (playMusic.matches(s)) return null
+        val value = app.matchEntire(s)?.groupValues?.get(1)?.removeSuffix(" app") ?: return null
+        // Folding keeps the number of words, so the person's own spelling can be found again.
+        val words = input.split(' ')
+        val size = value.count { it == ' ' } + 1
+        return (0..words.size - size).map { words.subList(it, it + size).joinToString(" ").substringAfter('\'').substringAfter('’') }
+            .lastOrNull { fold(it) == value }
+    }
     // The launcher can pick a partial match. Don't pass arbitrary words to it.
     private val apps = ("maps|google maps|youtube|youtube music|google photos|google drive|google play store|play store|google calendar|" +
         "whatsapp|telegram|signal|spotify|netflix|chrome|google chrome|firefox|gmail|outlook|instagram|facebook|tiktok|messenger|" +
         "google|drive|calendar|photos|camera|clock|calculator|notes|files|messages|music|gallery|weather|contacts|" +
         "agenda|calendrier|appareil photo|horloge|calculatrice|fichiers|musique|galerie|meteo|plans|" +
         "mapas|calendario|fotos|camara|reloj|calculadora|notas|archivos|mensajes|musica|galeria|tiempo|contactos|" +
-        "تيليجرام|انستغرام|الخرائط|خرائط جوجل|يوتيوب|واتساب|واتس اب|الكاميرا|الصور|المعرض|الساعة|الحاسبة|الآلة الحاسبة|التقويم|الملاحظات|الملفات|الرسائل|الطقس").split('|').map(::fold).toSet()
+        "settings|parametres|ajustes|الاعدادات|جهات الاتصال|تيليجرام|انستغرام|الخرائط|خرائط جوجل|يوتيوب|واتساب|واتس اب|الكاميرا|الصور|المعرض|الساعة|الحاسبة|الآلة الحاسبة|التقويم|الملاحظات|الملفات|الرسائل|الطقس").split('|').map(::fold).toSet()
     private val task = Regex("(?:(?:add (?:a )?task(?: to)?|ajoute (?:une |la )?tache|(?:anade|agrega) (?:una |la )?tarea|(?:اضف|ضيف) مهم[ةه]|" +
-        "add a note|ajoute une note|(?:anade|agrega) una nota|اضف ملاحظ[ةه])(?: ?: ?| )|" +
+        "add a note|note down|write down|ajoute une note|prends note de|(?:anade|agrega) una nota|toma nota de|اضف ملاحظ[ةه])(?: ?: ?| )|" +
         "(?:note|(?:new )?task|to-?do|(?:nouvelle )?tache|a faire|nota|(?:nueva )?tarea|pendiente|ملاحظ[ةه]|مهمة(?: جديدة)?|للمهام) ?: ?)(.+)")
-    private val listItem = Regex("(?:(?:add (.+) to|put (.+) on) my (?:list|task list|to-?do list)|(?:ajoute|mets) (.+) (?:a|sur) ma liste(?: de taches)?|" +
+    private val listItem = Regex("(?:(?:add (.+) to|put (.+) on) my (?:list|tasks|task list|to-?do list)|(?:ajoute|mets) (.+) (?:a|sur) ma liste(?: de taches)?|" +
         "(?:anade|agrega|pon|apunta) (.+) (?:a|en) mi lista(?: de tareas)?|(?:اضف|ضيف|حط) (.+) (?:(?:الى|في) (?:قايمتي|قايمة مهامي)|لقايمتي))")
     private const val REMIND = "remind me|rappelle[- ]moi|recuerdame|ذكرني|فكرني"
     private val remind = Regex("(?:$REMIND|set a reminder|mets un rappel|pon un recordatorio|اضبط تذكيرا?) (.+)")
-    private val timeFirst = Regex("((?:in|dans|en|dentro de|بعد) .+?) (?:$REMIND) (.+)")
+    private val timeFirst = Regex("(.+?) (?:$REMIND) (.+)")
     private val relative = Regex("(?:in|dans|en|dentro de|بعد) (.+)")
     private val absolute = Regex("(?:(today|tomorrow|aujourd'hui|demain|hoy|manana|اليوم|غدا|بكرة) )?(?:at|a las?|a|al|au|في الساعة|الساعة|عند الساعة|عند) (.+)")
     private val tomorrow = setOf("tomorrow", "demain", "manana", "غدا", "بكرة")
@@ -253,7 +397,7 @@ object Instant {
         "un une la le les du des au mon ma mes tache rappel pour acheter appeler prendre faire el una los las mi mis para comprar llamar tomar tarea " +
         "ان بان تطبيق شراء اتصال في ب من عن هذا ذلك شيء مهمة").split(' ').toSet()
     // Free text must not swallow a second command, a qualifier or another time.
-    private val unsafe = Regex("and|or|then|also|if|unless|when|not|don|dont|never|now|later|today|tomorrow|at|in|every|instead|how|why|" +
+    private val unsafe = Regex("cette|cet|ce|ces|esta|este|estos|estas|هذه|هذا|" + "and|or|then|also|if|unless|when|not|don|dont|never|now|later|today|tomorrow|at|in|every|instead|how|why|" +
         "et|ou|puis|si|quand|ne|pas|demain|aujourd|dans|maintenant|chaque|comment|" +
         "y|o|luego|despues|no|cuando|hoy|manana|ahora|cada|como|" +
         "و.*|ثم|او|اذا|لو|لا|عندما|غدا|اليوم|بعد|الان|كل|بكرة|فكرني|" +
@@ -265,20 +409,32 @@ object Instant {
         "can|could|would|should|will|what|where|which|who|is|are|does|did|maybe|daily|weekly|on|noon|midnight|.*n't|" +
         "sans|jamais|peux|pourquoi|est|quel|quelle|que|qui|midi|minuit|en|sin|nunca|tampoco|ni|puedes|cual|donde|mediodia|medianoche|" +
         "هل|كيف|لماذا|متى|لن|لم|ليس|بدون|غير|مش|بكره|ساعة|ساعتين|دقيقة|دقايق|نصف|الظهر|" +
+        "remember|souviens|recuerda|تذكر|said|was|were|dit|etait|dijo|قال|story|cuento|قصة|" +
         "add|start|turn|launch|pause|play|alarm|timer|volume|send|delete|cancel|ajoute|mets|allume|eteins|regle|envoie|supprime|" +
         "anade|agrega|pon|enciende|apaga|manda|envia|borra|elimina|اضف|اضبط|شغل|اطفي|ارسل|احذف|اتصل|اشتري")
 
-    private fun validLabel(original: String): Boolean {
+    private fun validLabel(original: String, note: Boolean = false): Boolean {
         val s = fold(original)
-        if (!content.matches(s)) return false
+        if (!content.matches(s) || reason.containsMatchIn(s)) return false
         val words = s.split(' ', '-')
         if (words.first() == "do" && words.getOrNull(1) == "you") return false
         // French thé is a complete item, even though it folds to an English article.
         if (words.last() in missing && !original.substringAfterLast(' ').equals("thé", true)) return false
-        return words.none { word -> unsafe.matches(word) || ('\'' in word && word.split('\'').any(unsafe::matches)) }
+        for ((i, word) in words.withIndex()) {
+            if (note && i > 0 && i == words.lastIndex && word in tomorrow) continue
+            if (note && word == "عند" && words.getOrNull(i + 1) != null && number(words[i + 1]) == null) continue
+            if (unsafe.matches(word) || ('\'' in word && word.split('\'').any(unsafe::matches))) return false
+        }
+        return true
     }
 
+    private val dated = Regex("(?:(?:on|for|in|le|pour le|el|para el|في|يوم) )?(.+? [0-9]{4}) (?:at|a las?|a|الساعة|عند الساعة) (.+)")
     private fun schedule(s: String, now: LocalDateTime): Pair<String, Any>? {
+        dated.matchEntire(s)?.let {
+            val date = Exact.fullDate(it.groupValues[1]) ?: return null
+            val time = clock(it.groupValues[2], false) ?: return null
+            return date.atTime(time).takeIf { at -> at > now }?.let { at -> "time" to at.toString() }
+        }
         relative.matchEntire(s)?.let { return "in_minutes" to (minutes(it.groupValues[1], false) ?: return null) }
         val (day, time) = absolute.matchEntire(s)?.destructured ?: return null
         val date = if (day in tomorrow) now.toLocalDate().plusDays(1) else now.toLocalDate()
@@ -318,9 +474,150 @@ object Instant {
         "puis|si|pas|appelle|envoie|achete|supprime|allume|eteins|ouvre|mets|regle|ajoute|rappelle|" +
         "luego|no|llama|manda|envia|compra|borra|pon|abre|enciende|apaga|anade|recuerdame|ثم|لا|اذا|و.+|اتصل|ارسل|احذف|شغل|افتح|اضبط|ذكرني")
 
+    private val alarmLast = Regex("(?:(?:at|a las?|las?|a|في الساعة|الساعة|عند) )?(.+?) (?:set (?:an |my )?|as (?:an )?|mets |comme |pon |como |اضبط )?" +
+        "(?:(?:an |un |une |una )?(?:alarm|alarme|reveil|alarma)|(?:ال|لل)?منبها?)(?: there| ahi| هنا)?")
+    private val durationFirst = Regex("(?:(?:for|give me|pour|para|por|لمدة|من اجل) )?(.+?) (?:(?:$polite) )?" +
+        "(?:(?:start|set|as|lance|mets|de|comme|inicia|pon|como|شغل|اضبط) )?(?:a |un |une |ال|لل)?(?:timer|minuteur|minuterie|temporizador|موقتا?)")
+    private val volumeFirst = Regex("(?:(?:at|a|al|عند|على) )?(.+?) (?:de |en |comme |من )?(?:volume|sound|volumen|sonido|(?:مستوى )?الصوت)")
+    private val keep = Regex(" (?:keep (?:it|the volume) there|leave it there|garde (?:ca|le volume)|laisse comme ca|dejalo asi|manten el volumen|ابق(?:ه| الصوت) هكذا)$")
+    private val unitPercent = Regex("(?: ?%| percent| pour cent| por ciento| بالمية| في المية| بالماية| في الماية)$")
+    private fun level(s: String) = when (s) {
+        "half", "half volume", "la moitie", "moitie", "a la moitie", "la mitad", "a la mitad", "النصف", "نصف" -> 50
+        "max", "maximum", "the maximum", "au maximum", "full", "maximo", "al maximo", "el maximo", "الحد الاقصى", "اقصى حد" -> 100
+        "mute", "silent", "silence", "zero partout", "silencio", "الصمت", "الصمت التام" -> 0
+        else -> number(s)
+    }
+
+    private fun setting(s: String, now: LocalDateTime): Call? {
+        (durationFirst.matchEntire(s) ?: timer.matchEntire(s))?.let {
+            val n = minutes(it.groupValues[1].replace(hyphenUnit, " "), true) ?: return null
+            return call("set_timer", "minutes" to n)
+        }
+        val first = alarmLast.matchEntire(s)
+        val value = first?.groupValues?.get(1) ?: alarm.matchEntire(s)?.groupValues?.get(1)
+        if (value != null) {
+            val next = value.substringAfterLast(' ') in tomorrow && !value.endsWith("de la manana")
+            val time = if (next) value.substringBeforeLast(' ') else value
+            val explicit = first != null && (time.endsWith(" heures") || time.endsWith(" o'clock") || s.startsWith("las "))
+            val at = clock(time, next && digital.matches(time), explicit) ?: return null
+            // The alarm tool can only ring at the next occurrence, not on a chosen date.
+            if (next && at >= now.toLocalTime()) return null
+            return call("set_alarm", "time" to at.toString())
+        }
+        val body = s.replace(keep, "")
+        val amount = volumeFirst.matchEntire(body)?.groupValues?.get(1)
+            ?: volume.matchEntire(body)?.groupValues?.get(1)
+            ?: body.removePrefix("عند ").takeIf { s.endsWith("الصوت هكذا") }
+        val n = level(amount?.replace(unitPercent, "") ?: return null) ?: return null
+        return if (n in 0..100) call("set_volume", "percent" to n) else null
+    }
+
+    private val previous = Regex("(?:(?:go back to|return to|replay|play) (?:that|the) (?:previous|last|earlier) (?:song|track|chorus|tune)|" +
+        "(?:retourne|reviens|passe) (?:a la (?:piste|chanson) precedente|au (?:morceau|refrain) precedent)|" +
+        "(?:vuelve|regresa|pasa) (?:a la (?:pista|cancion) anterior|al estribillo anterior)|(?:ارجع|عد) الى (?:الاغنية السابقة|المقطع السابق))")
+    private val nextTrack = Regex("(?:(?:skip|jump|go|move|fast forward) to (?:the )?next (?:song|track|tune)|" +
+        "(?:avance jusqu'|passe )a la (?:piste|chanson) suivante|(?:adelanta hasta|pasa a) la siguiente (?:pista|cancion)|انتقل الى (?:الاغنية التالية|المقطع التالي))")
+    private val playback = Regex("(?:(?:pause|resume) (?:this|the) (?:noisy |loud |current )?(?:track|song|music|tune)|play (?:the|this) song again|" +
+        "(?:mets en pause|reprends|relance) (?:cette|la) (?:musique|piste|chanson)(?: bruyante)?|" +
+        "(?:pausa|reanuda|vuelve a poner) (?:esta|la) (?:musica|cancion|pista)(?: ruidosa)?|" +
+        "اوقف موقتا (?:هذه )?(?:المقطوعة|الاغنية|الموسيقى)(?: المزعجة)?|شغل (?:الاغنية|الموسيقى) مرة اخرى)")
+    private val launch = Regex("(?:(?:could|can|would) you (?:open|launch)|(?:tu peux|peux-tu|pourrais-tu) (?:ouvrir|lancer)|" +
+        "(?:puedes|podrias) (?:abrir|iniciar)|(?:هل )?يمكنك (?:فتح|تشغيل)) (.+?)\\??")
+    private val nominalApp = Regex("(?:(.+) app|(?:l'appli|l'application|la app|la aplicacion|تطبيق) (.+))")
+    private val request = Regex("(?<!\\p{L})(?:$polite)(?!\\p{L})")
+    private val forMe = Regex(" (?:for me|pour moi|para mi|لي) *[?؟]")
+    private fun controls(raw: String, input: String): Call? {
+        val s = fold(raw)
+        // Speech input can omit the comma after a location. Require a complete lamp command.
+        for (i in s.indices) if (s[i] == ' ') {
+            val control = fixed[s.substring(i + 1)] ?: continue
+            val place = s.take(i)
+            if (location.matches(place) && background(place)) return control().takeIf { it.tool == "flashlight" }
+        }
+        val action = when {
+            previous.matches(s) -> "previous"
+            nextTrack.matches(s) -> "next"
+            playback.matches(s) -> "play_pause"
+            else -> null
+        }
+        if (action != null) return call("media", "action" to action)
+        val match = launch.matchEntire(s)?.takeIf { !s.endsWith('?') || request.containsMatchIn(fold(input)) || forMe.containsMatchIn(fold(input)) }
+            ?: nominalApp.matchEntire(s)?.takeIf { request.containsMatchIn(fold(input)) } ?: return null
+        val name = match.groupValues.drop(1).single { it.isNotEmpty() }
+        if (name !in apps || playMusic.matches(s.removeSuffix("?").trim())) return null
+        val original = raw.removeSuffix("?").removeSuffix(" app").split(' ').takeLast(name.count { it == ' ' } + 1).joinToString(" ")
+        return if (fold(original) == name) call("open_app", "name" to original) else null
+    }
+
+    private val noteBack = Regex("(?:(?:note|write) (?:it|that|this) down|(?:add|put) (?:it|that|this) (?:to|on) my (?:tasks|list|task list)|" +
+        "note[- ](?:le|ca)|ajoute (?:ca|cela) a (?:mes taches|ma liste)|ajoute-le a mes taches|" +
+        "(?:anade|agrega)lo a (?:mis tareas|mi lista)|apuntalo|anotalo|دونه|سجله|اضف (?:هذا|ذلك) (?:الى|في) (?:مهامي|قايمتي))")
+    private val rememberBack = Regex("remember (?:it|this|that)|keep (?:it|this|that) in mind|retiens (?:ca|cela)|retenez-le|souviens-t'en|recuerdalo|acuerdate|تذكر (?:هذا|ذلك)")
+    private val rememberCue = Regex("(?:^| )(?:${rememberBack.pattern})(?: |$)")
+    private val remember = Regex("(?:remember(?: that)?|keep (?:this|that) in mind|souviens-toi(?: que)?|retiens(?: que)?|" +
+        "recuerda(?: que)?|acuerdate de que|تذكر(?: ان)?|احفظ) *:? (.+)")
+    private val fact = Regex("(?:^| )(?:is|are|my|our|prefer|like|est|sont|mon|ma|prefere|es|son|mi|prefiero|هو|هي|افضل|احب|لدي) ")
+    private fun memory(value: String): Call? {
+        val s = fold(value)
+        if (!statement.matches(s.replace("'", " ")) || !fact.containsMatchIn(s) || !background(s.replace(" no ", " "))) return null
+        return call("remember", "fact" to value)
+    }
+
+    // A quote can fill a data slot but is never itself parsed as a request.
+    private val quoted = Regex("«[^«»]+»|“[^“”]+”|\"[^\"]+\"|(?<!\\p{L})'[^']+(?:'\\p{L}+)*'(?!\\p{L})")
+    private val recipient = "(?:to |au |a |al |الى |للرقم )?(\\+?[0-9][0-9 .-]{4,18}[0-9])"
+    private val send = "(?:send|text|message|envoie|ecris(?:-leur|-lui)?|envia|manda|escribe(?:le)?|ارسل|اكتب له)"
+    private val message = Regex("(?:$recipient $send|$send(?: a (?:text|message|note)| un (?:sms|message)| une note| un mensaje| una nota| رسالة| ملاحظة)? $recipient) *:? §")
+    private val event = Regex("(?:(.+?) )?(?:add|schedule|book|ajoute|programme|reserve|anade|programa|reserva|اضف|جدول|احجز) §" +
+        "(?: to my calendar| a mon calendrier| a mi calendario| الى تقويمي)?(?: (.+?))? (?:for|during|pendant|pour|durante|لمدة) (.+)")
+    private fun withValue(s: String, value: String, now: LocalDateTime): Call? {
+        val words = fold(value).replace('،', ',').replace("'", " ")
+        if (!statement.matches(words) || words.split(' ', ',').any(draftCommand::matches)) return null
+        message.matchEntire(s)?.let {
+            val phone = it.groupValues.drop(1).single { field -> field.isNotEmpty() }.filter { c -> c.isDigit() || c == '+' }
+            if (phone.count(Char::isDigit) !in 6..15) return null
+            return call("write_message", "phone" to phone, "text" to value)
+        }
+        if ((listItem.matchEntire(s) ?: task.matchEntire(s))?.groupValues?.contains("§") == true && validLabel(value)) {
+            return call("add_task", "text" to value)
+        }
+        // Never infer an event's length from its title.
+        val (before, after, span) = event.matchEntire(s)?.destructured ?: return null
+        val date = listOf(before, after).singleOrNull { it.isNotEmpty() } ?: return null
+        val start = schedule(date, now)?.takeIf { it.first == "time" } ?: return null
+        val length = minutes(span, true)?.takeIf { it % 1 == 0.0 } ?: return null
+        return call("add_event", "title" to value, "start" to start.second, "minutes" to length.toInt())
+    }
+
     fun read(text: String, now: LocalDateTime): Call? {
-        if (text.length !in 1..200) return null
+        if (text.length !in 1..200 || '§' in text) return null
         val input = spaces.replace(text.trim().trimEnd('.', '!', '۔').trim(), " ")
+        direct(input, now)?.let { return it }
+        val quote = quoted.find(input)
+        val masked = if (quote == null) input else input.replaceRange(quote.range, "§")
+        val pieces = clauses(masked) ?: return null
+        val raw = pieces.joinToString(" ")
+        val s = fold(raw)
+        if (quote != null) return withValue(s, quote.value.drop(1).dropLast(1).trim(), now)
+        if (pieces.size == 2) {
+            val (value, command) = pieces
+            if (rememberBack.matches(fold(command))) return memory(value)
+            if (noteBack.matches(fold(command)) && validLabel(value, note = true)) return call("add_task", "text" to value)
+            // Never concatenate an unrecognised neighbour onto an open-ended label.
+            if (schedule(fold(value), now) != null && remind.matches(fold(command))) return direct(raw, now)
+            if (schedule(fold(command), now) != null && remind.matches(fold(value))) return direct(raw, now)
+        } else {
+            if (raw != input) direct(raw, now)?.let { return it }
+            controls(raw, input)?.let { return it }
+            remember.matchEntire(s)?.let {
+                val n = it.groupValues[1].count { c -> c == ' ' } + 1
+                return memory(raw.split(' ').takeLast(n).joinToString(" "))
+            }
+        }
+        return setting(s, now)
+    }
+
+    private fun direct(input: String, now: LocalDateTime): Call? {
         val lower = fold(input)
         val s = stripPoliteness(lower)
         fixed[s]?.let { return it() }
@@ -330,7 +627,7 @@ object Instant {
             return call("set_timer", "minutes" to (minutes(length, true) ?: return null))
         }
         volume.matchEntire(s)?.let {
-            val percent = number(it.groupValues[1]) ?: return null
+            val percent = level(it.groupValues[1]) ?: return null
             return if (percent in 0..100) call("set_volume", "percent" to percent) else null
         }
         val raw = after.find(lower)?.let { match ->
@@ -355,13 +652,13 @@ object Instant {
             val suffix = s.substring(item.range.last + 1).count { c -> c == ' ' }
             val original = raw.split(' ').dropLast(suffix).takeLast(item.value.count { c -> c == ' ' } + 1)
                 .joinToString(" ").substringAfter(':')
-            if (fold(original) != item.value || !validLabel(original)) return null
+            if (fold(original) != item.value || !validLabel(original, note = ':' in s)) return null
             return call("add_task", "text" to original)
         }
         app.matchEntire(s)?.let {
             val value = it.groupValues[1]
             val name = value.removeSuffix(" app")
-            if (name !in apps) return null
+            if (name !in apps || playMusic.matches(s)) return null
             val original = tail(value).substringAfter('\'').substringAfter('’')
             return call("open_app", "name" to if (value == name) original else original.substringBeforeLast(' '))
         }

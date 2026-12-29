@@ -80,7 +80,7 @@ class Tools(private val c: Context) {
         Spec("open_settings", "Open phone settings", "settings wifi bluetooth brightness parametres reglages luminosite ajustes configuracion brillo اعدادات سطوع بلوتوث واي",
             "Open a settings page.", mapOf("page" to "string|wifi, bluetooth, display, sound, battery, storage, apps or main|wifi/bluetooth/display/sound/battery/storage/apps/main"),
             choices = mapOf("page" to listOf("wifi", "bluetooth", "display", "sound", "battery", "storage", "apps", "main"))),
-        Spec("phone_status", "Battery, storage, memory", "battery storage memory ram status batterie stockage memoire etat bateria almacenamiento memoria estado بطارية تخزين ذاكرة حالة",
+        Spec("phone_status", "Battery, storage, memory", "battery charge charged charging storage memory ram status recharge chargee carga cargado cargada شحن الشحن مشحون batterie stockage memoire etat bateria almacenamiento memoria estado بطارية تخزين ذاكرة حالة",
             "Read battery, free storage and free memory.", emptyMap()),
         Spec("add_task", "Add task or note", "task todo list note remind tache liste rappelle nota tarea pendiente lista recuerdame مهمة ملاحظة قائمة قائمتي لقائمتي للمهام ذكرني",
             "Add one task, reminder or note to the person's task pad. For several tasks, call it once for each.", mapOf("text" to "string|The task", "list" to "string|Today, Projects or Révisions"), setOf("list")),
@@ -284,6 +284,12 @@ class Tools(private val c: Context) {
     private fun clock(action: String, args: JSONObject) = Intent(action).putExtra(AlarmClock.EXTRA_SKIP_UI, true)
         .putExtra(AlarmClock.EXTRA_MESSAGE, args.optString("label")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
+    /** Only an exact name counts here, so no sentence can open an app by accident. */
+    internal fun installed(name: String): Boolean {
+        val pm = c.packageManager
+        return pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .any { it.loadLabel(pm).toString().equals(name, ignoreCase = true) }
+    }
     private fun openApp(name: String): String {
         fun plain(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
         val query = plain(name)

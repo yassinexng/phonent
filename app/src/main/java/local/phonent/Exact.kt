@@ -17,15 +17,32 @@ import java.util.Locale
 object Exact {
     data class Result(val text: String, val working: String)
 
-    fun answer(text: String, now: LocalDateTime, locale: Locale): Result? =
-        Query(locale).run(text, now.toLocalDate())
+    fun answer(text: String, now: LocalDateTime, locale: Locale): Result? {
+        val query = Query(locale)
+        query.run(text, now.toLocalDate())?.let { return it }
+        if (text.length !in 1..200) return null
+        val clause = Instant.clauses(text.trim().replace(Regex("[\\p{Zs}\\t]+"), " "))?.singleOrNull() ?: return null
+        val body = Instant.fold(clause.removeSuffix("?")).replaceFirst(ask, "")
+        if (add.matches(body)) return Query(locale).run(body, now.toLocalDate())
+        val (left, op, right) = spoken.matchEntire(body)?.destructured ?: return null
+        fun operand(s: String) = Instant.spokenNumber(s)?.toString() ?: s.takeIf { it.matches(Regex(N)) }
+        val sign = when (op) {
+            "plus", "mas", "زايد", "+" -> "+"
+            "minus", "take away", "moins", "menos", "ناقص", "-" -> "-"
+            "times", "multiplied by", "fois", "multiplie par", "por", "multiplicado por", "في", "ضرب", "×", "*" -> "*"
+            else -> "/"
+        }
+        return Query(locale).run("${operand(left) ?: return null} $sign ${operand(right) ?: return null}", now.toLocalDate())
+    }
 
     /** Tool expressions always use a decimal point, independent of the phone language. */
     fun sum(expression: String): String? = Query(Locale.ROOT, true).run(expression, null)?.text
 
     private const val N = "[+-]?(?:[0-9]+(?:[.,٫٬][0-9]+)*|[.,٫][0-9]+)"
     private val percentWords = Regex(" (?:percent|per cent|pour cent|por ciento|بالمئة|بالمائة|في المئة|في المائة)(?= |$)")
-    private val ask = Regex("^(?:what is|what'?s|how much is|calculate|compute|combien font|combien fait|combien vaut|[cç]a fait combien|calcule|cu[aá]nto (?:es|son|da)(?: el)?|calcula(?: el)?|كم يساوي|كم تساوي|احسب|ما هو|كم|كام) ")
+    private val ask = Regex("^(?:what is|what'?s|how much is|calculate|compute|combien font|combien fait|combien vaut|[cç]a fait combien|c'est combien|calcule|(?:a )?cu[aá]nto (?:es|son|da|sale)(?: el)?|calcula(?: el)?|كم يساوي|كم تساوي|احسب|ما ناتج|ما هو|كم|كام) ")
+    private val spoken = Regex("(.+?) (plus|mas|زايد|minus|take away|moins|menos|ناقص|times|multiplied by|fois|multiplie par|por|multiplicado por|في|ضرب|" +
+        "divided by|divise par|dividido (?:por|entre)|مقسوما? على|على|[+*/×÷-]) (.+)")
     private const val AMOUNT = "([€$£]?)($N) ?([€$£]?)"
     private const val RATE = "($N) ?%"
     private const val TIP = "tip|de pourboire|de propina|إكرامية|اكرامية|بقشيش"
@@ -88,6 +105,15 @@ object Exact {
                 }
             }
         }
+    }
+
+    internal fun fullDate(s: String): LocalDate? {
+        val parts = s.replace(" de ", " ").split(' ')
+        if (parts.size != 3 || parts[2].length != 4) return null
+        val year = parts[2].toIntOrNull() ?: return null
+        val day = parts[0].toIntOrNull() ?: Instant.spokenNumber(parts[0]) ?: return null
+        val month = months.entries.firstOrNull { Instant.fold(it.key) == parts[1] }?.value ?: return null
+        return try { LocalDate.of(year, month, day) } catch (_: DateTimeException) { null }
     }
 
     private class Query(val locale: Locale, val tool: Boolean = false) {
