@@ -574,10 +574,9 @@ class Desktop(unittest.TestCase):
                 with self.assertRaisesRegex(OSError, 'belongs to your account'):
                     desktop.private_folder(folder)
                 owner.return_value = 'S-1-5-21-1'
-                with patch.object(Path, 'is_junction', create=True):
-                    del Path.is_junction
-                    with self.assertRaisesRegex(OSError, 'Python 3.12'):
-                        desktop.private_folder(folder)
+                old_python = SimpleNamespace(mkdir=lambda **options: None)  # A path without is_junction.
+                with self.assertRaisesRegex(OSError, 'Python 3.12'):
+                    desktop.private_folder(old_python)
                 restrict.assert_called_once_with(folder)
 
     @unittest.skipUnless(os.name == 'nt', 'Windows only')
