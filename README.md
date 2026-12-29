@@ -122,11 +122,11 @@ Compare the checksum with the one in the run's summary too. The programs are not
 
 1. Put the phone and the computer on the same home network, and choose a model in Phonent for PC.
 2. Open **Connect a phone** and select **Start sharing**.
-3. Scan the code with the phone's camera, open the link in Phonent and tap **Connect**.
+3. Scan the code with the phone's camera, open the link in Phonent and tap **Connect**. No camera? Select **Copy link** on the computer, send it to yourself, and use Settings, Your computer, **Paste a link**. Delete the message afterwards: the link contains the key.
 
 <img src="docs/pc-connect-light.png" width="640" alt="The Connect a phone panel in light mode, with sharing on and a code to scan">
 
-To go back, open Settings, Your computer, Use this phone's model. Closing the browser window does not stop sharing: select **Stop sharing** or press Ctrl+C in the terminal.
+To go back, open Settings, Your computer, Use this phone's model. Sharing turns itself off after 1, 4 or 24 hours, as you choose. Closing the browser window does not stop it: select **Stop sharing** or press Ctrl+C in the terminal. To open the window again, start Phonent for PC once more.
 
 **Can't connect?** The computer's firewall is probably blocking TCP port 8765. Open it for your home network only. The [PC guide](docs/PC.md#firewall) has the steps for Linux and Windows, and how to undo them.
 
@@ -153,6 +153,8 @@ A 2.5 GB model makes mistakes. Read what it writes before you rely on it. The fi
 
 ## Everything it does
 
+This page describes version 1.2, which is still being tested. The download is 1.1 until then; the guide, the app lock, the Privacy page and pasting a link are new in 1.2.
+
 - **Acts on the phone**: opens apps, sets alarms, timers and reminders, controls music, volume and the flashlight, prepares calendar events, calls and texts.
 - **Messages**: finds the closest WhatsApp contact and asks if several fit, shows who and what, and sends when you tap Send message. A planned WhatsApp message can ask again when it is due, or go out by itself if you approve it beforehand with your fingerprint, face or PIN. The approval covers one person, one text and one time. Going out by itself needs the optional accessibility setting and an unlocked phone. Email drafts open in your mail app for you to send.
 - **Answers at once**: sums, percentages, dates and simple commands such as "flashlight on" work without waiting for the model, and show the working.
@@ -169,6 +171,8 @@ A 2.5 GB model makes mistakes. Read what it writes before you rely on it. The fi
 - **Chat**: search chats, edit messages, answer again, improve answers and add reactions. A thinking panel shows thinking and steps.
 - **Preferences**: tone, reply length and creativity, in English, French, Arabic and Spanish.
 - **Looks**: glass interface with seven app themes in dark and light, wallpapers it draws itself or your own photo, and widgets for clock, tasks, music and system.
+- **Guide**: five short pages on first start, and again in Settings, Help. You can try a sum there before adding a model.
+- **App lock** (optional): asks for your fingerprint, face or PIN, hides reminders and tasks outside the app, and blocks screenshots.
 - **Backup**: one encrypted file with your chats, memory, tasks, reminders, apps and settings. API keys and models are left out.
 
 ## How it is tested
@@ -185,6 +189,7 @@ A 2.5 GB model makes mistakes. Read what it writes before you rely on it. The fi
 
 - WhatsApp messages sent by themselves, planned or not
 - Landscape and tablets on a real device (only virtual phones)
+- The app lock with a real fingerprint, face or PIN
 - Most screens in French, Arabic and Spanish. The home and profile screens were checked: French and Spanish look right. In Arabic the settings rows were not mirrored and some labels touched their values; that was changed since and has automated tests, but was not looked at again on a phone
 - Backup and restore on a real phone (only automated tests)
 - Picking a model file from another folder
@@ -196,9 +201,10 @@ A 2.5 GB model makes mistakes. Read what it writes before you rely on it. The fi
 
 ## Privacy
 
+- **See and change it in one place**: Settings, Privacy lists what can leave the phone, with a switch for each. **Delete everything** clears all of Phonent's data from the phone.
 - **On the phone**: the model runs there, and your chats, memory and files stay there unless you send them or use an option below. API keys are stored encrypted.
 - **Web search**: the search words go to Open-Meteo, Google News or Wikipedia. It asks first unless you change that.
-- **Your computer**: sharing is off until you turn it on and works only on private network addresses. The link is encrypted, and the phone refuses a computer whose certificate doesn't match the code. The computer's owner can read what you send. Anyone with the code can use the model, but not your files. **New code** makes the old one stop working.
+- **Your computer**: sharing is off until you turn it on and works only on private network addresses. The link is encrypted, and the phone refuses a computer whose certificate doesn't match the code. The computer's owner can read what you send. Anyone with the code can use the model, but not your files. **New code** makes the old one stop working. The control window opens only through a one-time address, so other users of the computer can't open it.
 - **API and MCP servers**: off until you add one. They receive what you send to them, and may cost money.
 
 ### Permissions
@@ -214,7 +220,7 @@ A 2.5 GB model makes mistakes. Read what it writes before you rely on it. The fi
 | Set wallpaper | Changing the home and lock screen wallpaper |
 | Internet, network state | Web searches you allow, your computer's model, optional API connections and MCP servers |
 | Accessibility (optional) | Pressing Send in WhatsApp after you approve. It is limited to WhatsApp. |
-| Biometrics | Approving a planned message. Android checks your lock; Phonent never sees it. |
+| Biometrics | The app lock, and approving a planned message. Android checks your lock; Phonent never sees it. |
 | Notification access (optional) | The music widget's controls |
 
 ## Build it yourself
@@ -232,7 +238,7 @@ The [PC guide](docs/PC.md#install-and-check-the-download) shows how to build the
 
 ## Help
 
-Something went wrong? [Report a problem](https://github.com/yassinexng/phonent/issues/new/choose). Want to change something? Read [CONTRIBUTING.md](CONTRIBUTING.md).
+Found a security problem? [Report it privately](docs/SECURITY.md). Something went wrong? [Report a problem](https://github.com/yassinexng/phonent/issues/new/choose). Want to change something? Read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What's next
 
