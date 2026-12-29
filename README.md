@@ -66,8 +66,7 @@ With several models, choose one in Settings, Model on this phone. Larger models 
 
 A window for a model you already run on Linux or Windows with Ollama, LM Studio or llama.cpp. Chat with it there, attach a text file, and share the model with your phone. It has the phone app's look, dark and light, in English, French, Arabic and Spanish. It does not include a model.
 
-<!-- picture: pc-chat-dark -->
-<!-- alt: Phonent for PC in dark mode: a chat with a model running on the computer -->
+<img src="docs/pc-chat-dark.png" width="800" alt="Phonent for PC in dark mode: a chat with a model running on the computer">
 
 ### Start it
 
@@ -117,8 +116,7 @@ Compare the checksum with the one in the run's summary too. The programs are not
 | Start | `chmod u+x Phonent`, then `./Phonent` | `.\Phonent.exe` |
 -->
 
-<!-- picture: pc-guide-dark -->
-<!-- alt: The short guide in Phonent for PC, in dark mode: choose a model, try a question, connect a phone -->
+<img src="docs/pc-guide-dark.png" width="640" alt="The short guide in Phonent for PC, in dark mode: choose a model, try a question, connect a phone">
 
 ### Connect your phone
 
@@ -126,8 +124,7 @@ Compare the checksum with the one in the run's summary too. The programs are not
 2. Open **Connect a phone** and select **Start sharing**.
 3. Scan the code with the phone's camera, open the link in Phonent and tap **Connect**.
 
-<!-- picture: pc-connect-light -->
-<!-- alt: The Connect a phone panel in light mode, with sharing on and a code to scan -->
+<img src="docs/pc-connect-light.png" width="640" alt="The Connect a phone panel in light mode, with sharing on and a code to scan">
 
 To go back, open Settings, Your computer, Use this phone's model. Closing the browser window does not stop sharing: select **Stop sharing** or press Ctrl+C in the terminal.
 
