@@ -24,6 +24,7 @@
     <!-- Plain http is needed for servers on the home network. The code refuses it for any other address. -->
     <application
         android:allowBackup="false"
+        android:supportsRtl="true"
         android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher"
         android:label="Phonent"
