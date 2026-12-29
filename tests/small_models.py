@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Nightly CPU test of the first reply or tool choice. Never execute a tool."""
-import hashlib, json, os, re, shutil, sys
+import hashlib, json, os, re, shutil, sys, time
 from datetime import datetime
 from pathlib import Path
 from urllib.request import urlopen
@@ -13,6 +13,7 @@ APP = ROOT / "app/src/main/java/local/phonent"
 MODEL = json.loads((ROOT / "tests/small_model.json").read_text())
 BUILD = ROOT / "build"
 RUNS = 3
+LIMIT = 35 * 60  # Seconds. The workflow stops at 45 minutes and would lose everything.
 
 def verified(path):
     if not path.is_file() or path.stat().st_size != MODEL["bytes"]: return False
@@ -66,13 +67,15 @@ def verdict(test, message, at):
         return "invalid arguments"
 
 def evaluate(ask):
-    rows = []
-    for test in TESTS:
-        for run in range(1, RUNS + 1):
+    rows, start = [], time.monotonic()
+    for run in range(1, RUNS + 1):  # Every request once before any request twice.
+        for test in TESTS:
+            if run > 1 and time.monotonic() - start > LIMIT: return rows
             now = datetime.now()
             message = ask(f"[Now: {now:%A %Y-%m-%d %H:%M}]\n{test['q']}", run)
             wrong = verdict(test, message, now.isoformat())
             rows.append({"id": test["id"], "run": run, "wrong": wrong, "calls": [str((c.name, c.arguments)) for c in message.tool_calls], "said": str(message)[:300]})
+            print(f"{time.monotonic() - start:.0f} s", json.dumps(rows[-1], ensure_ascii=False), flush=True)
     return rows
 
 def run_model():
@@ -109,7 +112,7 @@ def report(rows, summary):
     (BUILD / "small-model-results.json").write_text(json.dumps(result, indent=2) + "\n")
     baseline = "report only (no accepted score)" if accepted is None else f"accepted: {accepted}%"
     with summary.open("a") as out:
-        print(f"## {MODEL['name']} — {current:.2f}% ({baseline})\n", file=out)
+        print(f"## {MODEL['name']} — {current:.2f}% of {len(rows)} tries ({baseline})\n", file=out)
         print("| Request | Correct on GitHub's processor, not a phone | What went wrong |", file=out)
         print("| --- | --- | --- |", file=out)
         for test in TESTS:
