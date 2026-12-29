@@ -1,28 +1,40 @@
 package local.phonent
 
 import java.text.Normalizer
+import java.time.LocalDateTime
 
 /** Small offline apps. Only match a whole description, not a tool mentioned in passing. */
 object Parts {
-    private class Language(val code: String, lead: String, app: String, units: String, val water: String, other: String, kinds: String) {
+    private const val PLAIN = "(?:simple|small|little|tiny|new|nice|good|fun|basic|quick|mini)"
+    // After one of these words the sentence is about something else than the app to make.
+    private const val JOINING = "about|of|for|with|without|on|in|at|to|from|by|per|before|after|during|and|or|that|which|who|what|when|where|how|if|the|an?|my|this|these|every|each|is|was|like"
+    private class Language(val code: String, lead: String, app: String, units: String, val water: String, other: String, middle: String, kinds: String, start: String) {
         val prefix = Regex("^(?:(?:$lead) )?$app")
         val duration = Regex("(?:for |de |pour |لمدة |por )?([0-9]{1,4}) ($units)")
-        // A wider match can offer the catalogue, never create anything.
-        val request = Regex("^(?:(?:$lead|$other)(?: .*?)? )?(?:$kinds)(?: |$)")
+        // A wider match can offer the catalogue, never create anything. Only a few words may stand between the verb and the app.
+        val request = Regex("^(?:(?:$lead|$other) (?:$middle)(?:$kinds)(?: |$)|(?:$start))")
     }
     private val languages = listOf(
         Language("en", "(?:(?:can|could) you )?(?:make|build|create|give)(?: me)?|i (?:want|need)",
             "(?:a |an )?(?:simple |small )?(?:(?:app|application) (?:(?:that|to|for|which) )?(?:a |an )?)?", "minutes?|mins?|seconds?|secs?", "Glasses of water",
-            "change|edit|update|design|write|code|a|an", "app|application|game|tracker|calculator|counter|timer|converter"),
+            "change|edit|update|design|code|write(?= an? (?:$PLAIN )*(?:app|application|game)(?: (?:that|to|for|which) |$))|i want (?:you )?to (?:make|build|create)(?: me)?",
+            "(?:an?|my|one|some|another) (?:(?!(?:$JOINING) )\\S+ ){0,2}|(?:$PLAIN ){0,2}",
+            "(?:app|application|game|tracker|calculator|counter|timer|converter)(?! (?:plans?|ideas?|names?|nights?|reviews?|scores?|results?|store)(?: |$))",
+            "(?:an? )?(?:$PLAIN )*(?:app|application|game) (?:to|for) "),
         Language("fr", "(?:fais|cree|fabrique)(?: moi)?|je (?:veux|voudrais)",
             "(?:un |une )?(?:petit |petite )?(?:(?:appli|application) (?:(?:qui|pour|de) )?)?", "minutes?|min|secondes?|sec", "Verres d’eau",
-            "modifie|change|un|une", "appli|application|jeu|compteur|minuteur|convertisseur"),
+            "modifie|change|je (?:veux|voudrais) (?:creer|faire|fabriquer)|je (?:veux|voudrais) que tu (?:me )?(?:crees|fasses|fabriques)",
+            "(?:(?:une?|mon|ma) )?(?:(?:petite?|simple|nouvel|nouvelle|nouveau|autre|bonne?|jolie?|super|mini) ){0,2}",
+            "appli|application|jeu|compteur|minuteur|convertisseur", "(?:une? )?(?:(?:petite?|simple) )*(?:appli|application|jeu) pour "),
         Language("ar", "(?:انشي|اصنع|اعمل|صمم|ابني)(?: لي)?|اريد",
             "(?:تطبيقا? |برنامجا? )?(?:بسيطا? )?(?:يمكنه )?", "دقايق|دقيقة|ثواني?|ثانية", "أكواب الماء",
-            "عدل|غير", "تطبيق[اي]?|برنامجا?|لعبة|عدادا?|موقتا?"),
+            "عدل|غير|اريد (?:انشاء|عمل|صنع)|اريد (?:منك )?ان (?:تنشي|تصنع|تعمل|تصمم)(?: لي)?", "",
+            "تطبيق[اي]?|برنامجا?|لعبة|عدادا?|موقتا?", "(?:تطبيقا?|برنامجا?|لعبة) ل"),
         Language("es", "(?:crea|haz|construye)(?:me)?|quiero|necesito",
             "(?:un |una )?(?:(?:app|aplicacion) (?:(?:que|para|de) )?)?", "minutos?|min|segundos?|seg", "Vasos de agua",
-            "cambia|modifica|un|una", "app|aplicacion|juego|contador|temporizador|conversor")
+            "cambia|modifica|quiero (?:crear|hacer)|quiero que (?:me )?(?:crees|hagas)",
+            "(?:(?:una?|mi) )?(?:(?:pequen[oa]|simple|sencill[oa]|nuev[oa]|otr[oa]|buen|buena|bonit[oa]|mini) ){0,2}",
+            "app|aplicacion|juego|contador|temporizador|conversor", "(?:una? )?(?:(?:pequen[oa]|simple|sencill[oa]) )*(?:app|aplicacion|juego) para ")
     )
 
     // The columns follow the language order above, after accent and punctuation folding.
@@ -76,8 +88,23 @@ object Parts {
         .removePrefix("please ").removeSuffix(" please").removeSuffix(" por favor").removeSuffix(" من فضلك")
 
     internal fun requestedLanguage(request: String): String? {
-        val text = fold(request)
+        val text = fold(request.substringBefore(':'))
         return languages.firstOrNull { it.request.containsMatchIn(text) }?.code
+    }
+
+    private val app = Regex("(?:^| )(?:app|application|appli|aplicacion|تطبيقا?|برنامجا?)(?: |$)")
+
+    /** With a length and without the word app, "I need a 10 minute timer" means a real timer. */
+    fun timer(request: String, now: LocalDateTime): Instant.Call? {
+        val text = fold(request)
+        if (app.containsMatchIn(text)) return null
+        for (language in languages) {
+            val body = text.replaceFirst(language.prefix, "").replace(" d ", " d'")
+            Instant.read(body, now)?.takeIf { it.tool == "set_timer" }?.let { return it }
+        }
+        val length = pick(request)?.second ?: return null
+        val minutes = (length["minutes"] ?: return null).toInt() + length.getValue("seconds").toInt() / 60.0
+        return if (minutes <= 1440) Instant.Call("set_timer", mapOf("minutes" to minutes)) else null
     }
 
     fun pick(request: String): Pair<String, Map<String, String>>? {
@@ -193,6 +220,7 @@ function add(parent, tag, text = '', cls = '') {
     el.className = cls; el.textContent = text; parent.append(el);
     return el;
 }
+const first = (...values) => values.find(v => v !== undefined && v !== null);
 const card = () => add(app, 'section', '', 'card');
 const row = parent => add(parent, 'div', '', 'row');
 function button(parent, text, action, primary = false) {
@@ -207,7 +235,7 @@ function field(parent, text, tag = 'input') {
 function number(parent, text, name, initial, min = 0, max = 999999999, step = 1) {
     const el = field(parent, text);
     Object.assign(el, {type:'number', inputMode:step === 1 ? 'numeric' : 'decimal', min, max, step, required:true});
-    el.value = s[name] ?? defaults[name] ?? initial;
+    el.value = first(s[name], defaults[name], initial);
     if (!el.validity.valid) el.value = initial;
     el.oninput = () => { if (el.validity.valid) { s[name] = +el.value; save(); } };
     return el;
@@ -249,7 +277,7 @@ if (defaults.label) add(panel, 'p', defaults.label).dir = 'auto';
 const count = add(panel, 'output', '', 'big');
 const initial = Number.isSafeInteger(+defaults.start) ? +defaults.start : 0;
 function set(n) { if (Number.isSafeInteger(n)) { count.textContent = s.count = n; save(); } }
-count.textContent = s.count ??= initial;
+count.textContent = s.count = first(s.count, initial);
 const actions = row(panel);
 button(actions, '+1', () => set(s.count + 1), true);
 button(actions, '−1', () => set(s.count - 1));
@@ -266,7 +294,7 @@ if (date) {
 }
 const input = field(panel, "${t("New item", "Nouvel élément", "عنصر جديد", "Nuevo elemento")}"); input.dir = 'auto';
 const entry = name => ({name, count:0, done:{}});
-s.items ??= (defaults.items || '').split(/[,،\n]/).map(x=>x.trim()).filter(Boolean).map(entry);
+if (!s.items) s.items = (defaults.items || '').split(/[,،\n]/).map(x=>x.trim()).filter(Boolean).map(entry);
 function insert() {
     if (!input.value.trim()) { input.focus(); return; }
     s.items.push(entry(input.value.trim())); input.value = ''; save(); draw(); input.focus();
@@ -278,7 +306,7 @@ const undo = button(panel, "${t("Undo removal", "Annuler la suppression", "تر�
 });
 const items = add(app, 'div');
 function draw() {
-    undo.hidden = !s.removed; items.replaceChildren();
+    undo.hidden = !s.removed; items.textContent = '';
     if (date && !valid(date)) return;
     if (!s.items.length) add(items, 'p', "${t("Add your first item above.", "Ajoutez un premier élément ci-dessus.", "أضف أول عنصر أعلاه.", "Añade tu primer elemento arriba.")}");
     s.items.forEach((item, index) => {
@@ -369,7 +397,7 @@ value.addEventListener('input', convert); convert();
 const result = add(panel, 'output', '—', 'big'); result.dir = 'auto';
 const sides = number(panel, "${t("Sides", "Faces", "عدد الأوجه", "Caras")}", 'sides', 6, 2);
 const input = field(panel, "${t("Or choices, one per line", "Ou choix, un par ligne", "أو خيارات، خيار في كل سطر", "O bien opciones, una por línea")}", 'textarea');
-input.dir = 'auto'; input.value = s.choices ?? defaults.items ?? '';
+input.dir = 'auto'; input.value = first(s.choices, defaults.items, '');
 const choices = () => input.value.split(/[,،\n]/).map(x=>x.trim()).filter(Boolean);
 const roll = button(panel, '', () => {
     const list = choices();

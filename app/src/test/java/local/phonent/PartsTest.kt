@@ -1,6 +1,7 @@
 package local.phonent
 
 import java.io.File
+import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -9,6 +10,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class PartsTest {
+    private val now = LocalDateTime.parse("2026-12-31T10:15:45")
     private val kinds = listOf("bill", "tip", "counter", "tally", "timer", "stopwatch", "checklist", "converter", "dice", "habit")
     private val languages = listOf("en", "fr", "ar", "es")
 
@@ -57,6 +59,16 @@ class PartsTest {
             node.outputStream.bufferedWriter().use { it.write(scripts.joinToString("\n")) }
             val output = node.inputStream.bufferedReader().readText()
             assertEquals("$kind: $output", 0, node.waitFor())
+        }
+    }
+
+    // Android 10 can still run its first WebView, which is Chrome 74.
+    @Test fun scriptsAvoidWhatOldWebViewsCannotRead() {
+        val newer = Regex("""\?\?|\?\.(?!\d)|\|\|=|&&=|\d_\d|\bstatic\s*\{|#\w+\s+in\b|\b(?:replaceChildren|replaceAll|allSettled|structuredClone|hasOwn|findLast(?:Index)?|toSorted|toReversed|toSpliced|groupBy|randomUUID)\b|\.at\(|Promise\.any""")
+        assertTrue(newer.containsMatchIn("s.count ??= 0") && newer.containsMatchIn("a?.b") && newer.containsMatchIn("e.replaceChildren()"))
+        for (kind in kinds) for (lang in languages) {
+            val js = script(Parts.make(kind, "Test", mapOf("lang" to lang))!!)
+            assertNull("$kind $lang", newer.find(js)?.value)
         }
     }
 
@@ -131,5 +143,41 @@ class PartsTest {
             "ادفع الفاتورة", "كم الساعة؟", "اشرب الماء", "أرسل قائمة المهام", "تطبيق للطقس",
             "paga la cuenta", "cuenta un cuento", "abre el cronómetro", "una lista de canciones", "convierte euros a dólares")
         for (request in requests) assertNull(request, Parts.pick(request))
+    }
+
+    @Test fun ordinarySentencesDoNotOfferTheApps() {
+        for (request in listOf(
+            "Write a poem about a game of chess", "Create a reminder about the game at 6 pm", "Create an event: game night at 8", "I want to know which app drains my battery",
+            "I need help with a game", "I need a game plan for Monday", "Write a review of the app", "An app drains my battery", "timer for a bit",
+            "Je veux savoir quelle application vide ma batterie", "Je veux un résumé du jeu", "Une application vide ma batterie",
+            "Quiero saber qué app gasta más batería", "Quiero un resumen del juego", "Una app gasta mucha batería",
+            "أريد معرفة أي تطبيق يستهلك البطارية", "أريد ملخص عن لعبة")) {
+            assertNull(request, Parts.requestedLanguage(request))
+            assertNull(request, Parts.pick(request))
+            assertNull(request, Parts.timer(request, now))
+        }
+    }
+
+    @Test fun requestsForOtherAppsOfferTheList() {
+        for ((lang, examples) in mapOf(
+            "en" to listOf("Make a weather app", "Make me a simple chess game", "Build a small loan calculator", "I want an app that counts calories", "I want to make a game",
+                "Write an app that counts calories", "Can you create a budget tracker", "an app for my recipes"),
+            "fr" to listOf("Crée une appli météo", "Je veux un petit jeu d'échecs", "Je veux créer une application de recettes", "une appli pour mes recettes"),
+            "ar" to listOf("أريد تطبيقًا للطقس", "اصنع لي لعبة شطرنج", "أريد إنشاء تطبيق للوصفات", "تطبيق للوصفات"),
+            "es" to listOf("Hazme una app del tiempo", "Quiero un pequeño juego de ajedrez", "Quiero crear una aplicación de recetas", "una app para mis recetas")))
+            for (request in examples) assertEquals(request, lang, Parts.requestedLanguage(request))
+    }
+
+    @Test fun aTimerWithALengthIsARealOneUnlessAnAppIsWanted() {
+        for ((request, minutes) in mapOf(
+            "I need a 10 minute timer" to 10.0, "I need a ten minute timer" to 10.0, "Make me a 90 second countdown" to 1.5, "Can you make a timer for 5 minutes?" to 5.0,
+            "Je veux un minuteur de 10 minutes" to 10.0, "Je voudrais un minuteur d’une heure" to 60.0,
+            "أريد مؤقتا لمدة ١٠ دقائق" to 10.0, "Quiero un temporizador de 10 minutos" to 10.0)) {
+            val call = Parts.timer(request, now)
+            assertEquals(request, "set_timer", call?.tool)
+            assertEquals(request, minutes, call!!.fields["minutes"])
+        }
+        for (request in listOf("Make me a 10 minute timer app", "Fais-moi une appli minuteur de 3 minutes", "أنشئ لي تطبيقا مؤقت لمدة ٥ دقائق",
+            "Crea una aplicación para temporizador de 30 segundos", "I need a timer", "I need a stopwatch", "I need a 0 minute timer")) assertNull(request, Parts.timer(request, now))
     }
 }
