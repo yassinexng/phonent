@@ -28,14 +28,19 @@ class Tools(private val c: Context) {
     /** A tool as the model reads it. Free of the model library, so it can be tested on a computer. */
     interface Described { fun json(): JSONObject }
 
-    private class Spec(val name: String, val about: String, val params: Map<String, String>, val optional: Set<String> = emptySet(),
+    private class Spec(val name: String, val brief: String, cues: String,
+                       val about: String, val params: Map<String, String>, val optional: Set<String> = emptySet(),
                        val choices: Map<String, List<String>> = emptyMap()) : Described {
-        override fun json() = JSONObject().put("name", name).put("description", about).put(
+        val words by lazy { LiteWords.tokens(cues) }
+        fun check(args: JSONObject) = Checks.args(name, params, optional, choices, args)
+        override fun json() = schema(false)
+        fun schema(lite: Boolean) = JSONObject().put("name", name).put("description", if (lite) brief else about).put(
             "parameters", JSONObject().put("type", "object")
                 .put("properties", JSONObject().apply {
                     params.forEach { (k, v) ->
                         val (type, text) = v.split("|", limit = 2)
-                        put(k, JSONObject().put("type", type).put("description", text))
+                        val description = if (lite) text.substringAfter('|') else text.substringBefore('|')
+                        put(k, JSONObject().put("type", type).put("description", description))
                     }
                 })
                 .put("required", JSONArray(params.keys - optional))
@@ -43,43 +48,73 @@ class Tools(private val c: Context) {
     }
 
     private val specs = listOf(
-        Spec("open_app", "Open an app installed on the phone.", mapOf("name" to "string|App name")),
-        Spec("set_alarm", "Set an alarm at a clock time.", mapOf("time" to "string|24-hour time as HH:MM, for example 06:45", "label" to "string|Label"), setOf("label")),
-        Spec("set_timer", "Start a countdown timer.", mapOf("minutes" to "number|Length in minutes, for example 5 or 0.5", "label" to "string|Label"), setOf("label")),
-        Spec("flashlight", "Turn the flashlight on or off.", mapOf("on" to "boolean|true for on")),
-        Spec("set_volume", "Set the media volume.", mapOf("percent" to "integer|0-100")),
-        Spec("media", "Control the music or video that is playing.", mapOf("action" to "string|play_pause, next or previous"),
+        Spec("open_app", "Launch installed app", "open launch start app ouvre lance demarre appli application abre abreme inicia aplicacion افتح افتحلي تطبيق",
+            "Open an app installed on the phone.", mapOf("name" to "string|App name")),
+        Spec("set_alarm", "Set clock alarm", "alarm alrm wake reveil reveille alarme alarma despiertame منبه منبها ايقظني صحيني نبهني",
+            "Set an alarm at a clock time.", mapOf("time" to "string|24-hour time as HH:MM, for example 06:45|HH:MM (24h)", "label" to "string|Label"), setOf("label")),
+        Spec("set_timer", "Start countdown", "timer countdown minuteur minuterie temporizador مؤقت مؤقتا تايمر",
+            "Start a countdown timer.", mapOf("minutes" to "number|Length in minutes, for example 5 or 0.5|Duration in minutes", "label" to "string|Label"), setOf("label")),
+        Spec("flashlight", "Switch flashlight", "flashlight torch flash lampe torche linterna مصباح كشاف فلاش",
+            "Turn the flashlight on or off.", mapOf("on" to "boolean|true for on")),
+        Spec("set_volume", "Set media volume", "volume mute unmute son volumen silencia sonido صوت اكتم",
+            "Set the media volume.", mapOf("percent" to "integer|0-100")),
+        Spec("media", "Control playback", "play pause resume skip music song playback track musique lecture reprends chanson morceau piste pausa reanuda musica cancion pista تشغيل موسيقى اغنية مقطع استأنف",
+            "Control the music or video that is playing.", mapOf("action" to "string|play_pause, next or previous"),
             choices = mapOf("action" to listOf("play_pause", "next", "previous"))),
-        Spec("add_event", "Prepare a calendar event.", mapOf("title" to "string|Title", "start" to "string|Start as YYYY-MM-DDTHH:MM", "minutes" to "integer|Length in minutes"), setOf("minutes")),
-        Spec("write_message", "Draft an SMS or a text to share. Only when asked to write or text someone a message; never for tasks or WhatsApp.", mapOf("text" to "string|Message text", "phone" to "string|Phone number or contact name, if given"), setOf("phone")),
-        Spec("send_whatsapp", "Send a WhatsApp message to a contact. The user confirms it on screen.", mapOf("person" to "string|Contact name exactly as the user said it", "text" to "string|The message exactly as the user worded it, unchanged", "time" to "string|Only if it should be sent later: YYYY-MM-DDTHH:MM"), setOf("time")),
-        Spec("write_email", "Draft an email. The user sends it from their mail app.", mapOf("to" to "string|Email address or contact name, if given", "subject" to "string|Subject", "body" to "string|The complete email text"), setOf("to")),
-        Spec("dial", "Call a phone number or a contact.", mapOf("phone" to "string|Phone number or contact name")),
-        Spec("web_search", "Look up live information online: weather, news, prices, results, or facts you are not sure of. Never for sums or things you know well.",
-            mapOf("query" to "string|Short search words, in English if possible", "kind" to "string|weather, news or facts", "place" to "string|City, for weather"), setOf("place"),
+        Spec("add_event", "Add calendar event", "calendar event appointment meeting agenda calendrier evenement reunion rendez calendario evento cita reunion تقويم موعد اجتماع حدث",
+            "Prepare a calendar event.", mapOf("title" to "string|Title", "start" to "string|Start as YYYY-MM-DDTHH:MM|YYYY-MM-DDTHH:MM", "minutes" to "integer|Length in minutes"), setOf("minutes")),
+        Spec("write_message", "Draft SMS", "sms text message texto mensaje رسالة نصية",
+            "Draft an SMS or a text to share. Only when asked to write or text someone a message; never for tasks or WhatsApp.", mapOf("text" to "string|Message text", "phone" to "string|Phone number or contact name, if given|Number or contact"), setOf("phone")),
+        Spec("send_whatsapp", "Send WhatsApp message", "whatsapp whats واتساب واتس بالواتساب",
+            "Send a WhatsApp message to a contact. The user confirms it on screen.", mapOf("person" to "string|Contact name exactly as the user said it|Exact contact name", "text" to "string|The message exactly as the user worded it, unchanged|Exact message", "time" to "string|Only if it should be sent later: YYYY-MM-DDTHH:MM|Later: YYYY-MM-DDTHH:MM"), setOf("time")),
+        Spec("write_email", "Draft email", "email mail courriel correo بريد ايميل",
+            "Draft an email. The user sends it from their mail app.", mapOf("to" to "string|Email address or contact name, if given|Address or contact", "subject" to "string|Subject", "body" to "string|The complete email text|Full message"), setOf("to")),
+        Spec("dial", "Dial contact", "dial call ring appelle appeler compose llama llamar marca اتصل كلم اتصال",
+            "Call a phone number or a contact.", mapOf("phone" to "string|Phone number or contact name|Number or contact")),
+        Spec("web_search", "Search current facts", "search web online weather forecast news prices results score meteo actualites infos prix cherche recherche tiempo clima noticias precios resultados busca internet طقس اخبار اسعار سعر نتائج ابحث انترنت",
+            "Look up live information online: weather, news, prices, results, or facts you are not sure of. Never for sums or things you know well.",
+            mapOf("query" to "string|Short search words, in English if possible|Search words", "kind" to "string|weather, news or facts", "place" to "string|City, for weather"), setOf("place"),
             mapOf("kind" to listOf("weather", "news", "facts"))),
-        Spec("find_place", "Show a place on the map.", mapOf("place" to "string|Place or address")),
-        Spec("open_settings", "Open a settings page.", mapOf("page" to "string|wifi, bluetooth, display, sound, battery, storage, apps or main"),
+        Spec("find_place", "Show on map", "map maps directions navigate nearby carte plans itineraire adresse mapa mapas ruta direccion خريطة خرائط عنوان طريق",
+            "Show a place on the map.", mapOf("place" to "string|Place or address")),
+        Spec("open_settings", "Open phone settings", "settings wifi bluetooth brightness parametres reglages luminosite ajustes configuracion brillo اعدادات سطوع بلوتوث واي",
+            "Open a settings page.", mapOf("page" to "string|wifi, bluetooth, display, sound, battery, storage, apps or main|wifi/bluetooth/display/sound/battery/storage/apps/main"),
             choices = mapOf("page" to listOf("wifi", "bluetooth", "display", "sound", "battery", "storage", "apps", "main"))),
-        Spec("phone_status", "Read battery, free storage and free memory.", emptyMap()),
-        Spec("add_task", "Add one task, reminder or note to the person's task pad. For several tasks, call it once for each.", mapOf("text" to "string|The task", "list" to "string|Today, Projects or Révisions"), setOf("list")),
-        Spec("set_reminder", "Send the user a notification at a time.", mapOf("text" to "string|What to do, without 'remind me'", "time" to "string|YYYY-MM-DDTHH:MM, for a clock time or date", "in_minutes" to "number|Instead of time, when they said in some minutes or hours"), setOf("time", "in_minutes")),
-        Spec("cancel_reminder", "Delete a reminder.", mapOf("text" to "string|The reminder")),
-        Spec("remember", "Keep a lasting fact about the user, when they say remember.", mapOf("fact" to "string|One short sentence without a subject like 'the user', for example: Sister is called Lina")),
-        Spec("forget", "Delete something remembered.", mapOf("fact" to "string|What to forget")),
-        Spec("read_tasks", "Read the task pad.", emptyMap()),
-        Spec("finish_task", "Tick off a task.", mapOf("text" to "string|The task")),
-        Spec("clear_done_tasks", "Remove the ticked tasks from the pad.", emptyMap()),
-        Spec("look_at_latest", "See or hear the newest photo, video or sound file on the phone, to answer a question about it.", mapOf("kind" to "string|image, video or audio"),
+        Spec("phone_status", "Battery, storage, memory", "battery storage memory ram status batterie stockage memoire etat bateria almacenamiento memoria estado بطارية تخزين ذاكرة حالة",
+            "Read battery, free storage and free memory.", emptyMap()),
+        Spec("add_task", "Add task or note", "task todo list note remind tache liste rappelle nota tarea pendiente lista recuerdame مهمة ملاحظة قائمة قائمتي لقائمتي للمهام ذكرني",
+            "Add one task, reminder or note to the person's task pad. For several tasks, call it once for each.", mapOf("text" to "string|The task", "list" to "string|Today, Projects or Révisions"), setOf("list")),
+        Spec("set_reminder", "Remind at time", "remind reminder notify rappelle rappel recordatorio recuerdame avisame ذكرني فكرني تذكير تذكيرا",
+            "Send the user a notification at a time.", mapOf("text" to "string|What to do, without 'remind me'|What to do", "time" to "string|YYYY-MM-DDTHH:MM, for a clock time or date|YYYY-MM-DDTHH:MM", "in_minutes" to "number|Instead of time, when they said in some minutes or hours|Delay instead of time"), setOf("time", "in_minutes")),
+        Spec("cancel_reminder", "Delete reminder", "cancel reminder annule rappel cancela recordatorio الغ تذكير",
+            "Delete a reminder.", mapOf("text" to "string|The reminder")),
+        Spec("remember", "Remember personal fact", "remember memorize retiens memorise souviens recuerda memoriza تذكر احفظ افتكر",
+            "Keep a lasting fact about the user, when they say remember.", mapOf("fact" to "string|One short sentence without a subject like 'the user', for example: Sister is called Lina|Short personal fact")),
+        Spec("forget", "Forget saved fact", "forget oublie olvida انس انسى",
+            "Delete something remembered.", mapOf("fact" to "string|What to forget")),
+        Spec("read_tasks", "List tasks", "tasks list taches liste tareas lista مهام مهامي قائمة",
+            "Read the task pad.", emptyMap()),
+        Spec("finish_task", "Mark task done", "done finish complete tick termine coche fait termina completa hecha marca انهي اكمل تمت",
+            "Tick off a task.", mapOf("text" to "string|The task")),
+        Spec("clear_done_tasks", "Delete completed tasks", "completed finished done clear terminees faites supprime completadas hechas borra مكتملة منتهية احذف",
+            "Remove the ticked tasks from the pad.", emptyMap()),
+        Spec("look_at_latest", "Inspect latest media", "photo video image picture audio recording enregistrement foto imagen grabacion صورة فيديو تسجيل",
+            "See or hear the newest photo, video or sound file on the phone, to answer a question about it.", mapOf("kind" to "string|image, video or audio"),
             choices = mapOf("kind" to listOf("image", "video", "audio"))),
-        Spec("set_wallpaper", "Change the phone's wallpaper.", mapOf("wallpaper" to "string|dark, light, next, or one of ${Vibe.all.joinToString { it.name }}", "screen" to "string|home, lock or both"), setOf("screen"),
+        Spec("set_wallpaper", "Change wallpaper", "wallpaper background fond fondo خلفية",
+            "Change the phone's wallpaper.", mapOf("wallpaper" to "string|dark, light, next, or one of ${Vibe.all.joinToString { it.name }}|dark, light or next", "screen" to "string|home, lock or both"), setOf("screen"),
             mapOf("screen" to listOf("home", "lock", "both"))),
-        Spec("create_document", "Make a PDF, Word document, slides or a poster image as a file. Never ask for more details first; fill them in sensibly.", mapOf("kind" to "string|pdf, docx, pptx or image", "title" to "string|Title", "content" to "string|A brief of at most 20 words: topic, audience, special wishes. Never the text itself"),
+        Spec("create_document", "Create document or slides", "pdf docx pptx document slides poster presentation affiche diaporama documento diapositivas cartel presentacion مستند وثيقة شرائح ملصق",
+            "Make a PDF, Word document, slides or a poster image as a file. Never ask for more details first; fill them in sensibly.", mapOf("kind" to "string|pdf, docx, pptx or image|pdf/docx/pptx/image", "title" to "string|Title", "content" to "string|A brief of at most 20 words: topic, audience, special wishes. Never the text itself|Brief, max 20 words"),
             choices = mapOf("kind" to listOf("pdf", "docx", "pptx", "image"))),
-        Spec("run_code", "Run JavaScript to compute something long or exact, or when the user asks to run code. No internet or files.", mapOf("code" to "string|JavaScript that prints its result with console.log")),
-        Spec("create_app", "Build a new small app, game or tool that the person asked for.", mapOf("name" to "string|Short app name", "description" to "string|Everything the app must do, in detail")),
-        Spec("change_app", "Change an app that you built before.", mapOf("name" to "string|App name", "change" to "string|What to change")),
-        Spec("open_my_app", "Open an app that you built before.", mapOf("name" to "string|App name")),
+        Spec("run_code", "Run JavaScript", "javascript code script codigo كود شيفرة",
+            "Run JavaScript to compute something long or exact, or when the user asks to run code. No internet or files.", mapOf("code" to "string|JavaScript that prints its result with console.log|JavaScript with console.log")),
+        Spec("create_app", "Build mini app", "app game tracker build appli application jeu aplicacion juego تطبيق تطبيقا لعبة",
+            "Build a new small app, game or tool that the person asked for.", mapOf("name" to "string|Short app name", "description" to "string|Everything the app must do, in detail|App requirements")),
+        Spec("change_app", "Edit mini app", "app modify edit appli application modifie aplicacion modifica تطبيق عدل",
+            "Change an app that you built before.", mapOf("name" to "string|App name", "change" to "string|What to change")),
+        Spec("open_my_app", "Open mini app", "app mini game appli application jeu aplicacion juego تطبيق تطبيقي لعبة",
+            "Open an app that you built before.", mapOf("name" to "string|App name")),
     )
 
     private class Lent(val t: Mcp.Tool) : Described {
@@ -88,7 +123,24 @@ class Tools(private val c: Context) {
     /** The tools that are switched on, with at most `lent` from MCP servers. */
     fun specs(lent: Int): List<Described> = specs.filter { enabled(it.name) } + runCatching { Mcp.tools(c) }.getOrDefault(emptyList()).take(lent).map(::Lent)
     private fun enabled(name: String) = Access.mode(c, name) != Access.Mode.OFF
-    fun json() = JSONArray(specs(40).map { JSONObject().put("type", "function").put("function", it.json()) })
+    fun json(offered: List<Described>? = null) = JSONArray((offered ?: specs(40)).map { JSONObject().put("type", "function").put("function", it.json()) })
+
+    /** Keep the same offer for every round, even if settings change during the request. */
+    internal fun shortlist(text: String): Map<String, Described> {
+        val words = LiteWords.tokens(text)
+        val ranked = specs.mapNotNull { spec ->
+            val hits = spec.words.count { it in words }
+            if (hits > 0 && enabled(spec.name)) spec to hits else null
+        }.sortedByDescending { it.second }.map { it.first }
+        if (ranked.isEmpty()) return emptyMap()
+        val web = specs.single { it.name == "web_search" }
+        val selected = ranked.filter { it != web }.take(6) + listOfNotNull(web.takeIf { enabled(it.name) })
+        return selected.associate { spec -> spec.name to object : Described {
+            override fun json() = spec.schema(true)
+        } }
+    }
+
+    internal fun checked(call: Ask) = specs.single { it.name == call.name }.check(call.args)
 
     /** A clock time that passed today means tomorrow. An earlier date is a question, never a guess. */
     fun at(time: String, now: LocalDateTime = LocalDateTime.now()): Long {
@@ -105,7 +157,7 @@ class Tools(private val c: Context) {
             val clean = if (lent != null) Checks.mcp(lent.schema, args) else {
                 val spec = specs.firstOrNull { it.name == name } ?: error("there is no tool called $name")
                 require(enabled(name)) { "$name is switched off" }
-                Checks.args(name, spec.params, spec.optional, spec.choices, args)
+                spec.check(args)
             }
             // Ask about past dates before even requesting contacts or opening a draft.
             if ((name == "send_whatsapp" || name == "set_reminder") && clean.has("time")) at(clean.getString("time"))
@@ -218,7 +270,7 @@ class Tools(private val c: Context) {
         }
 
     /** What to tell the model after a bad call, so it can correct itself. */
-    fun hint(name: String) = specs.firstOrNull { it.name == name }?.let { " Call $name again with: " + it.params.entries.joinToString { p -> "${p.key} (${p.value.substringAfter('|')})" } } ?: ""
+    fun hint(name: String) = specs.firstOrNull { it.name == name }?.let { " Call $name again with: " + it.params.entries.joinToString { p -> "${p.key} (${p.value.substringAfter('|').substringBefore('|')})" } } ?: ""
 
     /** A number stays as it is; a name is looked up. */
     private fun number(who: String): String {

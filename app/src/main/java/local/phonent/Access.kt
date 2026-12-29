@@ -86,6 +86,7 @@ object Access {
     // Without broad storage access, older releases can only read media chosen in the picker.
     private fun supported(id: String) = id != "look_at_latest" || android.os.Build.VERSION.SDK_INT >= 33
     fun tools(c: Context) = builtIn.values.filter { supported(it.id) } + connected(c)
+    internal fun question(id: String) = builtIn.getValue(id).question
     /** Where the choices are kept, for the backup. */
     internal val keys get() = builtIn.values.map { it.choice.key }
 
