@@ -4,18 +4,14 @@ Your chats stay here. It asks before it searches the web or sends a message, and
 MCP servers lend Phonent more tools. It asks before running anything that can change something.	Les serveurs MCP donnent plus d’outils à Phonent. Il te demande avant toute action pouvant modifier quelque chose.	تمنح خوادم MCP أدوات إضافية لـ Phonent. يسألك قبل تشغيل أي شيء قد يُحدث تغييرًا.	Los servidores MCP dan más herramientas a Phonent. Te pregunta antes de ejecutar algo que pueda cambiar algo.
 An assistant that lives on your phone, not in the cloud. Tell it what to do and it does it.	Un assistant dans ton téléphone, pas dans le cloud. Dis-lui quoi faire, il s’en charge.	مساعد يعيش على هاتفك، لا في السحابة. أخبره بما تريد وسينفذه.	Un asistente que vive en tu teléfono, no en la nube. Dile qué hacer y lo hará.
 Works with any service that offers an OpenAI-compatible API, also one on your own network.	Fonctionne avec tout service proposant une API compatible OpenAI, même sur ton propre réseau.	يعمل مع أي خدمة توفر API متوافقة مع OpenAI، حتى لو كانت على شبكتك الخاصة.	Funciona con cualquier servicio que ofrezca una API compatible con OpenAI, incluso en tu propia red.
-Speak and watch your words appear. Attach a photo, a video or a sound and ask about it.	Parle et regarde tes mots apparaître. Joins une photo, une vidéo ou un son et pose une question dessus.	تحدّث وشاهد كلماتك تظهر. أرفق صورة أو فيديو أو صوتًا واسأل عنه.	Habla y mira cómo aparecen tus palabras. Adjunta una foto, un vídeo o un audio y pregunta sobre él.
 The four cards are what I remember for you. Tap + to type, or the microphone to talk.	Les quatre cartes montrent ce que je retiens pour toi. Appuie sur + pour écrire, ou sur le micro pour parler.	تعرض البطاقات الأربع ما أتذكره لك. اضغط على + للكتابة، أو على الميكروفون للتحدث.	Las cuatro tarjetas muestran lo que recuerdo por ti. Toca + para escribir o el micrófono para hablar.
 I need the web for this, but the phone is offline. Turn on Wi-Fi and ask me again.	J’ai besoin du web pour ça, mais le téléphone est hors ligne. Active le Wi-Fi et redemande-moi.	أحتاج إلى الويب لهذا، لكن الهاتف غير متصل. شغّل Wi-Fi واسألني مجددًا.	Necesito la web para esto, pero el teléfono no tiene conexión. Activa el Wi-Fi y vuelve a pedírmelo.
-Tell it things worth keeping, or ask for a reminder. They wait on your home page.	Confie-lui des choses à retenir ou demande un rappel. Tu les retrouveras sur ta page d’accueil.	أخبره بما يستحق الحفظ، أو اطلب تذكيرًا. ستجده على صفحتك الرئيسية.	Cuéntale cosas que merezca la pena recordar o pide un recordatorio. Te esperan en tu página de inicio.
-Describe a small app or game, and it writes one that works without internet.	Décris une petite appli ou un jeu, et il en crée une version qui marche sans internet.	صف تطبيقًا صغيرًا أو لعبة، وسينشئ نسخة تعمل دون إنترنت.	Describe una app pequeña o un juego y creará una versión que funcione sin internet.
 I can't find that. Check that Phonent may read photos, videos and music.	Je ne trouve pas ça. Vérifie que Phonent peut accéder aux photos, vidéos et musiques.	لا أجد ذلك. تأكد من السماح لـ Phonent بقراءة الصور والفيديوهات والموسيقى.	No lo encuentro. Comprueba que Phonent pueda acceder a fotos, vídeos y música.
 I couldn't build a working version ({}). Try asking for something simpler.	Je n’ai pas pu créer une version qui fonctionne ({}). Essaie de demander quelque chose de plus simple.	لم أتمكن من إنشاء نسخة تعمل ({}). جرّب طلب شيء أبسط.	No pude crear una versión que funcione ({}). Prueba a pedir algo más sencillo.
 Say “remember that…” in a chat, or add it here. Tap one to change it.	Dis “retiens que…” dans une discussion, ou ajoute un souvenir ici. Appuie dessus pour le modifier.	قل “تذكّر أن…” في محادثة، أو أضف ما تريد تذكّره هنا. اضغط على أي عنصر لتعديله.	Di “recuerda que…” en un chat o añádelo aquí. Toca un recuerdo para cambiarlo.
 That needs the web, which is off. You can turn it on in your profile.	Il faut le web pour ça, mais il est désactivé. Tu peux l’activer dans ton profil.	يتطلب ذلك الويب، وهو معطّل. يمكنك تفعيله في ملفك الشخصي.	Eso necesita la web, que está desactivada. Puedes activarla en tu perfil.
 The model on this phone is free. Costs use the prices you entered.	Le modèle sur ce téléphone est gratuit. Les coûts sont calculés avec les tarifs que tu as saisis.	النموذج على هذا الهاتف مجاني. تُحسب التكاليف بالأسعار التي أدخلتها.	El modelo de este teléfono es gratis. Los costes se calculan con los precios que has introducido.
 Failed: allow contacts for Phonent in the phone's settings	Échec : autorise Phonent à accéder aux contacts dans les paramètres du téléphone	فشل: اسمح لـ Phonent بالوصول إلى جهات الاتصال في إعدادات الهاتف	Error: permite que Phonent acceda a los contactos en los ajustes del teléfono
-You can add more in your profile later, or leave it empty.	Tu pourras en ajouter dans ton profil plus tard, ou laisser ce champ vide.	يمكنك إضافة المزيد في ملفك الشخصي لاحقًا، أو تركه فارغًا.	Puedes añadir más en tu perfil después o dejarlo vacío.
 Failed: several contacts match: {}}. Ask the user which one	Échec : plusieurs contacts correspondent : {}}. Demande à l’utilisateur lequel	فشل: توجد عدة جهات اتصال مطابقة: {}}. اسأل المستخدم أيها يقصد	Error: coinciden varios contactos: {}}. Pregunta al usuario cuál
 I couldn't hear any words. Try again closer to the phone.	Je n’ai entendu aucun mot. Réessaie plus près du téléphone.	لم أسمع أي كلمات. حاول مجددًا وأنت أقرب إلى الهاتف.	No pude oír ninguna palabra. Inténtalo de nuevo más cerca del teléfono.
 This changes only the app. Your wallpaper stays as it is.	Seule l’appli change. Ton fond d’écran reste tel quel.	هذا يغيّر التطبيق فقط. تبقى خلفيتك كما هي.	Esto solo cambia la app. Tu fondo de pantalla sigue igual.
@@ -45,7 +41,6 @@ I can't read any text in that file.	Je n’arrive à lire aucun texte dans ce fi
 Price per million output tokens ($)	Prix par million de jetons de sortie ($)	السعر لكل مليون رمز إخراج ($)	Precio por millón de tokens de salida ($)
 That tool isn't connected any more.	Cet outil n’est plus connecté.	لم تعد تلك الأداة متصلة.	Esa herramienta ya no está conectada.
 The key is encrypted on this phone.	La clé est chiffrée sur ce téléphone.	المفتاح مشفّر على هذا الهاتف.	La clave está cifrada en este teléfono.
-“What does this receipt add up to?”	“Quel est le total de ce ticket de caisse?”	“ما مجموع هذا الإيصال؟”	“¿Cuánto suma este recibo?”
 I'll write it down when you finish	Je le noterai quand tu auras fini	سأدوّنه عندما تنتهي	Lo anotaré cuando termines
 Price per million input tokens ($)	Prix par million de jetons d’entrée ($)	السعر لكل مليون رمز إدخال ($)	Precio por millón de tokens de entrada ($)
 Remind me to stretch in 20 minutes	Rappelle-moi de m’étirer dans 20 minutes	ذكّرني بالتمدد بعد 20 دقيقة	Recuérdame hacer estiramientos en 20 minutos
@@ -55,7 +50,6 @@ Hold a conversation to delete it.	Appuie longuement sur une conversation pour la
 Send this to {} ({}) on WhatsApp?\n\n{}	Envoyer ceci à {} ({}) sur WhatsApp?\n\n{}	هل أرسل هذا إلى {} ({}) عبر WhatsApp؟\n\n{}	¿Enviar esto a {} ({}) por WhatsApp?\n\n{}
 That didn't work. Try another one	Ça n’a pas marché. Essaie autre chose	لم ينجح ذلك. جرّب غيره	No ha funcionado. Prueba con otro
 Failed: there is no tool called {}	Échec : aucun outil ne s’appelle {}	فشل: لا توجد أداة باسم {}	Error: no hay ninguna herramienta llamada {}
-“Remember that my locker is 214”	“Retiens que mon casier est le 214”	“تذكّر أن رقم خزانتي هو 214”	“Recuerda que mi taquilla es la 214”
 A timer can last up to 24 hours	Un minuteur peut durer jusqu’à 24 heures	يمكن ضبط المؤقت لمدة تصل إلى 24 ساعة	Un temporizador puede durar hasta 24 horas
 Failed: no such app. Existing: {}	Échec : aucune appli de ce nom. Applis disponibles : {}	فشل: لا يوجد تطبيق بهذا الاسم. التطبيقات المتاحة: {}	Error: no hay ninguna app con ese nombre. Disponibles: {}
 I haven't built an app called {}.	Je n’ai pas créé d’appli appelée {}.	لم أنشئ تطبيقًا باسم {}.	No he creado ninguna app llamada {}.
@@ -64,7 +58,6 @@ Failed: no open task like that	Échec : aucune tâche en cours ne correspond	ف�
 My sister's birthday is in May	L’anniversaire de ma sœur est en mai	عيد ميلاد أختي في مايو	El cumpleaños de mi hermana es en mayo
 Not sent. Tap Send in WhatsApp	Pas envoyé. Appuie sur Envoyer dans WhatsApp	لم يُرسل. اضغط على إرسال في WhatsApp	No se ha enviado. Toca Enviar en WhatsApp
 Failed: no reminder like that	Échec : aucun rappel ne correspond	فشل: لا يوجد تذكير كهذا	Error: no hay ningún recordatorio así
-“Remind me to call home at 6”	“Rappelle-moi d’appeler à la maison à 6 heures”	“ذكّرني بالاتصال بالمنزل في الساعة 6”	“Recuérdame llamar a casa a las 6”
 The service can't be reached.	Le service est inaccessible.	يتعذر الوصول إلى الخدمة.	No se puede conectar con el servicio.
 Failed: the message is empty	Échec : le message est vide	فشل: الرسالة فارغة	Error: el mensaje está vacío
 For example: shorter answers	Par exemple: des réponses plus courtes	مثلًا: إجابات أقصر	Por ejemplo: respuestas más cortas
@@ -77,13 +70,11 @@ Which language do you speak?	Quelle langue parles-tu?	ما اللغة التي �
 Anything else I should know	Autre chose à savoir	أي شيء آخر عليّ معرفته	Algo más que deba saber
 Make me a water tracker app	Crée-moi une appli pour suivre l’eau que je bois	أنشئ لي تطبيقًا لتتبع شرب الماء	Créame una app para registrar el agua que bebo
 Saved. I'll keep it in mind	Enregistré. Je garde ça en tête	تم الحفظ. سأضعه في الحسبان	Guardado. Lo tendré en cuenta
-“Summarise this voice note”	“Résume ce message vocal”	“لخّص هذه الرسالة الصوتية”	“Resume esta nota de voz”
 This file is no longer here	Ce fichier n’est plus ici	لم يعد هذا الملف هنا	Este archivo ya no está aquí
 This phone doesn't offer it	Ce téléphone ne propose pas cette option	هذا الخيار غير متاح على هذا الهاتف	Este teléfono no ofrece esa opción
 Writing down what you said…	Je note ce que tu as dit…	أدوّن ما قلته…	Anotando lo que has dicho…
 Add an address and a model	Ajoute une adresse et un modèle	أضف عنوانًا ونموذجًا	Añade una dirección y un modelo
 Ask me before every search	Me demander avant chaque recherche	اسألني قبل كل بحث	Preguntarme antes de cada búsqueda
-“Build a tic tac toe game”	“Crée un jeu de morpion”	“أنشئ لعبة إكس أو”	“Crea un juego de tres en raya”
 Choose a sound or document	Choisir un son ou un document	اختيار صوت أو مستند	Elegir un audio o un documento
 Monthly spending limit ($)	Plafond de dépenses mensuel ($)	حد الإنفاق الشهري ($)	Límite de gasto mensual ($)
 No camera app is available	Aucune appli appareil photo disponible	لا يتوفر تطبيق كاميرا	No hay ninguna app de cámara disponible
@@ -92,7 +83,6 @@ You asked me to remind you	Tu m’as demandé de te rappeler	طلبت مني ت�
 Delete this conversation?	Supprimer cette conversation?	حذف هذه المحادثة؟	¿Eliminar esta conversación?
 Failed: {} is not installed	Échec : {} n’est pas installé	فشل: {} غير مثبّت	Error: {} no está instalado
 Give it a name of its own	Donne-lui son propre nom	امنحه اسمًا خاصًا به	Ponle un nombre propio
-“Make me a water tracker”	“Crée-moi un outil pour suivre l’eau que je bois”	“أنشئ لي أداة لتتبع شرب الماء”	“Créame un registro del agua que bebo”
 Tell me something to keep	Dis-moi quelque chose à retenir	أخبرني بشيء لأحفظه	Dime algo que deba recordar
 The search didn't work: {}.	La recherche n’a pas abouti: {}.	لم ينجح البحث: {}.	La búsqueda ha fallado: {}.
 This stays on your phone.	Ça reste sur ton téléphone.	يبقى هذا على هاتفك.	Esto se queda en tu teléfono.
@@ -107,7 +97,6 @@ Okay, I stayed offline.	D’accord, je suis resté hors ligne.	حسنًا، بق
 Show thinking and steps	Afficher la réflexion et les étapes	عرض التفكير والخطوات	Mostrar razonamiento y pasos
 Summarise this document	Résume ce document	لخّص هذا المستند	Resume este documento
 Test and choose a model	Tester et choisir un modèle	اختبار نموذج واختياره	Probar y elegir un modelo
-What should I call you?	Comment dois-je t’appeler?	بماذا أناديك؟	¿Cómo te llamo?
 What should I remember?	Que dois-je retenir?	ماذا تريد أن أتذكر؟	¿Qué debo recordar?
 Always search on Wi-Fi	Toujours rechercher en Wi-Fi	البحث دائمًا عبر Wi-Fi	Buscar siempre con Wi-Fi
 Finished tasks removed	Tâches terminées supprimées	تمت إزالة المهام المكتملة	Tareas terminadas eliminadas
@@ -128,7 +117,6 @@ Make me an app that 	Crée-moi une appli qui 	أنشئ لي تطبيقًا يم�
 Models on this phone	Modèles sur ce téléphone	النماذج على هذا الهاتف	Modelos en este teléfono
 No app can open that	Aucune appli ne peut ouvrir ça	لا يوجد تطبيق يمكنه فتح ذلك	Ninguna app puede abrir eso
 “Set an alarm for 7”	“Mets une alarme à 7 heures”	“اضبط منبهًا على الساعة 7”	“Pon una alarma a las 7”
-Show the guide again	Revoir le guide	عرض الدليل مجددًا	Volver a mostrar la guía
 Writing the app… {} KB	Écriture de l’appli… {} Ko	جارٍ كتابة التطبيق… {} كيلوبايت	Escribiendo la app… {} KB
 Allow notifications	Autoriser les notifications	السماح بالإشعارات	Permitir notificaciones
 Edit and send again	Modifier et renvoyer	تعديل وإعادة الإرسال	Editar y reenviar
@@ -141,7 +129,6 @@ Reminder deleted: {}	Rappel supprimé: {}	تم حذف التذكير: {}	Recorda
 Saved to Downloads	Enregistré dans Téléchargements	تم الحفظ في التنزيلات	Guardado en Descargas
 Thinking and steps	Réflexion et étapes	التفكير والخطوات	Razonamiento y pasos
 Timer started for {}	Minuteur lancé pour {}	تم تشغيل المؤقت لمدة {}	Temporizador iniciado para {}
-Type, talk or show	Écris, parle ou montre	اكتب أو تحدّث أو أرني	Escribe, habla o muestra
 You stay in charge	Tu gardes le contrôle	التحكم يبقى بيدك	Tú tienes el control
 Answers come from	Les réponses viennent de	مصدر الإجابات	Las respuestas vienen de
 Connected service	Service connecté	خدمة متصلة	Servicio conectado
@@ -203,7 +190,6 @@ Your reaction	Ta réaction	تفاعلك	Tu reacción
 Add a server	Ajouter un serveur	إضافة خادم	Añadir un servidor
 Add a widget	Ajouter un widget	إضافة أداة	Añadir un widget
 Answer again	Répondre à nouveau	الإجابة مجددًا	Responder de nuevo
-It remembers	Il retient	يتذكر	Recuerda
 Meet Phonent	Découvre Phonent	تعرّف على Phonent	Conoce Phonent
 Reply length	Longueur des réponses	طول الرد	Longitud de las respuestas
 Save and use	Enregistrer et utiliser	حفظ واستخدام	Guardar y usar
@@ -246,7 +232,6 @@ App theme	Thème de l’appli	مظهر التطبيق	Tema de la app
 Change it	Modifier ça	غيّره	Cámbialo
 Forget it	Oublie ça	انسَ ذلك	Olvídalo
 {} is ready	{} est prêt	{} جاهز	{} está listo
-It builds	Il crée	ينشئ التطبيقات	Crea
 Listening	À l’écoute	أستمع	Escuchando
 Next page	Page suivante	الصفحة التالية	Página siguiente
 Reminders	Rappels	التذكيرات	Recordatorios
