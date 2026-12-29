@@ -153,14 +153,19 @@ def phone_tls(folder):
                 'No se pudo crear el certificado para compartir. Revisa los permisos de la carpeta de configuración.')
 
     try:
+        if folder.is_symlink():
+            raise ValueError
+        folder.chmod(0o700)
         for path in (cert, key, checksum):
+            if path.is_symlink() or not path.is_file():
+                raise ValueError
             path.chmod(0o600)
         pem = cert.read_bytes()
         # OpenSSL can load a damaged signature if the public key still matches.
         if hashlib.sha256(pem + key.read_bytes()).digest() != checksum.read_bytes():
             raise ValueError
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        context.minimum_version = ssl.TLSVersion.TLSv1_3
         context.load_cert_chain(cert, key, password=b'')
         der = ssl.PEM_cert_to_DER_cert(pem.decode('ascii'))
     except (OSError, ValueError):
@@ -179,6 +184,8 @@ class App:
         self.slots = threading.BoundedSemaphore(4)
         self.token = secrets.token_urlsafe(24)
         self.gate = self.seen = self.server = self.model = self.custom = None
+        self.recent = {}
+        self.expires = None
         self.servers = []
         self.refresh = 0
         self.addresses = addresses()
@@ -187,6 +194,8 @@ class App:
         if (config / 'tls').exists():
             desktop.private_folder(config / 'tls', ('cert.pem', 'key.pem', 'sha256'))
         self.path = config / 'key'
+        if self.path.is_symlink():
+            raise ValueError('Invalid saved key. Move the key file and restart.')
         if self.path.exists():
             self.path.chmod(0o600)
             self.key = self.path.read_text(encoding='utf-8').strip()
@@ -201,13 +210,23 @@ class App:
             f.write(key.encode())
         os.replace(f.name, self.path)
         self.key, self.seen = key, None
+        self.recent.clear()
+
+    def expire(self, gate):
+        with self.lock:
+            if gate is self.gate:
+                self.stop()
 
     def stop(self):
         with self.lock:
             if self.gate:
+                self.timer.cancel()
+                self.expires = None
                 self.gate.shutdown()
                 self.gate.server_close()
                 self.gate = None
+                self.recent.clear()
+                self.seen = None
 
     def link(self):
         if self.gate:
@@ -250,19 +269,58 @@ class App:
                 elif body.get('on') is not True:
                     raise ValueError('Choose whether to share.')
                 elif not self.gate:
+                    minutes = body.get('minutes', 60)
+                    if type(minutes) is not int or not 1 <= minutes <= 1440:
+                        raise SharingError('Choose 1 to 1440 minutes.', 'Choisissez entre 1 et 1440 minutes.',
+                                           'اختر من دقيقة إلى ١٤٤٠ دقيقة.', 'Elige entre 1 y 1440 minutos.')
                     if not self.model or not private(self.host):
                         raise ValueError('Choose a model and a private address first.')
                     try:
                         self.gate = serve(self, self.host, self.port, Gate)
                     except (OSError, OverflowError):
                         raise ValueError('Cannot share. Check the address and port.')
+                    self.expires = int(time.time()) + minutes * 60
+                    self.timer = threading.Timer(minutes * 60, self.expire, (self.gate,))
+                    self.timer.daemon = True
+                    self.timer.start()
             return dict(servers=self.servers, server=self.server, model=self.model,
                         sharing=bool(self.gate), address=self.address(), addresses=self.addresses,
+                        expires=self.expires, recent=list(reversed(self.recent.values())),
                         key=self.key, link=self.link(), seen=self.seen, error=None)
 
 
 class Handler(BaseHTTPRequestHandler):
     timeout = 15
+    read_limit = 30
+
+    def handle(self):
+        # Idle timeouts alone don't bound a request arriving a byte at a time.
+        def interrupt():
+            with suppress(OSError):
+                self.connection.shutdown(socket.SHUT_RDWR)
+        self.deadline = threading.Timer(self.read_limit, interrupt)
+        self.deadline.start()
+        try:
+            with suppress(ConnectionError, ssl.SSLError):
+                super().handle()
+        finally:
+            self.deadline.cancel()
+
+    def send_error(self, code, *args):
+        self.fail(404 if code == 501 else code, 'Request not supported.')
+
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Frame-Options', 'DENY')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
+        policy = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        if hasattr(self, 'nonce'):
+            policy += (f"; script-src 'nonce-{self.nonce}'; style-src 'unsafe-inline'; "
+                       "connect-src 'self'; img-src 'self' blob: data:")
+        self.send_header('Content-Security-Policy', policy)
+        super().end_headers()
 
     def log_message(self, *args):
         pass
@@ -272,8 +330,6 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header('Content-Type', mime)
         self.send_header('Content-Length', str(len(raw)))
-        self.send_header('Cache-Control', 'no-store')
-        self.send_header('X-Frame-Options', 'DENY')
         self.end_headers()
         self.wfile.write(raw)
 
@@ -282,11 +338,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def body(self):
         try:
-            size = int(self.headers.get('Content-Length', '0'))
+            lengths = self.headers.get_all('Content-Length', [])
+            if len(lengths) != 1 or not re.fullmatch('[0-9]+', lengths[0]) or 'Transfer-Encoding' in self.headers:
+                raise ValueError
+            size = int(lengths[0])
             if size > LIMIT:
                 return self.fail(413, 'Send a shorter message.')
-            if size > 0 and 'Transfer-Encoding' not in self.headers:
-                data = json.loads(self.rfile.read(size))
+            if size > 0:
+                raw = self.rfile.read(size)
+                if len(raw) != size:
+                    raise ValueError
+                self.deadline.cancel()
+                data = json.loads(raw)
                 if isinstance(data, dict):
                     return data
         except (ValueError, RecursionError):
@@ -294,7 +357,8 @@ class Handler(BaseHTTPRequestHandler):
         self.fail(400, 'Send a JSON object.')
 
     def authorized(self, name, expected):
-        return secrets.compare_digest(self.headers.get(name, '').encode(), expected.encode())
+        values = self.headers.get_all(name, [])
+        return len(values) == 1 and secrets.compare_digest(values[0].encode(), expected.encode())
 
     def revoked(self):
         return isinstance(self, Gate) and (self.server is not self.app.gate or
@@ -319,7 +383,6 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_response(200)
                 mime = 'text/event-stream' if body.get('stream') else 'application/json'
                 self.send_header('Content-Type', mime)
-                self.send_header('Cache-Control', 'no-store')
                 self.end_headers()
 
         def failure(message):
@@ -410,26 +473,38 @@ class Gate(Handler):
     # Limit read-ahead so a full-size TLS record leaves bytes visible to pending().
     rbufsize = 8192
 
-    def handle(self):
-        # A client rejecting our certificate can disconnect before the first line.
-        with suppress(ConnectionError, ssl.SSLError):
-            super().handle()
-
-    def send_error(self, code, *args):
-        self.fail(404 if code == 501 else code, 'Request not supported.')
-
     def route(self):
         app = self.app
+        hosts = self.headers.get_all('Host', [])
+        host, port = self.server.server_address
+        if ('Origin' in self.headers or 'Sec-Fetch-Site' in self.headers or
+                hosts != [f'{host}:{port}'] and (hosts or self.request_version != 'HTTP/1.0')):
+            return self.fail(403, 'Request not supported.')
         if (self.command, self.path) not in [('GET', '/v1/models'), ('POST', '/v1/chat/completions')]:
             return self.fail(404, 'Not found.')
         with app.lock:
+            peer = self.client_address[0]
+            now = time.monotonic()
+            failures = self.server.failures
+            tries = [t for t in failures.get(peer, []) if t > now - 60]
+            if len(tries) >= 5:
+                return self.fail(429, 'Busy. Try again shortly.')
             if self.revoked():
+                if len(failures) >= 256 and peer not in failures:
+                    failures.pop(next(iter(failures)))
+                failures[peer] = tries + [now]
                 return self.fail(401, 'Check the pairing key.')
             if not app.slots.acquire(False):
                 return self.fail(429, 'Busy. Try again shortly.')
             base, model = app.server, app.model
             count = app.seen['requests'] if app.seen else 0
             app.seen = dict(time=int(time.time()), requests=count + 1)
+            # A temporary number per network peer, not a device fingerprint.
+            last = app.recent.pop(peer, None)
+            if len(app.recent) >= 16:
+                app.recent.pop(next(iter(app.recent)))
+            app.recent[peer] = dict(phone=last['phone'] if last else count + 1,
+                                    requests=last['requests'] + 1 if last else 1, time=app.seen['time'])
         try:
             if self.command == 'GET':
                 return self.reply(200, dict(object='list', data=[dict(id=model, object='model')]))
@@ -453,6 +528,8 @@ class Window(Handler):
             except FileNotFoundError:
                 page = ('<p>Phonent: restore ui.html. For home networks only. The phone connection is '
                         'encrypted. Anyone with the code can use the model, not your files.</p><!-- __TOKEN__ -->')
+            self.nonce = secrets.token_urlsafe(24)
+            page = page.replace('<script>', f'<script nonce="{self.nonce}">')
             return self.reply(200, page.replace('__TOKEN__', app.token), 'text/html; charset=utf-8')
         if not self.authorized('X-Phonent', app.token):
             return self.fail(403, 'Reload the local window.')
@@ -483,12 +560,42 @@ class Window(Handler):
         self.fail(404, 'Not found.')
 
 
-class PhoneServer(ThreadingHTTPServer):
+class LimitedServer(ThreadingHTTPServer):
+    def __init__(self, address, handler):
+        self.peers = {}
+        self.guard = threading.Lock()
+        super().__init__(address, handler)
+
+    def process_request(self, request, client_address):
+        # Reserve before starting a worker, including for the TLS handshake.
+        peer = client_address[0]
+        with self.guard:
+            if self.peers.get(peer, 0) >= 8 or sum(self.peers.values()) >= 24:
+                return self.shutdown_request(request)
+            self.peers[peer] = self.peers.get(peer, 0) + 1
+        super().process_request(request, client_address)
+
+    def process_request_thread(self, request, client_address):
+        try:
+            self.worker(request, client_address)
+        finally:
+            peer = client_address[0]
+            with self.guard:
+                self.peers[peer] -= 1
+                if not self.peers[peer]:
+                    del self.peers[peer]
+
+    def worker(self, request, client_address):
+        super().process_request_thread(request, client_address)
+
+
+class PhoneServer(LimitedServer):
     def __init__(self, app, address):
+        self.failures = {}
         self.context, self.cert = phone_tls(app.path.parent / 'tls')
         super().__init__(address, Gate)
 
-    def process_request_thread(self, request, client_address):
+    def worker(self, request, client_address):
         # A silent peer must not stall accept() or take a model slot.
         try:
             request.settimeout(Gate.timeout)
@@ -496,7 +603,7 @@ class PhoneServer(ThreadingHTTPServer):
         except OSError:
             request.close()
             return
-        super().process_request_thread(request, client_address)
+        super().worker(request, client_address)
 
     def shutdown_request(self, request):
         # End close-delimited streams with close_notify without waiting for a reply.
@@ -509,7 +616,7 @@ class PhoneServer(ThreadingHTTPServer):
 
 def serve(app, host, port, handler=Window):
     address = (host, port)
-    server = PhoneServer(app, address) if handler is Gate else ThreadingHTTPServer(address, handler)
+    server = PhoneServer(app, address) if handler is Gate else LimitedServer(address, handler)
     server.app = app
     threading.Thread(target=server.serve_forever, args=(.05,), daemon=True).start()
     return server

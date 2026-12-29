@@ -16,7 +16,10 @@ import java.io.FileNotFoundException
 /** Files made in chats: attachments, camera pictures and documents. Another app sees one only after the person opens or shares it. */
 class Shared : ContentProvider() {
     /** Android creates this before any other part of the app, so an unfinished restore is put right first. */
-    override fun onCreate() = true.also { runCatching { Backup.recover(context!!) }.onFailure { android.util.Log.w("Phonent", "restore not recovered", it) } }
+    override fun onCreate() = true.also {
+        runCatching { Backup.recover(context!!) }.onFailure { android.util.Log.w("Phonent", "restore not recovered") }
+        clean(context!!)
+    }
     private fun find(uri: Uri) = file(context!!, uri.lastPathSegment ?: throw FileNotFoundException())
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor = ParcelFileDescriptor.open(find(uri), ParcelFileDescriptor.parseMode(mode))
     override fun getType(uri: Uri) = Documents.mime(uri.lastPathSegment.orEmpty())
@@ -27,8 +30,30 @@ class Shared : ContentProvider() {
 
     companion object {
         private fun dir(c: Context) = File(c.filesDir, "shared").apply { mkdirs() }
+        private fun temp(c: Context) = File(c.cacheDir, "sharing").apply { mkdirs() }
+        fun temporary(c: Context, name: String) = File.createTempFile("temp-", "_$name", temp(c))
+        fun clean(c: Context) {
+            val cutoff = System.currentTimeMillis() - 86_400_000L
+            temp(c).listFiles()?.filter { it.isFile && it.lastModified() < cutoff }?.forEach { it.delete() }
+        }
+
+        // Never lend Phonent's own contacts/media permissions to an app sending an intent.
+        fun granted(c: Context, uri: Uri, write: Boolean = false): Boolean {
+            val authority = uri.authority ?: return false
+            if (uri.scheme != "content" || authority.substringAfterLast('@') == c.packageName + ".files") return false
+            val flag = if (write) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else Intent.FLAG_GRANT_READ_URI_PERMISSION
+            return c.checkUriPermission(uri, android.os.Process.myPid(), android.os.Process.myUid(), flag) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+
         /** Only a plain name inside the folder is accepted. */
-        fun file(c: Context, name: String) = File(dir(c), File(name).name)
+        fun file(c: Context, name: String): File {
+            if (name.isBlank() || name == "." || name == ".." || name != File(name).name) throw FileNotFoundException()
+            return File(if (name.startsWith("temp-")) temp(c) else dir(c), name)
+        }
+        fun discard(c: Context, uri: Uri?) {
+            if (uri?.authority == c.packageName + ".files" && uri.lastPathSegment?.startsWith("temp-") == true)
+                file(c, uri.lastPathSegment!!).delete()
+        }
         fun uri(c: Context, name: String): Uri = Uri.Builder().scheme("content").authority(c.packageName + ".files").appendPath(name).build()
         /** Saved names start with a number that keeps them apart. */
         fun fresh(c: Context, name: String) = file(c, System.currentTimeMillis().toString(36) + "_" + name.replace(Regex("[^\\p{L}\\p{N}. -]"), "").trim().take(60).ifEmpty { "file" })
@@ -36,10 +61,24 @@ class Shared : ContentProvider() {
 
         /** Keeps a copy with the chat, so it is still there tomorrow. */
         fun keep(c: Context, from: Uri): File? = runCatching {
-            if (from.authority == c.packageName + ".files") return file(c, from.lastPathSegment!!)
+            if (from.authority == c.packageName + ".files" && from.lastPathSegment?.startsWith("temp-") != true) return file(c, from.lastPathSegment!!)
             val name = if (from.scheme == "file") File(from.path!!).name else c.contentResolver.query(from, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)!!.use {
                 it.moveToFirst(); if (it.getLong(1) > 80_000_000) return null; it.getString(0) }
-            fresh(c, name).also { out -> c.contentResolver.openInputStream(from)!!.use { i -> out.outputStream().use(i::copyTo) } }
+            val part = temporary(c, "part")
+            try {
+                c.contentResolver.openInputStream(from)!!.use { input -> part.outputStream().use { output ->
+                    val buffer = ByteArray(32768)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        check(total <= 80_000_000)
+                        output.write(buffer, 0, count)
+                    }
+                } }
+                fresh(c, name).also { check(part.renameTo(it)); discard(c, from) }
+            } finally { part.delete() }
         }.getOrNull()
 
         fun open(c: Context, name: String) = Intent(Intent.ACTION_VIEW).setDataAndType(uri(c, name), Documents.mime(name)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

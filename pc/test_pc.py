@@ -166,6 +166,60 @@ class Program(unittest.TestCase):
         self.assertEqual(self.api('state')['seen']['requests'], 1)
         self.request(self.gate, CHAT, dict(self.auth, **{'Content-Length': str(pc.LIMIT+1)}), {}, 413)
 
+    def test_browser_and_headers(self):
+        self.start()
+        for extra in (dict(Host='bad'), dict(Origin='null'), {'Sec-Fetch-Site': 'cross-site'}):
+            self.request(self.gate, '/v1/models', dict(self.auth, **extra), status=403)
+        page = self.request(self.window, '/', {}, stream=True)
+        nonce = re.search('nonce="([^"]+)"', page.read().decode())[1]
+        self.assertIn("'nonce-" + nonce + "'", page.getheader('Content-Security-Policy'))
+        for result in (page, self.request(self.gate, '/v1/models', self.auth, stream=True)):
+            self.assertEqual(result.getheader('Referrer-Policy'), 'no-referrer')
+            self.assertEqual(result.getheader('Cache-Control'), 'no-store')
+            self.assertEqual(result.getheader('X-Content-Type-Options'), 'nosniff')
+        self.assertEqual(self.gate.context.minimum_version, ssl.TLSVersion.TLSv1_3)
+
+    def test_key_limit_and_recent(self):
+        self.start()
+        for _ in range(5):
+            self.request(self.gate, '/v1/models', {}, status=401)
+        self.request(self.gate, '/v1/models', self.auth, status=429)
+        self.assertEqual(self.api('state')['recent'], [])
+        self.gate.failures[pc.LOCAL] = [pc.time.monotonic() - 61] * 5
+        for _ in range(2):
+            self.request(self.gate, '/v1/models', self.auth)
+        recent = self.api('state')['recent']
+        self.assertEqual([p['requests'] for p in recent], [2])
+        self.assertNotIn(pc.LOCAL, str(recent))
+        self.assertEqual(self.api('key', {})['recent'], [])
+
+    def test_expiry(self):
+        self.choose()
+        for minutes in (True, -1, 0, 1441):
+            self.api('share', dict(on=True, minutes=minutes), 400)
+        state = self.api('share', dict(on=True, minutes=2))
+        timer = self.app.timer
+        self.assertEqual(timer.interval, 120)
+        self.assertGreater(state['expires'], pc.time.time())
+        timer.function(*timer.args)
+        self.assertFalse(self.api('state')['sharing'])
+        self.api('share', dict(on=True))
+        timer.function(*timer.args)
+        self.assertTrue(self.api('state')['sharing'])
+
+    @patch.object(pc.Window, 'read_limit', .1)
+    def test_input_limits(self):
+        with socket.create_connection(self.window.server_address, timeout=1) as sock:
+            sock.sendall(b'GET / HTTP/1.1\r\n')
+            self.assertEqual(sock.recv(1), b'')
+        for length in ('+2', '2,2', '3_0'):
+            self.request(self.window, '/api/share', dict(self.token, **{'Content-Length': length}), {}, 400)
+        self.start()
+        with self.gate.guard:
+            self.gate.peers[pc.LOCAL] = 8
+        with socket.create_connection(self.gate.server_address, timeout=1) as sock:
+            self.assertEqual(sock.recv(1), b'')
+
     def test_wrong_pin_sends_nothing(self):
         self.start()
         finished = threading.Event()
