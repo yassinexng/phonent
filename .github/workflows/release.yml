@@ -1,0 +1,68 @@
+name: Check draft release
+
+"on":
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  verify:
+    needs: ci
+    runs-on: ubuntu-latest
+    # GitHub shows drafts only to a token that may write. This job only reads.
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;36.0.0"
+      - name: Download the owner's draft and the last published APK
+        working-directory: ${{ runner.temp }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          releases="repos/$GITHUB_REPOSITORY/releases"
+          gh api --paginate "$releases?per_page=100" | jq -s 'add' > releases.json
+          jq -e --arg tag "$GITHUB_REF_NAME" 'map(select(.draft and .tag_name == $tag)) | .[0]' releases.json > draft.json || {
+            echo 'No readable draft for this tag. Check the draft and repository access.'; exit 1;
+          }
+          jq -e 'map(select(.draft == false and .published_at)) | max_by(.published_at)' releases.json > last.json || {
+            echo 'No previous published release.'; exit 1;
+          }
+          for asset in phonent.apk phonent.apk.sha256; do
+            id=$(jq -er --arg name "$asset" --arg owner "$GITHUB_REPOSITORY_OWNER" \
+              '.assets[] | select(.name == $name and .uploader.login == $owner) | .id' draft.json) || {
+              echo "Missing owner-uploaded $asset in the draft."; exit 1;
+            }
+            gh api -H 'Accept: application/octet-stream' "$releases/assets/$id" > "$asset"
+          done
+          id=$(jq -er '.assets[] | select(.name == "phonent.apk") | .id' last.json)
+          gh api -H 'Accept: application/octet-stream' "$releases/assets/$id" > last.apk
+      - name: Check checksum, signature and versions
+        working-directory: ${{ runner.temp }}
+        shell: bash
+        run: |
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          sha256sum phonent.apk | cmp -s - phonent.apk.sha256 || { echo 'Checksum mismatch.'; exit 1; }
+          "$tools/apksigner" verify --print-certs phonent.apk | awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $NF}' > digest
+          cmp -s digest "$GITHUB_WORKSPACE/tests/release-cert.sha256" || { echo 'Unexpected signing certificate.'; exit 1; }
+          "$tools/aapt" dump badging phonent.apk > current.txt
+          "$tools/aapt" dump badging last.apk > last.txt
+          grep -q "^package: name='local.phonent' " current.txt || { echo 'Wrong package.'; exit 1; }
+          version=$(sed -n "s/^package: .* versionName='\([^']*\)'.*/\1/p" current.txt)
+          [[ -n "$version" && "v$version" == "$GITHUB_REF_NAME" ]] || { echo 'versionName does not match tag.'; exit 1; }
+          code() { sed -n "s/^package: .* versionCode='\([0-9]*\)'.*/\1/p" "$1"; }
+          [ "$(code current.txt)" -gt "$(code last.txt)" ] || { echo 'versionCode must increase.'; exit 1; }
+          echo 'Draft verified and left unpublished.' >> "$GITHUB_STEP_SUMMARY"

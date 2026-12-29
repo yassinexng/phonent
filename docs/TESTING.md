@@ -31,8 +31,8 @@ Start one fresh Android emulator in English, without a model. Make sure `adb` is
 on your path and no other device is connected. The test looks for the first-run
 guide and taps English labels.
 
-To match GitHub, use a Google APIs x86_64 image (API 33 or 36), two cores and
-2048 MB of memory. Turn off animations. Build with `-PvirtualPhone` to include
+To match one of the phones on GitHub, use a Google APIs x86_64 image (API 33), two
+cores and 2048 MB of memory. Turn off animations. Build with `-PvirtualPhone` to include
 x86_64, then set the screen size and run the test:
 
 ```sh
@@ -50,13 +50,27 @@ after the APK path to append the results to a file.
 
 ## What GitHub checks
 
-[Build and test](../.github/workflows/test.yml) runs on pull requests and pushes
-to `main`. It has three jobs:
+[Build and test](../.github/workflows/ci.yml) runs on every pull request and every
+push to `main`:
 
-- `app` runs the app tests, builds the debug APK and saves it for seven days.
+- `app` runs the app tests, builds the debug APK and fails if it grew by more than 10%.
 - `pc` runs the PC tests with Python 3.10 and 3.13.
-- `small-phone` runs the virtual phone test on both API 33 and 36 and adds the
-  results to the job summary.
+- `lint` runs Android's own code checks.
+- `words` checks that every sentence exists in all four languages.
+- `privacy` looks for keys, addresses, phone numbers and personal paths.
+
+[Virtual phones](../.github/workflows/phones.yml) also runs on every pull request and
+push to `main`. It starts eight kinds of virtual phone with 2 to 8 GB of memory, from
+small phones to tablets, in English, French, Arabic and Spanish. Some are offline, almost
+full, restarted, or have the app closed in the background. A scripted stand-in answers in
+place of the model.
+
+[Check draft release](../.github/workflows/release.yml) runs for version tags. It checks
+the signature, checksum and version of the draft APK, and never publishes it.
+
+[Firebase low-memory phones](../.github/workflows/realphones.yml) is started by hand and
+skips itself until an account is connected. [Nightly small models](../.github/workflows/nightly.yml)
+skips itself until small-model tests exist.
 
 No model runs on GitHub. A virtual phone uses the computer's processor and can't
 show how the app will run on a real phone. These checks don't measure phone

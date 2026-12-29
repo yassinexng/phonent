@@ -2,6 +2,8 @@
 
 **Your phone, with its own agent. Offline, free and open source.**
 
+[![Build and test](https://github.com/yassinexng/phonent/actions/workflows/ci.yml/badge.svg)](https://github.com/yassinexng/phonent/actions/workflows/ci.yml) [![Virtual phones](https://github.com/yassinexng/phonent/actions/workflows/phones.yml/badge.svg)](docs/TESTING.md)
+
 <img src="docs/demo.gif" width="400" alt="Phonent is asked for an app that splits a dinner bill. It builds the app, and the app splits 86.40 between 4 people: 21.60 each">
 
 A real recording on an Android phone. Building the app is sped up.
@@ -106,7 +108,7 @@ Then pick it in Settings under Model on this phone. Larger models need more memo
 ## Everything it does
 
 - **Acts on the phone**: opens apps, sets alarms, timers and reminders, controls music, volume and the flashlight, prepares calendar events, calls and texts.
-- **Messages**: finds the closest WhatsApp contact and asks if several fit, shows who and what, and sends when you tap Send message. A planned WhatsApp message can ask again when it is due, or go out by itself if you approve it beforehand with your fingerprint, face or PIN. The approval covers one person, one text and one time. Sending needs the optional accessibility setting, and a planned message needs the phone awake and unlocked. Email drafts open in your mail app for you to send.
+- **Messages**: finds the closest WhatsApp contact and asks if several fit, shows who and what, and sends when you tap Send message. A planned WhatsApp message can ask again when it is due, or go out by itself if you approve it beforehand with your fingerprint, face or PIN. The approval covers one person, one text and one time. A message that goes out by itself needs the optional accessibility setting and an unlocked phone. Email drafts open in your mail app for you to send.
 - **Answers at once**: sums, percentages, dates and simple commands such as "flashlight on" work without waiting for the model, and show the working.
 - **Reads long documents**: picks the pages that match your question, names them, and says when it left something out.
 - **You decide what it may do**: most tools offer Allow, Ask or Off. Tools that send or delete offer only Ask or Off.

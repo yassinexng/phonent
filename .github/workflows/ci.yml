@@ -4,12 +4,13 @@ name: Build and test
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -27,12 +28,12 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: ${{ matrix.python }}
-      - run: python3 -m pip install cryptography
+      - run: python3 -m pip install -r pc/requirements.txt
       - run: python3 -m unittest pc/test_pc.py
 
   app:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -41,10 +42,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
       - name: Install Android SDK 36
         run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - run: ./gradlew test assembleDebug
-        timeout-minutes: 30
+      - run: python3 tests/check_size.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: debug-apk
@@ -52,14 +54,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Virtual phones with little memory, without a model. This can't measure speed, heat or battery.
-  small-phone:
+  lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        api: [33, 36]
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -68,8 +65,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
       - name: Install Android SDK 36
         run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0"
+<<<<<<< HEAD:.github/workflows/test.yml
       - run: ./gradlew assembleDebug -PvirtualPhone
       - name: Allow fast virtual phones
         run: |
@@ -78,15 +77,24 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Test on a small phone
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+=======
+      - run: ./gradlew lintDebug
+
+  words:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+>>>>>>> x-ci:.github/workflows/ci.yml
         with:
-          api-level: ${{ matrix.api }}
-          target: google_apis
-          arch: x86_64
-          cores: 2
-          ram-size: 2048M
-          disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
-          script: |
-            adb shell wm size 720x1600
-            adb shell wm density 320
-            python3 tests/small_phone.py app/build/outputs/apk/debug/app-debug.apk "$GITHUB_STEP_SUMMARY"
+          persist-credentials: false
+      - run: python3 tests/check_words.py
+
+  privacy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: python3 tests/check_private.py
