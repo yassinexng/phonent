@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Builds and signs the Phonent release. Run it yourself, in your own terminal.
+# Your password is asked for here, is never shown or saved, and goes only to keytool and Gradle on this computer.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+stop() { printf '\n%s\n' "$*" >&2; exit 1; }
+[ -t 0 ] || stop "Run this in your own terminal, so that only you type the password."
+for t in git java keytool sha256sum; do command -v "$t" >/dev/null || stop "$t is missing. You need Git and JDK 21."; done
+[ -z "$(git status --porcelain --untracked-files=no)" ] || stop "This folder has changes that are not committed. Sign only a clean copy."
+
+SDK=${ANDROID_HOME:-$(sed -n 's/^sdk.dir=//p' local.properties 2>/dev/null || true)}; SDK=${SDK:-$HOME/Android/Sdk}
+SIGNER=$(ls -d "$SDK"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1); [ -n "$SIGNER" ] || stop "No Android SDK build tools in $SDK. Set ANDROID_HOME."
+export ANDROID_HOME=$SDK
+KEY=${PHONENT_KEY_FILE:-$HOME/.local/share/phonent-release/phonent.p12}; export PHONENT_KEY_FILE=$KEY PHONENT_KEY_ALIAS=${PHONENT_KEY_ALIAS:-phonent}
+VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+printf 'Phonent %s, commit %s\n' "$VERSION" "$(git rev-parse --short HEAD)"
+
+trap 'stty echo 2>/dev/null; unset PHONENT_KEY_PASSWORD again' EXIT
+if [ -e "$KEY" ]; then
+  printf 'Key: %s\n' "$KEY"; read -rsp 'Password of your key: ' PHONENT_KEY_PASSWORD; echo; export PHONENT_KEY_PASSWORD
+  keytool -list -keystore "$KEY" -storepass:env PHONENT_KEY_PASSWORD -alias "$PHONENT_KEY_ALIAS" >/dev/null 2>&1 || stop "That password does not open the key. Nothing was built."
+else
+  printf '\nYou have no key yet. One is made now in:\n  %s\n' "$KEY"
+  printf 'Every later update needs this same file and password. If you lose either, people must uninstall to update.\n\n'
+  read -rsp 'Choose a password, at least 12 characters: ' PHONENT_KEY_PASSWORD; echo
+  [ "${#PHONENT_KEY_PASSWORD}" -ge 12 ] || stop "Too short. Nothing was made."
+  read -rsp 'The same password again: ' again; echo
+  [ "$again" = "$PHONENT_KEY_PASSWORD" ] || stop "The two are different. Nothing was made."
+  unset again; export PHONENT_KEY_PASSWORD
+  (umask 077; mkdir -p "$(dirname "$KEY")"
+   keytool -genkeypair -keystore "$KEY" -storetype PKCS12 -storepass:env PHONENT_KEY_PASSWORD -alias "$PHONENT_KEY_ALIAS" \
+     -keyalg RSA -keysize 4096 -validity 10950 -dname "CN=Phonent" 2>/dev/null) || stop "The key could not be made."
+  chmod 600 "$KEY"
+fi
+
+printf 'Building. This takes a few minutes.\n'
+# No Gradle or Kotlin daemon, so no process keeps the password afterwards.
+./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process --quiet clean assembleRelease || stop "The build failed. Nothing was signed."
+unset PHONENT_KEY_PASSWORD
+
+APK=app/build/outputs/apk/release/app-release.apk; OUT=build/release; [ -f "$APK" ] || stop "No APK was made."
+CERT=$("$SIGNER" verify --min-sdk-version 33 --print-certs "$APK") || stop "The signature is not valid."
+case $CERT in *"Android Debug"*) stop "This is signed with a test key, not with yours.";; esac
+SIGN=$(sed -n 's/.*certificate SHA-256 digest: //p' <<<"$CERT" | head -1)
+MINE=$("$(dirname "$SIGNER")"/aapt2 dump badging "$APK" | head -1)
+case $MINE in *"name='local.phonent'"*"versionName='$VERSION'"*) ;; *) stop "The APK is not Phonent $VERSION: $MINE";; esac
+rm -rf "$OUT"; mkdir -p "$OUT"; cp "$APK" "$OUT/phonent.apk"
+(cd "$OUT" && sha256sum phonent.apk > phonent.apk.sha256)
+git rev-parse HEAD > "$OUT/commit"; echo "$SIGN" > "$OUT/certificate-sha256"
+printf '\nSigned: %s\n' "$PWD/$OUT/phonent.apk"; cat "$OUT/phonent.apk.sha256"
+printf '\nNow copy your key file to a second safe place, and keep the password in your password manager:\n  %s\n' "$KEY"
