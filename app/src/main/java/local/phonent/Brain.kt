@@ -84,10 +84,10 @@ class Brain internal constructor(private val c: Context, private val memory: () 
     }
 
     val tools = Tools(c)
-    private val total by lazy { memory().totalMem }
-    internal val small get() = Fit.lite(total)
+    private val total: Long by lazy { memory().totalMem }
+    internal val small: Boolean get() = Fit.lite(total)
     /** A connected computer or service has room for everything, also when the phone is small. */
-    private val lite get() = small && api == null
+    private val lite: Boolean get() = small && api == null
     internal var testModel: File? = null
     /** The test build can supply model text, including typed calls, without loading an engine. */
     internal var testReply: ((List<Pair<Ask, String>>) -> String)? = null
