@@ -94,7 +94,12 @@ class PdfPages(context: Context, private val source: Uri, private val ink: Int, 
         super.onAttachedToWindow()
         val w = Executors.newSingleThreadExecutor().also { worker = it }
         w.execute {
-            val n = runCatching { PdfRenderer(context.contentResolver.openFileDescriptor(source, "r")!!).also { pdf.set(it) }.pageCount }.getOrDefault(0)
+            val n = runCatching {
+                val file = context.contentResolver.openFileDescriptor(source, "r")!!
+                val renderer = try { PdfRenderer(file) } catch (e: Exception) { file.close(); throw e }
+                pdf.set(renderer)
+                renderer.pageCount
+            }.getOrDefault(0)
             post { if (worker === w) { count = n; if (n == 0) note.text = Words.say("This document can't be shown") else show(0) } }
         }
     }

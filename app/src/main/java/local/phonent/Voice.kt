@@ -19,9 +19,11 @@ class Voice {
     fun start(level: (Float, Int) -> Unit) {
         val size = maxOf(AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), RATE / 5 * 2)
         val mic = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, size)
-        check(mic.state == AudioRecord.STATE_INITIALIZED) { "The microphone is busy" }
+        try {
+            check(mic.state == AudioRecord.STATE_INITIALIZED) { "The microphone is busy" }
+            mic.startRecording()
+        } catch (e: Exception) { mic.release(); throw e }
         recording = true
-        mic.startRecording()
         thread = Thread {
             val part = ByteArray(RATE / 10 * 2)
             while (recording && sound.size() < RATE * 2 * MAX_SECONDS) {

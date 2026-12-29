@@ -56,7 +56,12 @@ class Shared : ContentProvider() {
         }
         fun uri(c: Context, name: String): Uri = Uri.Builder().scheme("content").authority(c.packageName + ".files").appendPath(name).build()
         /** Saved names start with a number that keeps them apart. */
-        fun fresh(c: Context, name: String) = file(c, System.currentTimeMillis().toString(36) + "_" + name.replace(Regex("[^\\p{L}\\p{N}. -]"), "").trim().take(60).ifEmpty { "file" })
+        fun fresh(c: Context, name: String): File {
+            val clean = name.replace(Regex("[^\\p{L}\\p{N}. -]"), "").trim()
+            // A long name keeps its ending, which says what kind of file it is.
+            val ending = clean.substringAfterLast('.', "").let { if (it.length in 1..8 && it.length < clean.length - 1) ".$it" else "" }
+            return file(c, System.currentTimeMillis().toString(36) + "_" + (clean.removeSuffix(ending).take(60 - ending.length) + ending).ifEmpty { "file" })
+        }
         fun title(name: String) = name.substringAfter('_')
 
         /** Keeps a copy with the chat, so it is still there tomorrow. */
@@ -86,7 +91,8 @@ class Shared : ContentProvider() {
         fun download(c: Context, name: String) {
             val at = c.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, title(name)); put(MediaStore.Downloads.MIME_TYPE, Documents.mime(name)); put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS) }) ?: error("The phone refused the file")
-            c.contentResolver.openOutputStream(at)!!.use { o -> file(c, name).inputStream().use { it.copyTo(o) } }
+            try { c.contentResolver.openOutputStream(at)!!.use { o -> file(c, name).inputStream().use { it.copyTo(o) } } }
+            catch (e: Exception) { c.contentResolver.delete(at, null, null); throw e } // No half file in Downloads.
         }
     }
 }

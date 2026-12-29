@@ -24,9 +24,9 @@ object Memory {
     @Synchronized fun facts(c: Context): List<String> = if (file(c).exists()) JSONArray(file(c).readText()).let { a -> List(a.length()) { a.getString(it) } } else emptyList()
     @Synchronized private fun save(c: Context, facts: List<String>) = file(c).swap(JSONArray(facts).toString())
     /** Newest first, without repeats. */
-    fun add(c: Context, fact: String) = save(c, (listOf(fact.trim()) + facts(c).filterNot { it.equals(fact.trim(), true) }).take(40))
-    fun remove(c: Context, fact: String) = save(c, facts(c) - fact)
-    fun replace(c: Context, old: String, new: String) = save(c, facts(c).map { if (it == old) new.trim() else it }.filter { it.isNotEmpty() })
+    @Synchronized fun add(c: Context, fact: String) = save(c, (listOf(fact.trim()) + facts(c).filterNot { it.equals(fact.trim(), true) }).take(40))
+    @Synchronized fun remove(c: Context, fact: String) = save(c, facts(c) - fact)
+    @Synchronized fun replace(c: Context, old: String, new: String) = save(c, facts(c).map { if (it == old) new.trim() else it }.filter { it.isNotEmpty() })
     fun find(c: Context, words: String): String? {
         val wanted = words.lowercase().split(Regex("\\W+")).filter { it.length > 2 }
         return facts(c).map { f -> f to wanted.count { it in f.lowercase() } }.filter { it.second > 0 }.maxByOrNull { it.second }?.first
@@ -67,7 +67,18 @@ class Chat(val id: Long, var title: String, val lines: MutableList<Line>) {
         private fun dir(c: Context) = File(c.filesDir, "chats").apply { mkdirs() }
         private fun file(c: Context, id: Long) = File(dir(c), "$id.json")
         fun new() = Chat(System.currentTimeMillis(), "", mutableListOf())
-        fun delete(c: Context, id: Long) = file(c, id).delete()
+        /** The files of a chat go with it, unless another chat still shows them. */
+        fun delete(c: Context, id: Long): Boolean {
+            fun files(chat: Chat?) = chat?.lines.orEmpty().filter { it.kind == "file" }.map { it.text }.toSet()
+            val mine = files(open(c, id))
+            if (!file(c, id).delete()) return false
+            if (mine.isNotEmpty()) {
+                val others = dir(c).listFiles().orEmpty().mapNotNull { it.nameWithoutExtension.toLongOrNull() }.map { open(c, it) }
+                // An unreadable chat may still need a file, so then nothing else is removed.
+                if (others.none { it == null }) (mine - others.flatMap(::files).toSet()).forEach { runCatching { Shared.file(c, it).delete() } }
+            }
+            return true
+        }
         fun open(c: Context, id: Long): Chat? = try {
             val o = JSONObject(file(c, id).readText())
             val a = o.getJSONArray("lines")

@@ -22,10 +22,10 @@ import java.util.concurrent.TimeUnit
 /** Apps written by the agent: one HTML file each, run in an offline web view. */
 object MiniApps {
     private fun dir(c: Context) = File(c.filesDir, "apps").apply { mkdirs() }
-    private fun id(name: String) = name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(40).ifEmpty { "app-" + Integer.toHexString(name.hashCode()) }
+    private fun id(name: String) = name.lowercase().replace(Regex("[^a-z0-9]+"), "-").take(41).trim('-').take(40).trim('-').ifEmpty { "app-" + Integer.toHexString(name.hashCode()) }
     private fun file(c: Context, id: String) = File(dir(c), id(id) + ".html")
     fun title(id: String) = id.replace('-', ' ').replaceFirstChar { it.uppercase() }
-    fun list(c: Context) = dir(c).listFiles().orEmpty().sortedByDescending { it.lastModified() }.map { it.nameWithoutExtension }
+    fun list(c: Context) = dir(c).listFiles().orEmpty().filter { it.extension == "html" }.sortedByDescending { it.lastModified() }.map { it.nameWithoutExtension }
     fun find(c: Context, name: String) = id(name).let { q -> list(c).run { firstOrNull { it == q } ?: firstOrNull { q in it || it in q } } }
     fun read(c: Context, id: String) = file(c, id).readText().removeSuffix(MARK)
 
@@ -64,7 +64,7 @@ object MiniApps {
     @Synchronized fun save(c: Context, name: String, html: String, replace: Boolean) = id(name).also {
         val app = file(c, it)
         check(replace || !app.exists()) { "an app with that name already exists" }
-        ActionLog(c).track(if (app.exists()) "change_app" else "create_app", target = app.nameWithoutExtension) { app.writeText(html) }
+        ActionLog(c).track(if (app.exists()) "change_app" else "create_app", target = app.nameWithoutExtension) { app.swap(html) }
     }
     fun delete(c: Context, id: String) {
         file(c, id).delete()

@@ -19,13 +19,16 @@ object People {
         buildList { while (q.moveToNext()) if (plain(name) in plain(q.getString(0) ?: "")) add(q.getString(1)) }.distinct().singleOrNull()
     }
 
+    private fun contacts(c: Context): List<Person>? =
+        c.contentResolver.query(Phone.CONTENT_URI, arrayOf(Phone.DISPLAY_NAME, Phone.NORMALIZED_NUMBER, Phone.NUMBER), null, null, null)?.use {
+            buildList { while (it.moveToNext()) add(Person(it.getString(0) ?: "", it.getString(1) ?: it.getString(2) ?: "")) }
+        }
+
     /** Exact name first, otherwise everyone whose name holds all the words. */
     fun find(c: Context, name: String): List<Person> {
         val words = plain(name).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
         if (words.isEmpty()) return emptyList()
-        val all = c.contentResolver.query(Phone.CONTENT_URI, arrayOf(Phone.DISPLAY_NAME, Phone.NORMALIZED_NUMBER, Phone.NUMBER), null, null, null)?.use {
-            buildList { while (it.moveToNext()) add(Person(it.getString(0) ?: "", it.getString(1) ?: it.getString(2) ?: "")) }
-        }.orEmpty().filter { it.number.isNotBlank() }.distinctBy { it.name to it.number.filter(Char::isDigit) }
+        val all = contacts(c).orEmpty().filter { it.number.isNotBlank() }.distinctBy { it.name to it.number.filter(Char::isDigit) }
         return all.filter { plain(it.name).split(Regex("[^\\p{L}\\p{N}]+")).filter(String::isNotEmpty) == words }.ifEmpty { all.filter { p -> plain(p.name).let { n -> words.all { it in n } } } }
             .ifEmpty { all.filter { p -> plain(p.name).split(' ').let { n -> words.all { w -> n.any { near(w, it) } } } } }
             // Then the closest: every name begins with the same three letters.
@@ -35,9 +38,7 @@ object People {
 
     /** False when another number has the same name, so WhatsApp's title can't prove whose chat is open. */
     fun certain(c: Context, person: Person): Boolean = runCatching {
-        c.contentResolver.query(Phone.CONTENT_URI, arrayOf(Phone.DISPLAY_NAME, Phone.NORMALIZED_NUMBER, Phone.NUMBER), null, null, null)!!.use { q ->
-            buildSet { while (q.moveToNext()) if (q.getString(0)?.trim() == person.name.trim()) add((q.getString(1) ?: q.getString(2) ?: "").filter(Char::isDigit).takeLast(9)) }.size <= 1
-        }
+        contacts(c)!!.filter { it.name.trim() == person.name.trim() }.distinctBy { it.number.filter(Char::isDigit).takeLast(9) }.size <= 1
     }.getOrDefault(false)
 
     /** The most similar names, never anyone very different. The person still confirms who it is. */
@@ -113,7 +114,7 @@ class Sender : AccessibilityService() {
             val s = service ?: return false
             val app = app(s) ?: return false
             val awake = s.getSystemService(android.os.PowerManager::class.java).isInteractive
-            if (waiting != null || !awake || !People.certain(s, person) || Access.mode(s, "send_whatsapp") == Access.Mode.OFF || s.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked) return false
+            if (waiting?.let { it.until > System.currentTimeMillis() } == true || !awake || !People.certain(s, person) || Access.mode(s, "send_whatsapp") == Access.Mode.OFF || s.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked) return false
             var open = true
             fun end(sent: Boolean) { if (open) { open = false; done(sent) } }
             expect(app, person.name, text, back = false) { end(it) }

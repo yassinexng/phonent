@@ -98,9 +98,12 @@ object Reminders {
 
     private fun notification(c: Context) = Notification.Builder(c, "reminders").setVisibility(Notification.VISIBILITY_SECRET)
 
+    private fun shade(c: Context) = c.getSystemService(NotificationManager::class.java).apply {
+        createNotificationChannel(NotificationChannel("reminders", "Reminders", NotificationManager.IMPORTANCE_HIGH))
+    }
+
     private fun told(c: Context, item: Item) {
-        val manager = c.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel("reminders", "Reminders", NotificationManager.IMPORTANCE_HIGH))
+        val manager = shade(c)
         val note = notification(c).setSmallIcon(R.drawable.i_chat).setContentTitle("Phonent").setAutoCancel(true)
         if (!Options.on(c, Options.appLock)) note.setContentTitle("Sent to ${item.person} on WhatsApp").setContentText(item.text)
         manager.notify(item.id, note.build())
@@ -108,8 +111,7 @@ object Reminders {
 
     private fun show(c: Context, item: Item) {
         val id = item.id
-        val manager = c.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel("reminders", "Reminders", NotificationManager.IMPORTANCE_HIGH))
+        val manager = shade(c)
         val open = review(c, if (item.person.isEmpty()) "seen" else "send", id)
         if (Options.on(c, Options.appLock)) {
             val note = notification(c).setSmallIcon(R.drawable.i_bell).setContentTitle("Phonent").setContentIntent(open).setAutoCancel(true)
