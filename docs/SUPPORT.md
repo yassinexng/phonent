@@ -4,7 +4,7 @@ Phonent is free and open source, and everything in it stays free.
 
 Money would pay for:
 
-- **Test phones.** It has been tested on one phone. Other makers and chips behave differently, above all when running a model.
+- **Test phones.** Other makers and chips behave differently, above all when running a model.
 - **Development time.** Fixing what people report, and keeping up with Android and model updates.
 
 You can give any amount at <https://paypal.me/Yassinenmd>.
