@@ -86,11 +86,12 @@ class TestService : Service() {
                 val t = tests.getJSONObject(n)
                 val real = t.optBoolean("real")
                 val calls = JSONArray()
+                val r = JSONObject().put("q", t.getString("q"))
                 brain.intercept = { name, args ->
                     calls.put("$name $args")
+                    if (name == "web_search") r.put("query", args.getString("query"))
                     if (real || name == "look_at_latest") null else t.optString("stub").ifEmpty { "Done" }
                 }
-                val r = JSONObject().put("q", t.getString("q"))
                 val end = CountDownLatch(1)
                 val ui = object : Brain.Listener {
                     override fun status(text: String) {}
@@ -98,7 +99,7 @@ class TestService : Service() {
                     override fun action(text: String) { r.put("action", r.optString("action") + text + "; ") }
                     override fun appReady(id: String) { r.put("app", id) }
                     override fun heard(text: String) { r.put("heard", text) }
-                    override fun askWeb(query: String, answer: (Boolean) -> Unit) { r.put("asked", query); answer(true) }
+                    override fun askWeb(query: String, answer: (Boolean) -> Unit) { r.put("asked", query); answer(!t.optBoolean("declineWeb")) }
                     override fun askSend(person: People.Person, text: String, answer: (Boolean) -> Unit) { r.put("asked", "${person.name}: $text"); answer(false) }
                     override fun step(text: String) { r.put("steps", r.optString("steps") + text + " | ") }
                     override fun fileReady(name: String) { r.put("file", name) }

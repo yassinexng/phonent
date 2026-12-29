@@ -62,8 +62,7 @@ class Tools(private val c: Context) {
         Spec("open_settings", "Open a settings page.", mapOf("page" to "string|wifi, bluetooth, display, sound, battery, storage, apps or main"),
             choices = mapOf("page" to listOf("wifi", "bluetooth", "display", "sound", "battery", "storage", "apps", "main"))),
         Spec("phone_status", "Read battery, free storage and free memory.", emptyMap()),
-        Spec("add_task", "Add one task, reminder or note to the person's task pad. For several tasks, call it once for each.", mapOf("text" to "string|The task", "list" to "string|Today, Projects or Révisions"), setOf("list"),
-            mapOf("list" to Tasks.lists)),
+        Spec("add_task", "Add one task, reminder or note to the person's task pad. For several tasks, call it once for each.", mapOf("text" to "string|The task", "list" to "string|Today, Projects or Révisions"), setOf("list")),
         Spec("set_reminder", "Send the user a notification at a time.", mapOf("text" to "string|What to do, without 'remind me'", "time" to "string|YYYY-MM-DDTHH:MM, for a clock time or date", "in_minutes" to "number|Instead of time, when they said in some minutes or hours"), setOf("time", "in_minutes")),
         Spec("cancel_reminder", "Delete a reminder.", mapOf("text" to "string|The reminder")),
         Spec("remember", "Keep a lasting fact about the user, when they say remember.", mapOf("fact" to "string|One short sentence without a subject like 'the user', for example: Sister is called Lina")),
@@ -197,7 +196,7 @@ class Tools(private val c: Context) {
                     ", ${StatFs(Environment.getDataDirectory().path).availableBytes / 1_000_000_000} GB storage free, " +
                     "%.1f GB memory free".format(memory.availMem / 1e9)
             }
-            "add_task" -> Tasks.match(args.optString("list")).let { Tasks.add(c, it, args.getString("text")); "Added to $it: ${args.getString("text")}" }
+            "add_task" -> args.getString("list").let { Tasks.add(c, it, args.getString("text")); "Added to $it: ${args.getString("text")}" }
             "set_reminder" -> {
                 val wait = args.optDouble("in_minutes", 0.0)
                 val at = if (wait > 0) Math.addExact(System.currentTimeMillis(), (wait * 60_000).toLong())

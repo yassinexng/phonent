@@ -107,7 +107,7 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
         go.animate().scaleX(1f).scaleY(1f).setDuration(180)
     }
     private fun press() {
-        if (working) main.brain.stop()
+        if (working) { stopped = true; main.brain.stop() }
         else if (input.text.isBlank() && file == null) main.speak()
         else send(input.text.toString().trim().ifEmpty { Words.say(if (Media.kind(main, file!!) in listOf("image", "video", "audio")) "What is this?" else "Summarise this document") })
     }
@@ -124,7 +124,8 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
     private fun attach() {
         main.hideKeyboard()
         val more = if (main.allowed(android.Manifest.permission.READ_MEDIA_IMAGES)) emptyArray() else arrayOf<Pair<String, () -> Unit>>("Let Phonent look up my newest photo or video" to { main.allowMedia() })
-        ui.sheet("Show me something", null, "Take a photo" to { main.takePhoto() }, "Choose from the gallery" to { main.pickMedia() }, "Choose a sound or document" to { main.pickFile() }, *more)
+        ui.sheet("Show me something", null, "Take a photo" to { main.takePhoto() }, "Choose from the gallery" to { main.pickMedia() }, "Choose a sound or document" to { main.pickFile() }, *more,
+            dismissed = "You can still attach a photo or file directly in the chat.")
     }
 
     fun send(text: String) {
@@ -159,7 +160,20 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
     }
 
     fun status(text: String) { state.text = Words.say(text); if (now.visibility != View.VISIBLE) { now.visibility = View.VISIBLE; now.alpha = 0f; now.animate().alpha(1f).setDuration(180) } }
+    private var stopped = false
+    private var prompt: View? = null
+    fun dismissQuestion(): Boolean {
+        if (prompt == null || !main.brain.dismissQuestion()) return false
+        prompt?.let(list::removeView); prompt = null
+        return true
+    }
     fun finished() {
+        prompt?.let(list::removeView); prompt = null
+        if (stopped) {
+            stopped = false
+            streaming = null
+            reply("I stopped here; tell me what you'd like to try next.")
+        }
         pulse?.cancel(); pulse = null
         now.visibility = View.GONE
         chat.lines.lastOrNull { it.kind == "it" || it.kind == "done" }?.takeIf { chat.lines.indexOf(it) > chat.lines.indexOfLast { l -> l.kind == "me" } }?.thought = told()
@@ -199,6 +213,7 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
     fun step(text: String) { steps += (if (steps.isEmpty()) "" else "\n") + "› " + text; explain() }
 
     fun reply(text: String) {
+        prompt?.let(list::removeView); prompt = null
         val current = streaming ?: Chat.Line("it", text).let { line -> chat.lines += line; line to (draw(line, true) as TextView) }.also { streaming = it }
         val (line, bubble) = current
         if (line.text == text) return
@@ -319,17 +334,17 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
     fun confirm(question: String, yes: String, answer: (Boolean) -> Unit) {
         reply(question)
         streaming = null
-        choices(yes to { answer(true) }, "Not now" to { answer(false) })
+        prompt = choices(yes to { answer(true) }, "Not now" to { answer(false) })
     }
     fun askWeb(query: String, answer: (Boolean) -> Unit) {
         reply("I need the web for this. Search for “$query”?")
         streaming = null
-        choices("Search" to { answer(true) }, "Always search on Wi-Fi" to { Web.mode(main, Web.Mode.ON); answer(true) }, "Not now" to { answer(false) })
+        prompt = choices("Search" to { answer(true) }, "Always search on Wi-Fi" to { Web.mode(main, Web.Mode.ON); answer(true) }, "Not now" to { answer(false) })
     }
     fun choose(people: List<People.Person>, answer: (People.Person?) -> Unit) {
         reply("Which one do you mean?")
         streaming = null
-        choices(*people.map { p -> "${p.name} · ${p.number}" to { answer(p) } }.toTypedArray(), "None of them" to { answer(null) })
+        prompt = choices(*people.map { p -> "${p.name} · ${p.number}" to { answer(p) } }.toTypedArray(), "None of them" to { answer(null) })
     }
     fun sendSwitch() {
         reply("Turn on Phonent once in the accessibility settings, and I press Send for you from then on.")
@@ -339,11 +354,11 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
     fun askPlan(person: People.Person, text: String, at: Long, later: () -> Unit, no: () -> Unit, alone: () -> Unit) {
         reply("Send this to ${person.name} (${person.number}) on WhatsApp ${Reminders.say(at)} (${android.text.format.DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), 60_000)})?\n\n$text")
         streaming = null
-        choices("Send by itself, approve now" to alone, "Ask me again then" to later, "Don't send" to no)
+        prompt = choices("Send by itself, approve now" to alone, "Ask me again then" to later, "Don't send" to no)
     }
     fun askSend(person: People.Person, text: String, answer: (Boolean) -> Unit) {
         reply("Send this to ${person.name} (${person.number}) on WhatsApp?\n\n$text")
         streaming = null
-        choices("Send message" to { answer(true) }, "Don't send" to { answer(false) })
+        prompt = choices("Send message" to { answer(true) }, "Don't send" to { answer(false) })
     }
 }

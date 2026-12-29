@@ -13,7 +13,7 @@ object Instant {
 
     private val marks = Regex("\\p{M}+")
     private val spaces = Regex("[ \\t\\u00a0\\u202f]+")
-    private fun fold(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
+    internal fun fold(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
         .replace(marks, "").replace('’', '\'').replace('٪', '%').map {
             when (it) {
                 in '٠'..'٩', in '۰'..'۹' -> it.digitToInt().digitToChar()

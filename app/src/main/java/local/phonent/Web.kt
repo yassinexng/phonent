@@ -32,6 +32,43 @@ object Web {
     fun online(c: Context) = network(c)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
     fun free(c: Context) = network(c)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
 
+    private val times = mapOf(
+        "en" to "today|tonight|tomorrow|yesterday|now|right now|this morning|this evening|this week|this weekend|next week",
+        "fr" to "aujourd'hui|aujourdhui|demain|hier|maintenant|ce matin|ce soir|cette nuit|cette semaine|ce week-end|la semaine prochaine",
+        "ar" to "اليوم|غدا|غد|امس|الان|الليلة|هذا الصباح|هذا المساء|هذا الاسبوع|الاسبوع القادم",
+        "es" to "hoy|manana|ayer|ahora|esta manana|esta noche|esta tarde|esta semana|este fin de semana|la semana que viene"
+    ).mapValues { it.value.split('|') }
+
+    /** The prompt, test intercept and browser link must all see the same search. */
+    internal fun query(query: String, kind: String, place: String): String {
+        val time = Instant.fold(query.trim().trimEnd('?', '؟', '.', '!'))
+        val language = if (time.isEmpty()) Words.language else times.entries.firstOrNull { time in it.value }?.key ?: return query
+        val topic = when (language) {
+            "fr" -> when (kind) { "weather" -> "météo"; "news" -> "actualités"; else -> "informations" }
+            "ar" -> when (kind) { "weather" -> "طقس"; "news" -> "أخبار"; else -> "معلومات" }
+            "es" -> when (kind) { "weather" -> "clima"; "news" -> "noticias"; else -> "información" }
+            else -> kind
+        }
+        return listOf(topic, place.trim(), query.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+    }
+
+    // Prices and scores also arrive as "facts". Don't give the model a chance to guess them.
+    private val live = Regex("(?<![\\p{L}\\d])(?:weather|forecast|temperature|news|prices?|costs?|how much|scores?|results?|latest|current(?:ly)?|live|exchange rates?|stocks?|traffic|opening hours|" +
+        "meteo|previsions?|actualites?|nouvelles|prix|tarifs?|coute|cours|resultats?|actuel(?:le)?s?|derniers?|dernieres?|" +
+        "clima|tiempo|pronostico|noticias|precios?|cuesta|cotizacion|marcador|resultados?|actual(?:es)?|ultim[oa]s?|" +
+        "(?:ال)?(?:طقس|جو|حرارة|اخبار|سعر|اسعار|تكلفة|نتيجة|نتائج|اخر|حاليا)|${times.values.flatten().joinToString("|")})(?![\\p{L}\\d])")
+
+    internal const val NO_MODEL = "I didn't check online and couldn't get a model answer; choose a model or reconnect your computer and try again."
+
+    internal fun unchecked(question: String, kind: String, query: String, answer: () -> String?): String {
+        val needsWeb = "I didn't check online, so I can't verify that, but I can search when you ask again."
+        if (kind != "facts" || live.containsMatchIn(Instant.fold("$question $query"))) return needsWeb
+        val text = answer()?.trim().orEmpty()
+        if (text.isEmpty()) return NO_MODEL
+        if (text.contains("NEEDS_WEB", true) || typed(text) != null) return needsWeb
+        return "I didn't check online.\n\n$text"
+    }
+
     fun search(query: String, kind: String, place: String, home: String = ""): Found {
         if (kind == "weather") return weather(place.ifBlank { Regex("\\b(?:in|at|à|a)\\s+(.+)", RegexOption.IGNORE_CASE).find(query)?.groupValues?.get(1) ?: query }
             .replace(Regex("(?i)\\b(weather|météo|forecast|today|tomorrow|tonight|now|this week|demain|aujourd'hui)\\b"), "").trim().ifEmpty { home })
