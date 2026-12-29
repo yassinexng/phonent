@@ -1,0 +1,83 @@
+name: Report a problem
+description: Tell us what went wrong.
+title: "[Problem]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please remove names, phone numbers and private messages before you post.
+        Do not include API keys or other secrets.
+  - type: input
+    id: phone-model
+    attributes:
+      label: Phone model
+      description: Which Android phone did you use?
+      placeholder: Type the phone model here
+    validations:
+      required: true
+  - type: input
+    id: memory-gb
+    attributes:
+      label: Memory (GB)
+      description: How much memory does the phone have, in GB?
+      placeholder: e.g. 8
+    validations:
+      required: true
+  - type: input
+    id: android-version
+    attributes:
+      label: Android version
+      description: Which Android version is on the phone?
+      placeholder: e.g. 17
+    validations:
+      required: true
+  - type: input
+    id: phonent-version
+    attributes:
+      label: Phonent version
+      description: Which Phonent version did you use?
+      placeholder: e.g. 1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: model-answered
+    attributes:
+      label: Which model answered?
+      description: Where did the model that answered run?
+      options:
+        - Phone
+        - Computer
+        - API
+    validations:
+      required: true
+  - type: textarea
+    id: request-made
+    attributes:
+      label: What did you ask?
+      description: Give the exact request. Remove names, phone numbers and private messages first.
+      placeholder: The exact request you made
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Say what Phonent did, including any error message. Remove private data first.
+      placeholder: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: what-expected
+    attributes:
+      label: What did you expect?
+      description: Say what should have happened instead.
+      placeholder: What you expected
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy-check
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed names, phone numbers, private messages, API keys and other secrets.
+          required: true
