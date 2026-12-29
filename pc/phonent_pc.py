@@ -12,18 +12,19 @@ import secrets
 import select
 import socket
 import ssl
+import sys
 import tempfile
 import threading
 import time
-import webbrowser
 from contextlib import closing, suppress
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlencode, quote, urlsplit
 
 if __package__:
-    from . import qr
+    from . import desktop, qr
 else:
+    import desktop
     import qr
 
 LOCAL = '127.0.0.1'
@@ -138,6 +139,7 @@ def phone_tls(folder):
                                                serialization.NoEncryption())
             # Publish the whole identity together, never one half at a time.
             with tempfile.TemporaryDirectory(dir=folder.parent) as temp:
+                desktop.private_folder(Path(temp))
                 for path, data in ((cert, pem), (key, secret), (checksum, hashlib.sha256(pem + secret).digest())):
                     target = Path(temp) / path.name
                     target.write_bytes(data)
@@ -181,11 +183,13 @@ class App:
         self.refresh = 0
         self.addresses = addresses()
         self.host = next(iter(self.addresses), None)
-        config.mkdir(mode=0o700, parents=True, exist_ok=True)
+        desktop.private_folder(config, ('key',))
+        if (config / 'tls').exists():
+            desktop.private_folder(config / 'tls', ('cert.pem', 'key.pem', 'sha256'))
         self.path = config / 'key'
         if self.path.exists():
             self.path.chmod(0o600)
-            self.key = self.path.read_text().strip()
+            self.key = self.path.read_text(encoding='utf-8').strip()
             if not re.fullmatch('[A-Za-z0-9_-]{32}', self.key):
                 raise ValueError('Invalid saved key. Move the key file and restart.')
         else:
@@ -512,12 +516,15 @@ def serve(app, host, port, handler=Window):
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8')
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--window-port', type=int, default=8766)
     parser.add_argument('--no-window', action='store_true')
-    root = os.getenv('APPDATA') or os.getenv('XDG_CONFIG_HOME') or Path.home() / '.config'
-    parser.add_argument('--config', type=Path, default=Path(root) / 'phonent')
+    parser.add_argument('--config', type=Path, default=desktop.config_folder(),
+                        help='dedicated private Phonent folder (permissions will be restricted)')
     args = parser.parse_args()
     try:
         app = App(args.config, args.port)
@@ -528,7 +535,7 @@ def main():
         url = f'http://{LOCAL}:{window.server_port}/'
         print('Phonent:', url, flush=True)
         if not args.no_window:
-            webbrowser.open(url)
+            desktop.open_window(url)
         while True:
             time.sleep(1)
     except KeyboardInterrupt:
