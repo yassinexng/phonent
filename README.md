@@ -12,7 +12,7 @@ Most assistants send what you say to someone else's server. Phonent runs the mod
 
 - **It builds small apps on the phone.** Ask for a bill splitter and use it a few minutes later. Keep it on your home screen.
 - **It does things, not just chat.** Alarms, reminders, tasks, calendar, messages, documents, photos and voice.
-- **You decide what it may do.** Set every tool to Allow, Ask or Off. Sending and deleting always ask.
+- **You decide what it may do.** Most tools offer Allow, Ask or Off. Tools that send or delete offer only Ask or Off.
 - **It can borrow your PC's model.** Scan a code and use the bigger model on your own computer for hard questions, over an encrypted link.
 - **It shows its results.** In the test below it chose the right action 196 times out of 200. The [table](#how-reliable-is-it) includes every miss.
 
@@ -27,6 +27,8 @@ If you like where this is going, star the project or [support it](#support-me).
 **You need** Android 13 or newer on a 64-bit ARM phone, about 8 GB of memory, and 4 GB of free storage. The model is a separate 2.5 GB download.
 
 Download [phonent.apk](https://github.com/yassinexng/phonent/releases/latest/download/phonent.apk) on the phone and open it. Android asks you to allow installs from unknown sources for your browser or file manager. Then add a model, as shown below.
+
+To check the download before installing, save `phonent.apk.sha256` from the same release beside `phonent.apk`. In that folder, run `sha256sum -c phonent.apk.sha256`. Look for `phonent.apk: OK`.
 
 Or use a computer with `adb` and `curl`. Turn on USB debugging, connect the phone and run:
 
@@ -51,9 +53,11 @@ Measured on a phone with version 1.1 and Gemma 4 E2B. The app records the action
 | Add lunch with Sam to my calendar on 14 May 2027 at 12:30 | 20 | 20 | – | 17 s |
 | Text 0600000000 that I am running ten minutes late | 20 | 20 | – | 3 s |
 | Remember that my sister is called Lina | 20 | 20 | – | 11 s |
-| What is the weather in Lyon today? | 20 | 17 | wrong query (3) | 13 s |
+| What is the weather in Lyon today? | 20 | 17 | right city, but the only search word was "today" (3) | 13 s |
 | Make me an app that counts glasses of water | 20 | 20 | – | 16 s |
 | Translate to French: Where is the train station? | 20 | 20 | – | 4 s |
+
+Plain code answered the alarm, reminder and text message requests without the model (60 of 60 correct). The model got 136 of 140 right.
 
 A 2.5 GB model makes mistakes. Read what it writes before you rely on it. The first answer after a pause takes about 4 seconds longer while the model loads.
 
@@ -81,7 +85,7 @@ python3 pc/phonent_pc.py
 
 If the phone can't connect, the computer's firewall is probably blocking port 8765. With firewalld, `sudo firewall-cmd --add-port=8765/tcp` opens it until the next restart.
 
-Sharing is off until you turn it on, works only on private network addresses and needs the key in the code. The link uses TLS. The code also carries the fingerprint of the computer's certificate, and the phone refuses any other certificate before it sends anything. Anyone with the code can use the model but can't reach your files. The computer's owner can read what you send to it. When the computer can't be reached, Phonent says so and offers to answer on the phone.
+Sharing is off until you turn it on, works only on private network addresses and needs the key in the code. The link uses TLS. The code also carries the fingerprint of the computer's certificate, and the phone refuses any other certificate before it sends anything. Anyone with the code can use the model, but Phonent gives them no way to your files. The computer's owner can read what you send to it. When the computer can't be reached, Phonent says so and offers to answer on the phone.
 
 ## Use another model
 
@@ -102,20 +106,20 @@ Then pick it in Settings under Model on this phone. Larger models need more memo
 ## Everything it does
 
 - **Acts on the phone**: opens apps, sets alarms, timers and reminders, controls music, volume and the flashlight, prepares calendar events, calls and texts.
-- **Messages**: finds the closest WhatsApp contact and asks if several fit, shows who and what, and sends when you tap Send message. A planned WhatsApp message can ask again when it is due, or go out by itself if you approve it beforehand with your fingerprint, face or PIN. The approval covers one person, one text and one time. Email drafts open in your mail app for you to send.
+- **Messages**: finds the closest WhatsApp contact and asks if several fit, shows who and what, and sends when you tap Send message. A planned WhatsApp message can ask again when it is due, or go out by itself if you approve it beforehand with your fingerprint, face or PIN. The approval covers one person, one text and one time. Sending needs the optional accessibility setting, and a planned message needs the phone awake and unlocked. Email drafts open in your mail app for you to send.
 - **Answers at once**: sums, percentages, dates and simple commands such as "flashlight on" work without waiting for the model, and show the working.
 - **Reads long documents**: picks the pages that match your question, names them, and says when it left something out.
-- **You decide what it may do**: set every tool to Allow, Ask or Off. Sending and deleting always ask.
+- **You decide what it may do**: most tools offer Allow, Ask or Off. Tools that send or delete offer only Ask or Off.
 - **Shows what it did**: a private list of actions, with undo for tasks, reminders, memories, apps, volume and flashlight.
 - **Backup**: one encrypted file with your chats, memory, tasks and apps. API keys and models are left out.
 - **Remembers**: a profile and facts you ask it to keep, all editable.
 - **Sees and hears**: photos, videos and sound files. Speech appears as live text when the phone has offline recognition; otherwise the model writes it down.
-- **Builds apps**: small offline HTML apps that can go on the home screen. It estimates the time first, and gives every app the same monochrome design.
-- **Documents**: makes PDF files, Word documents, slides and poster images, with a preview in the chat.
+- **Builds apps**: small offline HTML apps that can go on the home screen. It estimates the time first, and gives new apps the same monochrome design.
+- **Documents**: makes PDF files, Word documents, slides and poster images. The chat shows a preview of images and PDFs.
 - **Runs code**: JavaScript in an offline sandbox, without internet or file access.
 - **Searches the web**: weather, news and Wikipedia. It asks first by default.
-- **Models and connections**: choose any LiteRT-LM model from the models folder, or use an optional OpenAI-compatible API. The API key is encrypted on the phone. The usage page shows tokens and estimated costs, with daily and monthly spending limits.
-- **Your computer's model**: scan a code from Phonent for PC and the phone uses the bigger model on your own computer. See below.
+- **Models and connections**: choose any LiteRT-LM model from the models folder, or use an optional OpenAI-compatible API. The API key is encrypted on the phone. The usage page shows tokens and estimated costs, with daily and monthly spending limits. A limit is checked before each request, so one request can go a little over.
+- **Your computer's model**: scan a code from Phonent for PC and the phone uses the bigger model on your own computer. See above.
 - **MCP servers**: adds tools from connected servers. It asks before running tools that can change something.
 - **Chat**: search chats, edit messages, answer again, improve answers and add reactions. A thinking panel shows thinking and steps. The layout adapts to wide screens.
 - **Preferences**: tone, reply length and creativity. The interface supports English, French, Arabic and Spanish.
@@ -168,7 +172,7 @@ The phone app is in `app/src/main/java/local/phonent`, Phonent for PC in `pc`.
 | --- | --- |
 | `Brain.kt` | Loads the model and runs the agent loop |
 | `Tools.kt`, `Checks.kt` | What the agent can do, and the check before each action |
-| `Access.kt` | Allow, Ask or Off for every tool |
+| `Access.kt` | Tool settings, with only Ask or Off for tools that send or delete |
 | `ActionLog.kt` | The list of actions, and undo |
 | `Instant.kt`, `Exact.kt` | Answers without the model |
 | `Translate.kt` | Translating given text |

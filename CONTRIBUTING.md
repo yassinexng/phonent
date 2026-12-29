@@ -4,6 +4,8 @@ Phonent is an offline assistant for Android. See `README.md` for what it does.
 
 ## Build and test
 
+See [Testing Phonent](docs/TESTING.md) for setup, virtual phone tests, GitHub checks and how the reliability table is measured.
+
 You need JDK 21 and Android SDK 36. Gradle comes with the project.
 
 Test and build the Android app:
