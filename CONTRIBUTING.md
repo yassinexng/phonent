@@ -14,7 +14,7 @@ Test and build the Android app:
 ./gradlew test assembleDebug
 ```
 
-Test Phonent for PC on Linux or Windows, with Python 3.10 or newer: see [Phonent for PC](docs/TESTING.md#phonent-for-pc).
+Test Phonent for PC with Python 3.10 or newer on Linux, or 3.12 or newer on Windows: see [Phonent for PC](docs/TESTING.md#phonent-for-pc).
 
 ### Signed release
 
@@ -51,6 +51,7 @@ The phone app is in `app/src/main/java/local/phonent`:
 | `Translate.kt` | Translating given text |
 | `Pages.kt` | Finding the right pages in a document |
 | `Backup.kt` | The encrypted backup |
+| `PrivateActivity.kt` | The app lock, for every screen |
 | `Api.kt` | OpenAI-compatible API, encrypted key storage and usage tracking |
 | `Computer.kt` | The encrypted link to the model on your computer |
 | `Mcp.kt` | MCP server connections and tools |
@@ -63,7 +64,7 @@ The phone app is in `app/src/main/java/local/phonent`:
 | `Web.kt`, `Media.kt`, `People.kt` | Search, attachments, contacts and WhatsApp |
 | `Voice.kt`, `Listen.kt` | Recording and live speech |
 | `MainActivity.kt`, `Screens.kt`, `ChatScreen.kt`, `VoiceSheet.kt` | Interface |
-| `Look.kt`, `Ui.kt` | Themes, glass and shared parts |
+| `Look.kt`, `Tone.kt`, `Ui.kt` | Themes, colours, glass and shared parts |
 | `Widgets.kt`, `Vibe.kt`, `MiniApps.kt` | Widgets, wallpapers, built apps |
 
 Phonent for PC is in `pc`:

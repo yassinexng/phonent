@@ -15,7 +15,7 @@ things like tool permissions, quick answers, undo and backup. You don't need a p
 
 ## Phonent for PC
 
-Use Python 3.10 or newer. The tests use a fake model server.
+Use Python 3.10 or newer on Linux, or 3.12 or newer on Windows. The tests use a fake model server.
 
 Linux:
 
@@ -87,23 +87,28 @@ python3 tests/small_phone.py app/build/outputs/apk/debug/app-debug.apk
 The script installs the APK and opens the guide and home screen. It checks two
 percentage answers, two alarm requests and the flashlight request. For a poem,
 it must say that there is no model. A scripted stand-in then calls one tool and answers.
-The script turns the screen sideways and back, checks
+The script opens an inner page and goes Back, turns the screen sideways and back, checks
 that the app uses less than 400 MB and looks for crashes or freezes. Add `report.md`
 after the APK path to append the results to a file.
+
+## Checks that need you
+
+`tools/phone-check` walks you through the checks only a phone's owner can do, on a real
+phone with the test app. It explains each one and waits for a yes.
 
 ## What GitHub checks
 
 [Build and test](../.github/workflows/ci.yml) runs on every pull request and every
-push to `main`:
+push to `main` or a `work` branch:
 
 - `app` runs the app tests, builds the debug APK and fails if it grew by more than 10%.
 - `pc` runs the PC tests with Python 3.10 and 3.13.
 - `lint` runs Android's own code checks.
-- `words` checks that every sentence exists in all four languages.
+- `words` checks that every sentence of the app exists in all four languages.
 - `privacy` looks for keys, addresses, phone numbers and personal paths.
 
-[Virtual phones](../.github/workflows/phones.yml) also runs on every pull request and
-push to `main` or a `work` branch. It starts eight kinds of virtual phone with 2 to 8 GB of memory, from
+[Virtual phones](../.github/workflows/phones.yml) also runs on every pull request to `main` and
+every push to `main` or a `work` branch. It starts eight kinds of virtual phone with 2 to 8 GB of memory, from
 small phones to tablets, in English, French, Arabic and Spanish. Some are offline, almost
 full, restarted, or have the app closed in the background. A scripted stand-in answers in
 place of the model.
