@@ -1,0 +1,38 @@
+name: Nightly small models
+
+"on":
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check for small model tests
+        id: files
+        run: |
+          if [[ -f tests/small_models.py && -f tests/small_model.json ]]; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Skipped: small model tests need both tests/small_models.py and tests/small_model.json.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        if: steps.files.outputs.ready == 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - if: steps.files.outputs.ready == 'true'
+        run: python3 tests/small_models.py
