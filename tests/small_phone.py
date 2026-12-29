@@ -139,6 +139,8 @@ def run(args):
     words = labels(args.language)
     def home(): return any(t == words["New chat"] for *_, t in screen())
     sh(f"wm size {args.size}; wm density {args.density}", check=True)
+    # Google's own launcher can freeze on a slow host. Its pop-up must not cover the app; logcat() still finds ours.
+    sh("settings put global hide_error_dialogs 1", check=True)
     rotate(args.landscape)
     check("Display size and density", sh("wm size").split()[-1] == args.size and sh("wm density").split()[-1] == str(args.density))
     check("Installs", "Success" in adb("install", "-r", "-g", args.apk, wait=240))

@@ -60,7 +60,7 @@ push to `main`:
 - `privacy` looks for keys, addresses, phone numbers and personal paths.
 
 [Virtual phones](../.github/workflows/phones.yml) also runs on every pull request and
-push to `main`. It starts eight kinds of virtual phone with 2 to 8 GB of memory, from
+push to `main` or a `work` branch. It starts eight kinds of virtual phone with 2 to 8 GB of memory, from
 small phones to tablets, in English, French, Arabic and Spanish. Some are offline, almost
 full, restarted, or have the app closed in the background. A scripted stand-in answers in
 place of the model.

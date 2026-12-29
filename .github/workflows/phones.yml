@@ -2,7 +2,7 @@ name: Virtual phones
 
 "on":
   push:
-    branches: [main]
+    branches: [main, "work/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -68,7 +68,7 @@ jobs:
           disk-size: 3G
           force-avd-creation: false
           disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -wipe-data -memory ${{ matrix.ram }}
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -wipe-data -memory ${{ matrix.ram }} -skin ${{ matrix.size }}
           script: >-
             python3 tests/small_phone.py app/build/outputs/apk/debug/app-debug.apk "$GITHUB_STEP_SUMMARY"
             --size ${{ matrix.size }} --density ${{ matrix.density }} --language ${{ matrix.language }}

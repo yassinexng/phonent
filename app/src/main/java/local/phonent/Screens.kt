@@ -479,7 +479,12 @@ object Welcome {
         val dots = row().apply { gravity = Gravity.CENTER; repeat(pages.size + 1) { i -> addView(View(m).apply { background = glass(4, if (i == n) Glass.Kind.SOLID else Glass.Kind.PANE) }, size(if (i == n) 24 else 8, 8, start = 3, end = 3)) } }
         column().apply {
             setPadding(dp(24), dp(16), dp(24), dp(20))
-            if (resources.configuration.screenHeightDp < 560) {
+            val screen = resources.configuration
+            if (screen.screenHeightDp < 560 && screen.screenWidthDp >= 560) {
+                // Lying down there is no height for a picture above the words, so it stands beside them.
+                dots.layoutParams = size(-1, top = 16, bottom = 12)
+                addView(row(art.apply { layoutParams = size(0, 240, 1f) }, scroll(column(words, dots)).apply { layoutParams = size(0, -1, 1.5f, start = 16) }), size(-1, 0, 1f))
+            } else if (screen.screenHeightDp < 560) {
                 art.layoutParams = size(-1, 240)
                 dots.layoutParams = size(-1, top = 24, bottom = 20)
                 addView(scroll(column(art, words, dots)), size(-1, 0, 1f))
