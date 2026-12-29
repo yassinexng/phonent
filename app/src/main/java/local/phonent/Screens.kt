@@ -345,9 +345,11 @@ object Screens {
             val h = hue ?: 0f
             val dot = View(m).apply { background = Glass(look, 16 * density, density, Glass.Kind.PANE, Tone.HSLToColor(floatArrayOf(h, if (i == 0 || hue == null) 0f else .55f, .62f))) }
             list.addView(tap(row().apply {
+                isBaselineAligned = false
                 addView(dot, size(32, 32))
-                addView(text(name, bold = i == look.theme), size(0, weight = 1f, start = 16))
-                if (i == look.theme) addView(text("✓", 18f, look.accent, true))
+                val label = text(name, bold = i == look.theme)
+                val words = if (i == look.theme) pair(label, text("✓", 18f, look.accent, true)) else label
+                addView(words, size(0, weight = 1f, start = 16))
                 background = ripple(glass(20, if (i == look.theme) Glass.Kind.PANE else Glass.Kind.PANE)); setPadding(dp(16), dp(14), dp(16), dp(14))
             }) { p.edit().putInt("theme", i).apply(); m.restyle() }, size(-1, top = 8))
         }

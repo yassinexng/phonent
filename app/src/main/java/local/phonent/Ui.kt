@@ -8,7 +8,7 @@ import android.graphics.Outline
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.RippleDrawable
 import android.text.InputType
-import android.text.TextUtils
+import android.text.Layout
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -21,7 +21,9 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Space
 import android.widget.TextView
+import kotlin.math.ceil
 
 /** Building blocks shared by every screen, so spacing, type and glass stay the same. */
 open class Ui(val a: Activity, val look: Look) {
@@ -78,7 +80,6 @@ open class Ui(val a: Activity, val look: Look) {
         gravity = Gravity.CENTER
         minHeight = dp(48)
         setPadding(dp(18), 0, dp(18), 0)
-        maxLines = 1
     }, action)
 
     fun round(id: Int, says: String, size: Int = 48, main: Boolean = false, plain: Boolean = false, action: () -> Unit) = tap(ImageView(a).apply {
@@ -105,10 +106,36 @@ open class Ui(val a: Activity, val look: Look) {
     fun card(vararg views: View, tint: Int? = null, radius: Int = 24) = column(*views).apply { background = ripple(glass(radius, tint = tint)); setPadding(dp(16), dp(16), dp(16), dp(16)); clipToOutline = true }
 
     /** A menu row: icon, name, current value, arrow. */
-    fun item(id: Int, name: String, value: String = "", action: () -> Unit) = tap(row(
-        icon(id), text(name).apply { layoutParams = size(0, weight = 1f, start = 16) },
-        text(value, 14f, look.soft).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; maxWidth = dp(150) }, icon(R.drawable.i_chevron, look.soft, 20),
-    ).apply { minimumHeight = dp(56); setPadding(dp(16), 0, dp(12), 0); background = ripple(ColorDrawable(0)) }, action)
+    fun item(id: Int, name: String, value: String = "", action: () -> Unit) = tap(row().apply {
+        isBaselineAligned = false
+        addView(icon(id))
+        val label = text(name).apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START }
+        val words = if (value.isEmpty()) label else pair(label, text(value, 16f, look.soft))
+        addView(words, size(0, weight = 1f, start = 16, end = 4))
+        addView(icon(R.drawable.i_chevron, look.soft, 20))
+        minimumHeight = dp(56); setPaddingRelative(dp(16), dp(8), dp(12), dp(8)); background = ripple(ColorDrawable(0))
+    }, action)
+
+    /** Only the space between the icons is available, and it can change on rotation. */
+    internal fun pair(label: TextView, value: TextView): LinearLayout = object : LinearLayout(a) {
+        init {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            value.textAlignment = TEXT_ALIGNMENT_VIEW_START
+            addView(label, size(-2))
+            addView(Space(a), size(12, 4, 1f))
+            addView(value, size(-2))
+        }
+
+        // Keep one focusable click target, including when the text group is activated directly.
+        override fun performClick() = (parent as? View)?.performClick() ?: false
+
+        override fun onMeasure(w: Int, h: Int) {
+            fun TextView.naturalWidth() = ceil(Layout.getDesiredWidth(text, paint)).toInt()
+            val needed = label.naturalWidth() + dp(12) + value.naturalWidth()
+            orientation = if (MeasureSpec.getMode(w) != MeasureSpec.UNSPECIFIED && needed > MeasureSpec.getSize(w)) VERTICAL else HORIZONTAL
+            super.onMeasure(w, h)
+        }
+    }
 
     fun scroll(content: View) = ScrollView(a).apply { addView(content); isVerticalScrollBarEnabled = false; clipToPadding = false }
     fun <T : View> rounded(v: T, radius: Int) = v.apply {
@@ -135,7 +162,8 @@ open class Ui(val a: Activity, val look: Look) {
             list.addView(tap(text(name).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = dp(52); background = ripple(ColorDrawable(0)) }) { d.dismiss(); action() }, size(-1))
         }
         body.addView(list, size(-1, top = 8))
-        d.setContentView(scroll(body))
+        // A dialog has its own window, outside the activity's language-directed stage.
+        d.setContentView(scroll(body).apply { layoutDirection = if (Words.rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR })
         d.window!!.apply {
             setBackgroundDrawable(ColorDrawable(0))
             setGravity(Gravity.BOTTOM)
