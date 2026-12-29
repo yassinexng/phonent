@@ -248,6 +248,11 @@ class Brain private constructor(private val c: Context) {
             return remember(text, it.text)
         }
         if (quick == null) { if (api != null) Usage.blocked(c, api)?.let { return ui.reply(it) } else if (!paper) load(media != null, ui) }
+        if (media == null && quick == null && Translate.asks(text)) {
+            ui.status("Thinking…")
+            val answer = once(Translate.RULE, text, ui, heat = .1 + extra) { ui.reply(it) }
+            return if (stopped) resetChat() else remember(text, answer)
+        }
         if (turns >= 8) resetChat()
         turns++
         if (media != null) ui.status(if (paper) "Reading…" else "Looking…")
