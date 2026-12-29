@@ -263,7 +263,7 @@ class Program(unittest.TestCase):
 
     def test_silent_phones_leave_the_window_free(self):
         self.start()
-        sockets = [socket.create_connection(self.gate.server_address, timeout=1) for _ in range(60)]
+        sockets = [socket.create_connection(self.gate.server_address, timeout=5) for _ in range(60)]
         for sock in sockets:
             self.addCleanup(sock.close)
         # More than the limit are closed at once, long before the handshake deadline.

@@ -119,6 +119,7 @@ def turned(name, landscape):
             time.sleep(2)  # The app draws itself again.
             return screenshot(name) == landscape
         time.sleep(2)
+        close_others()  # Its pop-up can also hold the screen upright.
         rotate(landscape)  # Android can drop the lock while it is still starting its own apps.
     return False
 
