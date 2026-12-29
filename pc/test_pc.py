@@ -566,6 +566,7 @@ class Desktop(unittest.TestCase):
             folder = Path(name)
             with patch.object(desktop, 'os', SimpleNamespace(name='nt')), \
                     patch.object(desktop, 'user_sid', return_value='S-1-5-21-1'), \
+                    patch.object(Path, 'is_junction', create=True, return_value=False), \
                     patch.object(desktop, 'owner', return_value='S-1-5-21-1') as owner, \
                     patch.object(desktop, 'restrict') as restrict:
                 desktop.private_folder(folder)
