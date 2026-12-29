@@ -82,7 +82,7 @@ abstract class PrivateActivity : Activity() {
 
     /** Android 10 can only ask for the screen lock on a page of its own. */
     private var credential: ((Boolean) -> Unit)? = null
-    protected fun confirm(title: String, about: String?, result: (Boolean) -> Unit) {
+    protected fun ownerPage(title: String, about: String?, result: (Boolean) -> Unit) {
         if (credential != null) return result(false)
         val page = getSystemService(android.app.KeyguardManager::class.java).createConfirmDeviceCredentialIntent(Words.say(title), about)
         fun failed(why: String) { android.widget.Toast.makeText(this, Words.say(why), android.widget.Toast.LENGTH_LONG).show(); result(false) }
@@ -104,7 +104,7 @@ abstract class PrivateActivity : Activity() {
     private companion object { const val CREDENTIAL = 10 }
 
     internal fun authenticate(title: String, result: (Boolean) -> Unit) {
-        if (android.os.Build.VERSION.SDK_INT < 30) return confirm(title, null, result)
+        if (android.os.Build.VERSION.SDK_INT < 30) return ownerPage(title, null, result)
         val kinds = BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
         if (getSystemService(BiometricManager::class.java).canAuthenticate(kinds) != BiometricManager.BIOMETRIC_SUCCESS) {
             android.widget.Toast.makeText(this, Words.say("Set a screen lock on this phone first"), android.widget.Toast.LENGTH_LONG).show()

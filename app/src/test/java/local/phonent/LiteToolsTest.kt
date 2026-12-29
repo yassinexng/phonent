@@ -163,4 +163,12 @@ class LiteToolsTest {
         for (q in listOf("How much charge is left? Answer in words.", "Combien de charge reste-t-il ?", "كم بقي من الشحن؟", "¿Cuánta carga queda?"))
             assertTrue(q, "phone_status" in tools.shortlist(q))
     }
+
+    @Test fun everydayWordsOfferTheRightAction() {
+        val tools = Tools(RuntimeEnvironment.getApplication())
+        for ((q, tool) in listOf("Wake me up at half past six" to "set_alarm", "Écris à Lina que j'arrive" to "write_message", "Programa una reunión el lunes" to "add_event",
+            "وارسل بالواتساب الى سارة اني في الطريق" to "send_whatsapp", "Anota leche en la lista" to "add_task", "Mets la chanson suivante" to "media", "اين اقرب صيدلية؟" to "find_place"))
+            assertTrue(q, tool in tools.shortlist(q))
+        for (q in listOf("Why is the sky blue?", "Qui était Marie Curie ?", "¿Qué es una ballena?")) assertTrue(q, tools.shortlist(q).isEmpty())
+    }
 }

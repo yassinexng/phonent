@@ -379,7 +379,7 @@ class MainActivity : PrivateActivity(), Brain.Listener {
     /** Fingerprint, face or the phone's own PIN. Phonent never sees any of them. */
     private fun approve(person: People.Person, text: String, at: Long, answer: (Boolean) -> Unit) {
         if (Build.VERSION.SDK_INT < 30) {
-            return confirm("Approve this message", "${person.name} · ${Reminders.say(at)}\n$text", answer)
+            return ownerPage("Approve this message", "${person.name} · ${Reminders.say(at)}\n$text", answer)
         }
         val kinds = android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
         if (getSystemService(android.hardware.biometrics.BiometricManager::class.java).canAuthenticate(kinds) != android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS) {
