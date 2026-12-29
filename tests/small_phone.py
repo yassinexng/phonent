@@ -23,6 +23,7 @@ ASK = [  # request, expected reply, expected action
     ("Mets une alarme à 7h30", None, r"^set_alarm .*0?7:30"),
     ("Write a poem about the sea", r"choose a model|^offline$", None),  # there is no model here, so it must say so
 ]
+CRASH = re.compile(rf"(?:ANR in|Process:|>>>|Cmdline:) *{re.escape(APP)}\b")
 failed, lines = [], []
 
 def adb(*a, wait=60, **k):
@@ -114,7 +115,8 @@ def start():
 def logcat():
     log = adb("logcat", "-d", "-v", "brief", check=True)
     with (OUT / "logcat.txt").open("a", encoding="utf-8") as f: f.write(log)
-    bad = [l for l in log.splitlines() if re.search(rf"FATAL EXCEPTION|ANR in {re.escape(APP)}|Process: {re.escape(APP)}", l)]
+    # Every Java crash names its process. Other apps, such as Google's launcher, can crash on a slow host.
+    bad = [l for l in log.splitlines() if CRASH.search(l)]
     check("No crash or freeze", not bad and bool(sh(f"pidof {APP}").strip()), bad[:2] or "")
 
 def restart(case):
