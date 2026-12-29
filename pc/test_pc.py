@@ -1,4 +1,5 @@
 import base64
+from contextlib import suppress
 import hashlib
 import http.client
 from http.server import BaseHTTPRequestHandler
@@ -281,7 +282,11 @@ class Program(unittest.TestCase):
         self.start()
         with socket.create_connection(self.gate.server_address, timeout=2) as sock:
             closed = threading.Event()
-            threading.Thread(target=lambda: (sock.recv(1), closed.set()), daemon=True).start()
+            def wait():
+                with suppress(ConnectionError):  # Windows calls it a reset.
+                    sock.recv(1)
+                closed.set()
+            threading.Thread(target=wait, daemon=True).start()
             # The start of a TLS record, one byte at a time: each byte is in time, the whole is not.
             for byte in b'\x16\x03\x01\x02\x00' + b'\x01' * 95:
                 if closed.wait(.02):
