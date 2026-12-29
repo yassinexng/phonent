@@ -48,8 +48,14 @@ def screenshot(name):
     width, height = struct.unpack(">II", data[16:24])
     return width > height
 
+def close_others():
+    """Google's launcher can freeze on a slow host and cover the app. A freeze of ours stays, and logcat() fails on it."""
+    for name in set(re.findall(r"Application Not Responding: ([\w.]+)", sh("dumpsys window windows"))) - {APP}:
+        sh(f"am force-stop {name}")
+
 def screen():
     keep_almost_full()
+    close_others()
     sh(f"rm -f {DIR}/tree.txt; {SERVICE} -a tree")
     for _ in range(30):
         time.sleep(.5)
@@ -197,7 +203,11 @@ def run(args):
     screenshot("home")
     if args.case in ("kill", "reboot"):
         restart(args.case)
-        check("Returns to home", home())
+        ok = home()
+        for _ in range(4):  # Android's own start screens can still cover the app just after a restart.
+            if ok: break
+            time.sleep(5); sh(f"am start -W -n {APP}/local.phonent.MainActivity", wait=120); ok = home()
+        check("Returns to home", ok, "" if ok else [t for *_, t in screen()][:12])
     answers()
     for landscape in (not args.landscape, args.landscape):
         rotate(landscape)

@@ -1,6 +1,5 @@
 package local.phonent
 
-import android.app.Activity
 import android.app.ActivityManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -139,7 +138,7 @@ class TasksWidget : AppWidgetProvider() {
     companion object {
         fun refresh(c: Context) = c.push(TasksWidget::class.java) {
             val tab = Tasks.current(c)
-            val tasks = Tasks.all(c).filter { it.list == Tasks.lists[tab] }.sortedBy { it.done }
+            val tasks = if (Options.on(c, Options.appLock)) emptyList() else Tasks.all(c).filter { it.list == Tasks.lists[tab] }.sortedBy { it.done }
             RemoteViews(c.packageName, R.layout.w_tasks).apply {
                 dress(c, true, emptyList(), listOf(R.id.add, R.id.empty), listOf(R.id.ask))
                 listOf(R.id.tab0, R.id.tab1, R.id.tab2).forEachIndexed { i, id ->
@@ -242,6 +241,7 @@ class MusicWidget : AppWidgetProvider() {
 class WidgetTap : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val (what, tab) = (i.action ?: return).split(":")
+        if (what in listOf("task", "tab") && Options.on(c, Options.appLock)) return
         val controls = PlayerService.player?.transportControls
         when (what) {
             "tab" -> Tasks.choose(c, tab.toInt())
@@ -297,7 +297,7 @@ class PlayerService : NotificationListenerService() {
     companion object { @Volatile var player: MediaController? = null; private set }
 }
 
-class AddTaskActivity : Activity() {
+class AddTaskActivity : PrivateActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val pad = (20 * resources.displayMetrics.density).toInt()

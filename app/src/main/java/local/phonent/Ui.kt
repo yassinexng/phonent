@@ -97,7 +97,7 @@ open class Ui(val a: Activity, val look: Look) {
         setTextColor(look.text); setHintTextColor(look.soft)
         background = glass(16)
         setPadding(dp(16), dp(12), dp(16), dp(12))
-        minHeight = dp(52)
+        minimumHeight = dp(52) // The view's own: a one-line field resets minHeight.
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or if (lines > 1) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0
         maxLines = lines
         if (lines > 1) { minLines = 3; gravity = Gravity.TOP }
@@ -172,20 +172,22 @@ open class Ui(val a: Activity, val look: Look) {
             setLayout(a.resources.displayMetrics.widthPixels - dp(24), -2)
             attributes = attributes.apply { y = dp(16); if (android.os.Build.VERSION.SDK_INT >= 31) blurBehindRadius = dp(18) }
             if (android.os.Build.VERSION.SDK_INT >= 31) addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            if (a !is PrivateActivity || a.guarded) addFlags(WindowManager.LayoutParams.FLAG_SECURE)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             setDimAmount(.35f)
         }
         body.translationY = dp(60).toFloat()
         body.animate().translationY(0f).setDuration(220).setInterpolator(EASE)
-        d.show()
+        if (a is PrivateActivity) a.showSheet(d) else d.show()
         return d
     }
 
-    fun ask(title: String, value: String, hint: String, save: String = "Save", done: (String) -> Unit) {
+    fun ask(title: String, value: String, hint: String, save: String = "Save", secret: Boolean = false, done: (String) -> Unit) {
         val f = field(value, hint, 4)
         lateinit var d: Dialog
         d = sheet(title, extra = column(f, button(save, true) { d.dismiss(); done(f.text.toString().trim()) }.apply { layoutParams = size(-1, top = 12, bottom = 8) }))
         f.requestFocus()
+        if (secret) d.window!!.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         d.window!!.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
     }
 

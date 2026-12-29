@@ -1,8 +1,6 @@
 package local.phonent
 
 import android.Manifest
-import android.app.Activity
-import android.app.KeyguardManager
 import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -33,7 +31,7 @@ private fun MainActivity.listenForBack(): (() -> Unit)? {
 }
 
 /** Holds the screens, moves between them and passes the agent's news to the open conversation. */
-class MainActivity : Activity(), Brain.Listener {
+class MainActivity : PrivateActivity(), Brain.Listener {
     lateinit var ui: Ui
     val brain by lazy { Brain.get(this) }
     private lateinit var stage: FrameLayout
@@ -45,7 +43,6 @@ class MainActivity : Activity(), Brain.Listener {
     private var visible = false
     private var later: (() -> Unit)? = null
     private var removeBack: (() -> Unit)? = null
-    private var credential: ((Boolean) -> Unit)? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -76,10 +73,13 @@ class MainActivity : Activity(), Brain.Listener {
         if (Look.prefs(this).getBoolean("welcomed", false)) {
             home()
             when (reopen.also { reopen = null }) { "looks" -> open { Screens.looks(this) }; "settings" -> open { Settings.page(this) } }
-            receive(intent)
+            afterUnlock { receive(intent) }
         } else {
-            open { Welcome.page(this, 0) }
-            if (intent.action == Intent.ACTION_VIEW) receive(intent)
+            // Back still leads through the pages before the one that was left.
+            val at = Welcome.at(this)
+            for (n in 0 until at) trail.addLast { Welcome.page(this, n) }
+            open { Welcome.page(this, at) }
+            if (intent.action == Intent.ACTION_VIEW) afterUnlock { receive(intent) }
         }
     }
 
@@ -87,11 +87,14 @@ class MainActivity : Activity(), Brain.Listener {
         super.onConfigurationChanged(new)
         stage.requestApplyInsets()
         // Chats and forms keep what was typed; other pages are laid out again for the new shape.
-        if (talk == null && voice == null && trail.size == 1) stage.post { refresh() }
+        if (talk == null && voice == null && (trail.size == 1 || pages().lastOrNull()?.tag === Welcome)) stage.post { refresh() }
     }
 
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); receive(i) }
-    override fun onStart() { super.onStart(); visible = true; brain.stayAwake(); brain.warm(); Reminders.opened(this); if (!brain.busy) launch() }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); afterUnlock { receive(i) } }
+    override fun onStart() {
+        super.onStart()
+        afterUnlock { visible = true; brain.stayAwake(); brain.warm(); Reminders.opened(this); if (!brain.busy) launch() }
+    }
     override fun onDestroy() { if (brain.busy && asked != null) brain.stop(); super.onDestroy() }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putString("shot", shot?.path) }
     override fun onStop() { super.onStop(); visible = false; voice?.close(); if (!brain.busy) brain.restIn(60_000) }
@@ -173,34 +176,45 @@ class MainActivity : Activity(), Brain.Listener {
         if (i.action == Intent.ACTION_VIEW) {
             i.action = null
             val uri = i.data ?: return
-            if (Computer.legacyLink(uri)) {
-                ui.sheet("Not connected", Computer.outdated, "Got it" to {})
-                return
-            }
-            val offer = Computer.read(uri) ?: return toast(SCAN_AGAIN)
-            ui.sheet("Connect to this computer?", Computer.warning,
-                "Connect" to { connect(offer) }, extra = ui.column(ui.plain(offer.address), ui.plain(offer.model)),
-                dismissed = SCAN_AGAIN, decline = "Not now")
-            return
+            i.data = null
+            return offer(uri)
         }
+        if ((i.action == "seen" || i.action == "send") && !Reminders.fromNotification(this, i)) return
         if (i.action == "seen") {
             i.action = null
             // Any app can open this screen, so only a reminder that already rang may be cleared this way.
-            Reminders.all(this).firstOrNull { it.id == i.getIntExtra("id", 0) && it.person.isEmpty() && it.at <= System.currentTimeMillis() }?.let { Reminders.cancel(this, it.id) }
+            Reminders.all(this).firstOrNull { it.id == i.getIntExtra("id", 0) && it.person.isEmpty() && it.at <= System.currentTimeMillis() }?.let {
+                if (Options.on(this, Options.appLock)) ui.sheet("Reminders", null, "Done" to { Reminders.cancel(this, it.id) }, extra = ui.plain(it.text))
+                else Reminders.cancel(this, it.id)
+            }
             return
         }
         if (i.action == "send") {
             i.action = null
-            val item = Reminders.all(this).firstOrNull { it.id == i.getIntExtra("id", 0) } ?: return
+            val item = Reminders.all(this).firstOrNull { it.id == i.getIntExtra("id", 0) && it.person.isNotEmpty() && it.at <= System.currentTimeMillis() } ?: return
             return ui.sheet("Send to ${item.person}?", null, "Send message" to { deliver(item) }, "Don't send" to { Reminders.cancel(this, item.id); toast(Brain.NOT_SENT) },
                 extra = ui.column(ui.plain(item.number, 14f, ui.look.soft), ui.plain(item.text)), dismissed = Brain.NOT_SENT).let {}
         }
         if (i.action != Intent.ACTION_SEND) return
-        val file = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        val sent = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
             else i.getParcelableExtra<android.os.Parcelable>(Intent.EXTRA_STREAM) as? Uri
-        chat(draft = i.getStringExtra(Intent.EXTRA_TEXT), file = file?.takeIf { it.scheme == "content" })
+        val file = sent?.takeIf { it.scheme == "content" }
+        if (sent != null && (file == null || !Shared.granted(this, file))) return toast("This file can't be read.")
+        chat(draft = i.getStringExtra(Intent.EXTRA_TEXT), file = file)
         talk?.quoted = true
         i.action = null
+    }
+
+    /** A scanned or pasted link only asks. Nothing is contacted or saved before Connect. */
+    fun offer(uri: Uri) {
+        if (Computer.legacyLink(uri)) {
+            ui.sheet("Not connected", Computer.outdated, "Got it" to {})
+            return
+        }
+        val offer = Computer.read(uri) ?: return toast(SCAN_AGAIN)
+        ui.sheet("Connect to this computer?", Computer.warning,
+            "Connect" to { connect(offer) }, extra = ui.column(ui.plain(offer.address), ui.plain(offer.model)),
+            dismissed = SCAN_AGAIN, decline = "Not now")
     }
 
     private fun connect(offer: Offer) {
@@ -217,7 +231,8 @@ class MainActivity : Activity(), Brain.Listener {
                 val error = result.exceptionOrNull()
                 if (error != null) {
                     if (isDestroyed) return@runOnUiThread
-                    if (error is Computer.ScanAgain) ui.sheet("Not connected", error.message, "Got it" to {})
+                    if (error is Api.KeyRejected) ui.sheet("Not connected", Computer.replaced, "Got it" to {})
+                    else if (error is Computer.ScanAgain) ui.sheet("Not connected", error.message, "Got it" to {})
                     else ui.sheet("Not connected", Computer.unavailable, "Try again" to { connect(offer) }, dismissed = SCAN_AGAIN, decline = "Not now")
                 } else {
                     brain.switched()
@@ -256,6 +271,8 @@ class MainActivity : Activity(), Brain.Listener {
         val yes = results.any { it == PackageManager.PERMISSION_GRANTED }
         if (request == 2 && (results.isEmpty() || results.any { it != PackageManager.PERMISSION_GRANTED })) toast("You can still attach a photo or file directly in the chat.")
         if (request == 9 && !yes) toast("Notifications are off; you can still check reminders in Phonent.")
+        // The button that asked for them has done its work.
+        if (request == 9 && yes && talk == null && voice == null) refresh()
         if (request == 5) { contacts?.invoke(yes); contacts = null }
         val next = later
         if (request == MIC) { later = null; if (yes) next?.invoke() else toast("Allow the microphone in the app's settings to speak") }
@@ -275,7 +292,7 @@ class MainActivity : Activity(), Brain.Listener {
     /** Copies a model from anywhere on the phone into the models folder, then uses it. */
     private fun addModel(uri: Uri) {
         val (name, size) = contentResolver.query(uri, arrayOf("_display_name", "_size"), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) to it.getLong(1) else null } ?: return toast("This file can't be read.")
-        if (!name.endsWith(".litertlm", true)) return toast("Only .litertlm model files work.")
+        if (name == null || name != java.io.File(name).name || !name.endsWith(".litertlm", true)) return toast("Only .litertlm model files work.")
         val folder = Options.folder(this)
         if (folder.usableSpace < size + 500_000_000) return toast("There isn't enough free space for this model.")
         toast("Copying the model. This can take a few minutes.")
@@ -292,16 +309,16 @@ class MainActivity : Activity(), Brain.Listener {
     }
     private var shot: java.io.File? = null
     fun takePhoto() {
-        val f = Shared.fresh(this, "Photo.jpg").also { shot = it }
+        val f = Shared.temporary(this, "Photo.jpg").also { shot = it }
         val at = Shared.uri(this, f.name)
         val i = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT, at).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         i.clipData = android.content.ClipData.newRawUri("", at)
-        try { startActivityForResult(i, 4) } catch (e: Exception) { toast("No camera app is available") }
+        try { startActivityForResult(i, 4) } catch (e: Exception) { shot = null; f.delete(); toast("No camera app is available") }
     }
     fun pickBackup(save: Boolean) {
         val i = Intent(if (save) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(if (save) "application/octet-stream" else "*/*")
         if (save) i.putExtra(Intent.EXTRA_TITLE, "phonent-${java.time.LocalDate.now()}.backup")
-        try { startActivityForResult(i, if (save) 8 else 9) } catch (e: Exception) { toast("No app can open that") }
+        try { startActivityForResult(i, if (save) 8 else 9) } catch (e: Exception) { Settings.backup(this, null, save); toast("No app can open that") }
     }
     fun allowMedia() {
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO), 2)
@@ -309,13 +326,18 @@ class MainActivity : Activity(), Brain.Listener {
 
     @Deprecated("Enough for one picker")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
-        if (request == CREDENTIAL) {
-            val answer = credential
-            credential = null
-            answer?.invoke(result == RESULT_OK)
-            return
+        if (!confirmed(request, result)) afterUnlock { received(request, result, data) }
+    }
+    private fun received(request: Int, result: Int, data: Intent?) {
+        if (request == 4) { shot?.let {
+            val uri = Shared.uri(this, it.name)
+            revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            if (result == RESULT_OK && it.length() > 0) (talk ?: run { chat(); talk!! }).hold(uri) else it.delete()
+        }; shot = null }
+        else if (result == RESULT_OK && data?.data?.let { !Shared.granted(this, it, request == 8) } == true) {
+            if (request == 8 || request == 9) Settings.backup(this, null, request == 8)
+            toast("This file can't be read.")
         }
-        if (request == 4) { shot?.let { if (result == RESULT_OK && it.length() > 0) (talk ?: run { chat(); talk!! }).hold(Shared.uri(this, it.name)) else it.delete() }; shot = null }
         else if (request == Screens.WALLPAPER_PHOTO) { if (result == RESULT_OK) data?.data?.let { Screens.photo(this, it) } }
         else if (request == 8 || request == 9) Settings.backup(this, if (result == RESULT_OK) data?.data else null, request == 8)
         else if (request == 6) { if (result == RESULT_OK) data?.data?.let(::addModel) }
@@ -357,15 +379,7 @@ class MainActivity : Activity(), Brain.Listener {
     /** Fingerprint, face or the phone's own PIN. Phonent never sees any of them. */
     private fun approve(person: People.Person, text: String, at: Long, answer: (Boolean) -> Unit) {
         if (Build.VERSION.SDK_INT < 30) {
-            // Only the device credential can be required explicitly here; never accept a weak biometric.
-            if (credential != null) return answer(false)
-            val confirm = getSystemService(KeyguardManager::class.java).createConfirmDeviceCredentialIntent(
-                Words.say("Approve this message"), "${person.name} · ${Reminders.say(at)}\n$text")
-            if (confirm == null) { toast("Set a screen lock on this phone first"); return answer(false) }
-            credential = answer
-            try { startActivityForResult(confirm, CREDENTIAL) }
-            catch (_: Exception) { credential = null; toast("No app can open that"); answer(false) }
-            return
+            return confirm("Approve this message", "${person.name} · ${Reminders.say(at)}\n$text", answer)
         }
         val kinds = android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
         if (getSystemService(android.hardware.biometrics.BiometricManager::class.java).canAuthenticate(kinds) != android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS) {
@@ -394,7 +408,6 @@ class MainActivity : Activity(), Brain.Listener {
         private const val SCAN_AGAIN = "No new connection was made; scan the code on your computer to try again."
         const val UNCHANGED = "Nothing changed; you can try again here later."
         private const val MIC = 3
-        private const val CREDENTIAL = 10
         const val WIDE = 760
         private var reopen: String? = null
     }

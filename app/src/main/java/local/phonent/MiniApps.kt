@@ -1,7 +1,5 @@
 package local.phonent
 
-import android.annotation.SuppressLint
-import android.app.Activity
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
@@ -82,13 +80,11 @@ object MiniApps {
         c.getSystemService(ShortcutManager::class.java).requestPinShortcut(shortcut, null)
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
+    private const val POLICY = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; form-action 'none'; base-uri 'none'\">"
+
     fun web(c: Context, id: String, html: String, onError: (String) -> Unit) = WebView(c).apply {
-        settings.javaScriptEnabled = true
+        offline()
         settings.domStorageEnabled = true
-        settings.blockNetworkLoads = true
-        settings.allowFileAccess = false
-        settings.allowContentAccess = false
         webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(m: ConsoleMessage): Boolean {
                 if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) onError("${m.message()} (line ${m.lineNumber()})")
@@ -96,7 +92,7 @@ object MiniApps {
             }
         }
         // A separate origin for each app keeps their saved data apart.
-        loadDataWithBaseURL("https://$id.ink.invalid/", dress(c, html), "text/html", "utf-8", null)
+        loadDataWithBaseURL("https://$id.ink.invalid/", "<!doctype html>" + POLICY + dress(c, html), "text/html", "utf-8", null)
     }
 
     /** Fills the fields and presses every button once. True when there are buttons and none of them changes anything. */
@@ -122,7 +118,7 @@ object MiniApps {
     }
 }
 
-class MiniAppActivity : Activity() {
+class MiniAppActivity : PrivateActivity() {
     private var web: WebView? = null
 
     override fun onCreate(state: Bundle?) {

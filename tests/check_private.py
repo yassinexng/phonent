@@ -90,7 +90,7 @@ def check(path, line):
                path.parts[:3] in (("app", "src", "test"), ("app", "src", "androidTest")))
     if not example and host_address(line):
         yield "IP address"
-    if LONG.search(line):
+    if LONG.search(re.sub(r'(?i)"sha-?256"\s*:\s*"[\da-f]{64}"', "", line)):  # A labelled checksum is public.
         yield "long unexplained code"
     if phone(line):
         yield "phone number"

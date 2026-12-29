@@ -18,6 +18,8 @@ object Options {
     val buttons = Switch("buttons", "Reply buttons")
     val documents = Switch("documents", "Make documents")
     val code = Switch("code", "Run code")
+    // Device protection must not be imported from a backup.
+    val appLock = Switch("appLock", "App lock", false)
     val switches = listOf(thinking, tokens, avatar, buttons, documents, code)
 
     private fun prefs(c: Context) = c.getSharedPreferences("options", 0)

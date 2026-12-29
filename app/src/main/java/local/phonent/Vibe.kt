@@ -153,7 +153,7 @@ object Vibe {
     fun nativeScreen(c: Context, choice: Choice): Intent {
         val uri = if (choice is Photo) choice.uri else {
             val b = full(c, choice)
-            val file = Shared.file(c, "wallpaper_${choice.name}.png")
+            val file = Shared.temporary(c, "wallpaper.png")
             try { file.outputStream().use { check(b.compress(Bitmap.CompressFormat.PNG, 100, it)) } }
             finally { b.recycle() }
             Shared.uri(c, file.name)

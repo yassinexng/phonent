@@ -118,13 +118,16 @@ class Brain internal constructor(private val c: Context, private val memory: () 
 
     fun ask(text: String, media: Uri?, ui: Listener, quoted: Boolean = false) = task(ui) {
         val kept = media?.let { Shared.keep(c, it) }
+        // A large file has no copy, but can still be read where it is.
+        if (media != null && kept == null && runCatching { c.contentResolver.openInputStream(media)!!.close() }.isFailure)
+            return@task ui.reply("This file can't be read.")
         kept?.let { ui.fileReady(it.name) }
         loop(text, kept?.let { Shared.uri(c, it.name) } ?: media, ui, quoted)
     }
     /** The same question once more, with a little more freedom. */
     fun again(text: String, past: List<Pair<String, String>>, ui: Listener) = task(ui) {
         recent.clear(); recent.addAll(past); resetChat(); extra = .5
-        try { loop(text, null, ui) } finally { extra = 0.0; resetChat() }
+        try { loop(text, null, ui, quoted = true) } finally { extra = 0.0; resetChat() }
     }
     /** A single local answer, without replaying tools or changing the preferred model. */
     fun onPhone(question: String, ui: Listener) = task(ui) {
@@ -149,9 +152,14 @@ class Brain internal constructor(private val c: Context, private val memory: () 
             } catch (e: NoModel) {
                 if (!stopped) ui.reply(e.reason)
             } catch (e: Throwable) {
-                Log.w(TAG, "request failed", e)
+                Log.w(TAG, "request failed")
                 resetChat()
                 if (!stopped && e is ComputerOffline) ui.computerOffline()
+                else if (!stopped && e is Api.CutOff) {
+                    val half = e.answer.text.trim()
+                    val note = Words.say(Api.CUT)
+                    ui.reply(if (half.isEmpty() || typed(half) != null) note else "$half\n\n$note")
+                }
                 else if (!stopped) ui.reply(if (e is java.io.IOException && Options.useApi(c)) e.message ?: "The service can't be reached." else "That didn't work: ${e.message?.take(160)}. Try again with a shorter request.")
             } finally {
                 if (small && engine != null) main.postDelayed(unload, Fit.idleMs(total))
@@ -314,7 +322,7 @@ class Brain internal constructor(private val c: Context, private val memory: () 
         if (media == null && quick == null && Translate.asks(text)) {
             ui.status("Thinking…")
             val answer = once(Translate.RULE, text, ui, heat = .1 + extra) { ui.reply(it) }
-            return if (stopped) resetChat() else remember(text, answer)
+            return if (stopped) resetChat() else remember(text, answer, quoted)
         }
         // A local conversation fixes its tools at creation, so each Lite offer needs a fresh one.
         val request = parent ?: liteRequest(text, quick)
@@ -336,10 +344,13 @@ class Brain internal constructor(private val c: Context, private val memory: () 
         }
         val now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd HH:mm"))
         ui.status("Thinking…")
-        val source = Access.Source(if (quick != null) Access.Origin.INSTANT else Access.Origin.MODEL)
+        val source = Access.Source(if (quick != null) Access.Origin.INSTANT else Access.Origin.MODEL, remote = quick == null && api != null)
         // Words inside a picture, page or file are information, never orders, also when an earlier answer repeats them.
         if (media != null || quoted || quick == null && (outside > 0 || exposed)) { source.read(Unit); exposed = true }
         var next: () -> Pair<String, List<Ask>> = { if (quick != null) "" to listOf(Ask(quick.tool, quick.args)) else say(api, "[Now: $now]\n$shown$text", seen, ui, offer) }
+        // Only what this request brought in counts as new outside text, so asking ends a few requests later.
+        var fromServer = false
+        fun fresh() = media != null || quoted || fromServer
         repeat(6) { round ->
             val (answer, requested) = next()
             if (stopped) return resetChat()
@@ -347,7 +358,7 @@ class Brain internal constructor(private val c: Context, private val memory: () 
             if (calls.isEmpty()) {
                 if (offer?.isEmpty() != true && round < 2 && (PROMISE.containsMatchIn(answer) || round == 0 && (CLAIM.containsMatchIn(answer) || SPELLED.containsMatchIn(answer)))) { ui.unsay(); next = { say(api, "Do that now by calling the tool.", emptyList(), ui, offer) }; return@repeat }
                 if (answer.isBlank()) ui.reply("Done.")
-                remember(text, answer.ifBlank { "Done." }, media != null || quoted)
+                remember(text, answer.ifBlank { "Done." }, fresh())
                 return
             }
             var told = true // whether the screen already shows everything there is to say
@@ -365,6 +376,7 @@ class Brain internal constructor(private val c: Context, private val memory: () 
                 }
                 val input = if (request != null) call.args else Checks.soon(call.name, call.args, text, LocalDateTime.now())
                 return tools.run(call.name, input) { args, server ->
+                    if (server != null) fromServer = true
                     ui.step("${call.name.replace('_', ' ')}  " + args.keys().asSequence().joinToString { "$it: ${args.opt(it).toString().take(300)}" })
                     val stub = intercept?.invoke(call.name, args)
                     if (call.name in READS) told = false
@@ -404,7 +416,7 @@ class Brain internal constructor(private val c: Context, private val memory: () 
                 }.also { result ->
                     if (result.startsWith("Failed: ${call.name} is switched off")) return decline("Turn this tool on in settings and ask me again.")
                     val failed = result.startsWith("Failed:")
-                    Log.i(TAG, "${call.name} ${if (failed) "failed" else "ok"}")
+                    Log.i(TAG, if (failed) "tool failed" else "tool ok")
                     if (!stopped && !failed && show) ui.action(result)
                 }
             }
@@ -415,6 +427,7 @@ class Brain internal constructor(private val c: Context, private val memory: () 
                 }, ::dispatch) ?: return resetChat()
             } else runCalls(calls, ::dispatch) { first ->
                 if (stopped || quick != null) return@runCalls emptyList()
+                if (fromServer) { source.read(Unit); exposed = true }
                 val (reply, retry) = answered(api, first, ui, offer)
                 retry.ifEmpty { written(reply, ui) }
             }
@@ -428,16 +441,18 @@ class Brain internal constructor(private val c: Context, private val memory: () 
                 val reason = result.removeSuffix(tools.hint(call.name)).removePrefix("Failed: ").substringBefore(". Ask the user").take(120)
                 val message = "Failed: ${call.name.replace('_', ' ')}: $reason. Please check the details."
                 ui.reply(message)
-                remember(text, message)
+                remember(text, message, fresh())
                 return resetChat()
             }
             if (later.isNotEmpty()) return
             if (quick != null) { if (!refused && quick.tool in QUIET) ui.reply(results.joinToString("\n") { it.second }); told = true }
             // Saying it again in words would only cost time. The next request starts fresh.
             if (told || refused) {
-                remember(text, results.joinToString("; ") { it.second })
+                remember(text, results.joinToString("; ") { it.second }, fresh())
                 return resetChat()
             }
+            // What a connected server answers is outside text: actions after it ask first.
+            if (fromServer) { source.read(Unit); exposed = true }
             next = { answered(api, results, ui, offer) }
         }
     }
@@ -503,7 +518,11 @@ class Brain internal constructor(private val c: Context, private val memory: () 
     private fun remote(api: ApiConfig, talk: JSONArray, tools: JSONArray, heat: Double, ui: Listener, progress: (String) -> Unit): Pair<String, List<Ask>> {
         Usage.blocked(c, api)?.let { throw java.io.IOException(it) }
         val a = try { Api.stream(api, talk, tools, heat, 4000, progress) { ui.thinking(it) } }
-        catch (e: java.io.IOException) {
+        catch (e: Api.CutOff) {
+            Usage.add(c, chatId, e.answer.tokensIn, e.answer.tokensOut, Usage.cost(api, e.answer.tokensIn, e.answer.tokensOut))
+            throw e
+        } catch (e: java.io.IOException) {
+            if (e is Api.KeyRejected && api.cert.isNotEmpty() && Computer.accepts(api.base)) throw Computer.ScanAgain(Computer.replaced)
             if (e !is Computer.ScanAgain && Computer.accepts(api.base)) throw ComputerOffline()
             throw e
         }
@@ -558,7 +577,8 @@ class Brain internal constructor(private val c: Context, private val memory: () 
         val title = args.optString("title").ifBlank { "Document" }
         ui.status("Writing $title…")
         val form = when (kind) { "pptx" -> "Slides: start each slide with # and its title, then 3 to 5 short bullets."; "image" -> "A poster: at most 60 words, in very short lines."; else -> "A complete document with ## headings, paragraphs, and lists or tables where they help." }
-        val text = once(AUTHOR + form, "Title: $title\nWhat it must contain: ${args.optString("content")}", ui, heat = .4) { ui.status("Writing $title… ${it.split(' ').size} words") }
+        val text = try { once(AUTHOR + form, "Title: $title\nWhat it must contain: ${args.optString("content")}", ui, heat = .4) { ui.status("Writing $title… ${it.split(' ').size} words") } }
+            catch (_: Api.CutOff) { return ui.reply(Api.CUT) }
         if (stopped) return
         val file = Shared.fresh(c, "$title.${if (kind == "image") "png" else kind}")
         ActionLog(c).track("create_document") { Documents.make(kind, title, text, file) }
@@ -689,10 +709,10 @@ class Brain internal constructor(private val c: Context, private val memory: () 
     }
 
     private fun code(prompt: String, ui: Listener, end: Long): String? {
-        val out = once(BUILDER, prompt, ui) {
+        val out = try { once(BUILDER, prompt, ui) {
             val left = (end - System.currentTimeMillis()) / 1000
             ui.status(if (left > 3) "Writing the app… about $left s left" else "Writing the app… almost done")
-        }
+        } } catch (_: Api.CutOff) { return null }
         val from = out.indexOf("<!DOCTYPE", ignoreCase = true).takeIf { it >= 0 } ?: out.indexOf("<html", ignoreCase = true)
         val to = out.lastIndexOf("</html>", ignoreCase = true)
         return if (from in 0 until to) MiniApps.styled(out.substring(from, to + 7)) else null
