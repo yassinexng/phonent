@@ -48,8 +48,14 @@ def screenshot(name):
     width, height = struct.unpack(">II", data[16:24])
     return width > height
 
+def close_others():
+    """Google's launcher can freeze on a slow host and cover the app. A freeze of ours stays, and logcat() fails on it."""
+    for name in set(re.findall(r"Application Not Responding: ([\w.]+)", sh("dumpsys window windows"))) - {APP}:
+        sh(f"am force-stop {name}")
+
 def screen():
     keep_almost_full()
+    close_others()
     sh(f"rm -f {DIR}/tree.txt; {SERVICE} -a tree")
     for _ in range(30):
         time.sleep(.5)
