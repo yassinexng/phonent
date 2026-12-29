@@ -84,6 +84,8 @@ class Brain private constructor(private val c: Context) {
 
     val tools = Tools(c)
     internal var testModel: File? = null
+    /** The test build can supply model text, including typed calls, without loading an engine. */
+    internal var testReply: ((List<Pair<Ask, String>>) -> String)? = null
     val modelFile get() = testModel ?: Options.model(c)
     /** Set only by the test build, to check choices without acting on them. */
     internal var intercept: ((String, JSONObject) -> String?)? = null
@@ -247,7 +249,7 @@ class Brain private constructor(private val c: Context) {
             ui.reply(it.text)
             return remember(text, it.text)
         }
-        if (quick == null) { if (api != null) Usage.blocked(c, api)?.let { return ui.reply(it) } else if (!paper) load(media != null, ui) }
+        if (quick == null) { if (api != null) Usage.blocked(c, api)?.let { return ui.reply(it) } else if (!paper && testReply == null) load(media != null, ui) }
         if (media == null && quick == null && Translate.asks(text)) {
             ui.status("Thinking…")
             val answer = once(Translate.RULE, text, ui, heat = .1 + extra) { ui.reply(it) }
@@ -382,12 +384,14 @@ class Brain private constructor(private val c: Context) {
     }
 
     private fun say(api: ApiConfig?, text: String, seen: List<Content>, ui: Listener): Pair<String, List<Ask>> {
+        testReply?.let { return it(emptyList()).also(ui::reply) to emptyList() }
         if (api == null) return near(chat ?: open(), Message.user(Contents.of(seen + Content.Text(text))), ui) { ui.reply(it) }
         val talk = far ?: JSONArray().put(line("system", rules())).also { a -> recent.forEach { a.put(line("user", it.first)).put(line("assistant", it.second)) }; far = a }
         talk.put(JSONObject().put("role", "user").put("content", parts(text, seen)))
         return remote(api, talk, tools.json(), Options.temperature(c) + extra, ui) { ui.reply(it) }
     }
     private fun answered(api: ApiConfig?, results: List<Pair<Ask, String>>, ui: Listener): Pair<String, List<Ask>> {
+        testReply?.let { return it(results).also(ui::reply) to emptyList() }
         if (api == null) return near(chat ?: open(), Message.tool(Contents.of(results.map { Content.ToolResponse(it.first.name, it.second) })), ui) { ui.reply(it) }
         // A typed call has no service-generated ID to pair its response with.
         results.singleOrNull()?.first?.takeIf { it.typed }?.let { call ->
