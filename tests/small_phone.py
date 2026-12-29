@@ -97,7 +97,10 @@ def answers():
 
 def rotate(landscape):
     sh(f"settings put system accelerometer_rotation 0; settings put system user_rotation {int(landscape)}", check=True)
-    time.sleep(4)
+    for _ in range(15):  # A slow host needs longer. The caller still checks the result.
+        time.sleep(2)
+        if screenshot("turning") == landscape: break
+    time.sleep(2)  # The app draws itself again.
 
 def start():
     result = sh(f"am start -W -n {APP}/local.phonent.MainActivity", wait=120)
