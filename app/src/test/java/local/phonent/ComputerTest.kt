@@ -128,6 +128,28 @@ class ComputerTest {
         }
     }
 
+    @Test fun pastedLinkGetsTheSameQuestion() {
+        val app = RuntimeEnvironment.getApplication()
+        Look.prefs(app).edit().putBoolean("welcomed", true).commit()
+        val before = app.getSharedPreferences("api", 0).all
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fun paste(link: String): List<String> {
+            (Settings.page(main).labels().single { it.text.toString() == "Your computer" }.parent as View).performClick()
+            main.window.decorView.labels().last { it.text.toString() == "Paste a link" }.performClick()
+            val form = ShadowDialog.getLatestDialog()!!.window!!.decorView.labels()
+            form.single { it is android.widget.EditText }.text = " $link\n"
+            form.single { it.text.toString() == "Continue" }.performClick()
+            val shown = ShadowDialog.getLatestDialog()!!
+            return if (shown.isShowing) shown.window!!.decorView.labels().map { it.text.toString() } else emptyList()
+        }
+        val sheet = paste(link())
+        for (s in listOf("Connect to this computer?", address, model, "Connect", "Not now")) assertTrue(s, s in sheet)
+        ShadowDialog.getLatestDialog()!!.dismiss()
+        for (bad in listOf(link("https://203.0.113.1:80/v1"), "https://example.org", "mailto:nobody", "phonent:connect", ""))
+            assertTrue(bad, paste(bad).isEmpty())
+        assertEquals(before, app.getSharedPreferences("api", 0).all)
+    }
+
     @Test fun openingOnlyAsks() {
         val app = RuntimeEnvironment.getApplication()
         Look.prefs(app).edit().putBoolean("welcomed", true).commit()

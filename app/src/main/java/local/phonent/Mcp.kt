@@ -372,7 +372,7 @@ object Mcp {
     // ---- HTTP ----
 
     private fun rawPost(server: Server, session: SessionState, body: ByteArray, wantedId: Long?): Raw {
-        var current = Api.serverUrl(server.url.trim())
+        var current = Api.serverUrl(server.url.trim(), query = true)
         var redirects = 0
         while (true) {
             val conn = current.openConnection() as? HttpURLConnection
@@ -413,7 +413,7 @@ object Mcp {
                     } catch (e: MalformedURLException) {
                         throw IOException("Server redirect address is not valid")
                     }
-                    Api.serverUrl(next.toString())
+                    Api.serverUrl(next.toString(), query = true)
                     if (!next.protocol.equals(current.protocol, true) ||
                         !next.host.equals(current.host, true) ||
                         effectivePort(next) != effectivePort(current)

@@ -22,6 +22,9 @@ internal fun sensitiveClip(text: String) = ClipData.newPlainText("Phonent", text
     description.extras = android.os.PersistableBundle().apply { putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true) }
 }
 
+/** Marks a message whose words came from another app, also after the chat was closed. */
+private const val QUOTED = "quoted"
+
 /** One conversation: the lines, what is happening now, and the box to write in. */
 class ChatScreen(private val main: MainActivity, val chat: Chat) {
     private val ui = main.ui
@@ -146,6 +149,7 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
         input.setText("")
         begin()
         note("me", text)
+        if (from) chat.lines.last().mark = QUOTED
         main.brain.ask(text, sent, main, from)
         face()
     }
@@ -279,7 +283,7 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
     // Changing what was said
 
     private fun mine(line: Chat.Line) = ui.sheet("Your message", null, "Edit and send again" to {
-        ui.ask("Edit your message", line.text, "", "Send") { if (it.isNotEmpty() && !main.brain.busy) { cut(chat.lines.indexOf(line)); quoted = true; send(it) } }
+        ui.ask("Edit your message", line.text, "", "Send") { if (it.isNotEmpty() && !main.brain.busy) { cut(chat.lines.indexOf(line)); if (line.mark == QUOTED) quoted = true; send(it) } }
     }, "Copy" to { copy(line.text) })
     private fun copy(text: String) = main.getSystemService(ClipboardManager::class.java).setPrimaryClip(sensitiveClip(text))
     /** Drops everything from this line on, on screen and for the model. */

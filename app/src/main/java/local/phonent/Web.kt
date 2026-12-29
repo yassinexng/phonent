@@ -81,12 +81,20 @@ object Web {
 
     private fun Future<String>?.result() = runCatching { this?.get(8, TimeUnit.SECONDS) }.getOrNull() ?: ""
 
-    private fun get(url: String): String = (URL(url).openConnection() as javax.net.ssl.HttpsURLConnection).run {
+    private fun get(url: String, hops: Int = 3): String = (URL(url).openConnection() as javax.net.ssl.HttpsURLConnection).run {
         instanceFollowRedirects = false
         connectTimeout = 4000
         readTimeout = 5000
         setRequestProperty("User-Agent", "Phonent/1.0 (Android)")
-        try { inputStream.bufferedReader().use { it.readText() } } finally { disconnect() }
+        try {
+            if (responseCode in 300..399 && hops > 0) {
+                // The search words go only to the site that was asked. Google News adds a country to its own address.
+                val from = URL(url)
+                val next = URL(from, getHeaderField("Location").orEmpty())
+                check(next.protocol == "https" && next.host == from.host) { "the site has moved" }
+                get(next.toString(), hops - 1)
+            } else inputStream.bufferedReader().use { it.readText() }
+        } finally { disconnect() }
     }
     private fun plain(html: String) = Html.fromHtml(html, 0).toString().replace(Regex("\\s+"), " ").trim()
 

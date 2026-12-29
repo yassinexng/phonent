@@ -43,9 +43,11 @@ class PrivacyTest {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
         val m = activity.get()
         val dialog = m.ui.sheet("Backup")
-        for (window in listOf(m.window, dialog.window!!)) assertEquals(secure, window.attributes.flags and secure)
+        for (window in listOf(m.window, dialog.window!!)) assertEquals(0, window.attributes.flags and secure)
         Options.flip(c, Options.appLock)
         activity.pause().stop()
+        assertEquals(secure, m.window.attributes.flags and secure)
+        assertEquals(secure, m.ui.sheet("Backup").window!!.attributes.flags and secure)
         assertEquals(View.INVISIBLE, m.requireViewById<View>(android.R.id.content).visibility)
         assertFalse(dialog.window!!.decorView.isShown)
         val fresh = Robolectric.buildActivity(MainActivity::class.java).create().get()
@@ -80,14 +82,28 @@ class PrivacyTest {
         assertEquals(3, current().count { it == Words.say("Off") })
     }
 
-    @Test fun remoteModelCannotSilentlyReadOrAct() {
+    @Test fun screenshotsAreOffOnlyWhileASecretIsShown() {
+        val m = main()
+        val field = android.widget.EditText(m)
+        m.hideFromScreenshots(field)
+        val page = m.requireViewById<ViewGroup>(android.R.id.content)
+        assertEquals(0, m.window.attributes.flags and secure)
+        page.addView(field)
+        assertEquals(secure, m.window.attributes.flags and secure)
+        page.removeView(field)
+        assertEquals(0, m.window.attributes.flags and secure)
+    }
+
+    @Test fun remoteModelAsksBeforeItGetsAPhotoAndOutsideTextMakesActionsAsk() {
         val source = Access.Source(Access.Origin.MODEL, remote = true)
-        for (tool in listOf("look_at_latest", "read_tasks", "set_alarm", "web_search")) {
-            Access.set(c, tool, Access.Mode.ALLOW)
-            assertTrue(Access.check(c, tool, source) is Verdict.Ask)
-            Access.set(c, tool, Access.Mode.OFF)
-            assertTrue(Access.check(c, tool, source) is Verdict.Blocked)
-        }
+        Access.set(c, "look_at_latest", Access.Mode.ALLOW)
+        assertTrue(Access.check(c, "look_at_latest", source) is Verdict.Ask)
+        Access.set(c, "set_alarm", Access.Mode.ALLOW)
+        assertTrue(Access.check(c, "set_alarm", source) is Verdict.Run)
+        source.read(Unit)
+        assertTrue(Access.check(c, "set_alarm", source) is Verdict.Ask)
+        Access.set(c, "set_alarm", Access.Mode.OFF)
+        assertTrue(Access.check(c, "set_alarm", source) is Verdict.Blocked)
     }
 
     @Test fun noBorrowedFileAccessAndOnlyTemporaryCopiesExpire() {
@@ -131,6 +147,8 @@ class PrivacyTest {
             assertFalse(failure.message.orEmpty().contains("token"))
         }
         assertEquals("http", Api.serverUrl("http://localhost/v1").protocol)
+        // Some MCP servers have a query in their address.
+        assertEquals("a=1", Api.serverUrl("https://localhost/mcp?a=1", query = true).query)
     }
 
     @Suppress("DEPRECATION")

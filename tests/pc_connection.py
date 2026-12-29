@@ -81,13 +81,19 @@ def decode(svg):
 
 
 class Window:
-    def __init__(self, port, stub, emulator):
-        self.port, self.stub = port, stub
+    def __init__(self, url, stub, emulator):
+        # Open the printed address as a browser would: it works once and leaves a session cookie.
+        self.port, self.stub = url.port, stub
         self.headers = {}
+        require(self.status('/') == 403, 'Control page open to everyone')
+        opened = self.get(f'{url.path}?{url.query}').decode('utf-8')
+        token = re.search(r"'phonent\.token','([\w-]+)'", opened)
+        require(token and self.cookie, 'Missing session')
+        self.headers = {'Cookie': self.cookie}
         page = self.get('/').decode('utf-8')
-        token = re.search(r'<script nonce="([\w-]+)"', page)
-        require(token and 'X-Phonent' in page and '/api/' in page, 'Missing control page')
-        self.headers = {'X-Phonent': token[1], 'Content-Type': 'application/json'}
+        require('X-Phonent' in page and '/api/' in page and token[1] not in page, 'Missing control page')
+        self.headers.update({'X-Phonent': token[1], 'Content-Type': 'application/json'})
+        require(self.status(f'{url.path}?{url.query}') == 403, 'Address works twice')
         deadline = time.monotonic() + 30  # A slow computer can miss the model server at first.
         state = self.api('state')
         while not any(s['models'] == [MODEL] for s in state['servers']):
@@ -101,13 +107,23 @@ class Window:
         self.api('address', dict(address=host))
         self.link = self.offer(self.api('share', dict(on=True)))
 
+    def status(self, path):
+        conn = http.client.HTTPConnection(LOCAL, self.port, timeout=15)
+        try:
+            conn.request('GET', path, headers=self.headers)
+            with conn.getresponse() as response:
+                return response.status
+        finally:
+            conn.close()
+
     def get(self, path, body=None):
         conn = http.client.HTTPConnection(LOCAL, self.port, timeout=15)
         try:
             data = None if body is None else json.dumps(body)
             conn.request('GET' if data is None else 'POST', path, data, self.headers)
             with conn.getresponse() as response:
-                require(response.status == 200, f'{path}: HTTP {response.status}')
+                require(response.status == 200, f'{path.partition("?")[0]}: HTTP {response.status}')
+                self.cookie = (response.headers['Set-Cookie'] or '').partition(';')[0]
                 if path == '/api/qr':
                     require(response.headers.get_content_type() == 'image/svg+xml', 'Wrong QR media type')
                 return response.read()
@@ -176,13 +192,13 @@ def running(command, emulator=False):
         root = Path(tmp) / 'Config é'
         proc = subprocess.Popen([*command, '--no-window', '--window-port', '0'], cwd=tmp,
                                 env=dict(os.environ, APPDATA=str(root), XDG_CONFIG_HOME=str(root)),
-                                stdout=subprocess.PIPE, encoding='utf-8')
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, encoding='utf-8')
         try:
             ready = queue.Queue()
             threading.Thread(target=lambda: ready.put(proc.stdout.readline()), daemon=True).start()
             line = ready.get(timeout=60)
             require(line.startswith('Phonent: http://'), 'Desktop failed to start')
-            window = Window(urlsplit(line.split()[1]).port, stub, emulator)
+            window = Window(urlsplit(line.split()[1]), stub, emulator)
             check_files(root / 'phonent')
             yield window
             require(proc.poll() is None, 'Desktop exited during test')

@@ -171,7 +171,8 @@ open class Ui(val a: Activity, val look: Look) {
             setGravity(Gravity.BOTTOM)
             setLayout(a.resources.displayMetrics.widthPixels - dp(24), -2)
             attributes = attributes.apply { y = dp(16); blurBehindRadius = dp(18) }
-            addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND or WindowManager.LayoutParams.FLAG_SECURE)
+            addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            if (a !is PrivateActivity || a.guarded) addFlags(WindowManager.LayoutParams.FLAG_SECURE)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             setDimAmount(.35f)
         }

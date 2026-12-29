@@ -104,6 +104,9 @@ object Settings {
             list.addView(text(step), size(-1, top = 16))
         }
         list.addView(text("Anyone with the code can use the model but can't access your files.", 16f, look.soft), size(-1, top = 16))
+        list.addView(button("Paste a link") {
+            ask("Paste a link", "", "phonent://connect", "Continue") { m.offer(android.net.Uri.parse(it)) }
+        }, size(-1, top = 16))
         val base = Api.load(m).base
         if (Computer.legacy(base)) list.addView(text(Computer.outdated), size(-1, top = 16))
         if (Options.useApi(m) && (Computer.accepts(base) || Computer.legacy(base))) {
@@ -228,6 +231,7 @@ object Settings {
         inputType = kind; contentDescription = Words.say(label)
         if (kind and InputType.TYPE_MASK_VARIATION == InputType.TYPE_TEXT_VARIATION_PASSWORD) {
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            (context as? PrivateActivity)?.hideFromScreenshots(this)
             isSaveEnabled = false
         }
         form.addView(text(label, 14f, look.soft), size(-1, bottom = 6)); form.addView(this, size(-1, bottom = 14))

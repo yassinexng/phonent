@@ -12,6 +12,7 @@ from small_phone import APP, adb, sh
 
 
 CHANGED = "This computer's certificate is not the one you connected to. Scan its code again if you trust it."
+REPLACED = "The code on your computer was replaced. Scan the new one to connect again."
 OFFLINE = ("The computer can't be reached. Check that both are on the same network, "
            "sharing is on, and the computer's firewall lets Phonent in.")
 
@@ -82,7 +83,7 @@ def test(program, apk):
         pc.check(1, 2)
 
         pc.rotate()
-        ask('Why is sand yellow', OFFLINE)
+        ask('Why is sand yellow', REPLACED)
         pc.check(1, 0)
         connect(pc, pc.link)
         ask(QUESTIONS[1], ANSWERS[1])

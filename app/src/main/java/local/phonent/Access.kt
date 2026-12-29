@@ -19,8 +19,9 @@ object Access {
     enum class Origin { MODEL, INSTANT, ROUTINE, MINI_APP, MCP }
 
     /** One per request, shared by all its rounds and nested calls. Never parse or keep outside text. */
+    // A model on a computer or service would receive the photo or recording itself, so that always asks.
     class Source(val origin: Origin, val remote: Boolean = false) {
-        @Volatile var exposed = remote
+        @Volatile var exposed = false
             private set
 
         fun <T> read(value: T): T { exposed = true; return value }
@@ -36,7 +37,7 @@ object Access {
 
         internal fun decide(mode: Mode, source: Source): Verdict = when {
             mode == Mode.OFF -> Verdict.Blocked("This tool is off. Turn it on in settings to use it.")
-            limit(mode) == Mode.ASK || source.remote || (effect == Effect.ACT && source.exposed) -> Verdict.Ask(question)
+            limit(mode) == Mode.ASK || (source.remote && id == "look_at_latest") || (effect == Effect.ACT && source.exposed) -> Verdict.Ask(question)
             else -> Verdict.Run
         }
     }

@@ -142,15 +142,7 @@ class MainActivity : PrivateActivity(), Brain.Listener {
             i.action = null
             val uri = i.data ?: return
             i.data = null
-            if (Computer.legacyLink(uri)) {
-                ui.sheet("Not connected", Computer.outdated, "Got it" to {})
-                return
-            }
-            val offer = Computer.read(uri) ?: return toast(SCAN_AGAIN)
-            ui.sheet("Connect to this computer?", Computer.warning,
-                "Connect" to { connect(offer) }, extra = ui.column(ui.plain(offer.address), ui.plain(offer.model)),
-                dismissed = SCAN_AGAIN, decline = "Not now")
-            return
+            return offer(uri)
         }
         if ((i.action == "seen" || i.action == "send") && !Reminders.fromNotification(this, i)) return
         if (i.action == "seen") {
@@ -176,6 +168,18 @@ class MainActivity : PrivateActivity(), Brain.Listener {
         i.action = null
     }
 
+    /** A scanned or pasted link only asks. Nothing is contacted or saved before Connect. */
+    fun offer(uri: Uri) {
+        if (Computer.legacyLink(uri)) {
+            ui.sheet("Not connected", Computer.outdated, "Got it" to {})
+            return
+        }
+        val offer = Computer.read(uri) ?: return toast(SCAN_AGAIN)
+        ui.sheet("Connect to this computer?", Computer.warning,
+            "Connect" to { connect(offer) }, extra = ui.column(ui.plain(offer.address), ui.plain(offer.model)),
+            dismissed = SCAN_AGAIN, decline = "Not now")
+    }
+
     private fun connect(offer: Offer) {
         toast("Connecting…")
         kotlin.concurrent.thread {
@@ -190,7 +194,8 @@ class MainActivity : PrivateActivity(), Brain.Listener {
                 val error = result.exceptionOrNull()
                 if (error != null) {
                     if (isDestroyed) return@runOnUiThread
-                    if (error is Computer.ScanAgain) ui.sheet("Not connected", error.message, "Got it" to {})
+                    if (error is Api.KeyRejected) ui.sheet("Not connected", Computer.replaced, "Got it" to {})
+                    else if (error is Computer.ScanAgain) ui.sheet("Not connected", error.message, "Got it" to {})
                     else ui.sheet("Not connected", Computer.unavailable, "Try again" to { connect(offer) }, dismissed = SCAN_AGAIN, decline = "Not now")
                 } else {
                     brain.switched()

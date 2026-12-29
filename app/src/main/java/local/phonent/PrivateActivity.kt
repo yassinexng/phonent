@@ -19,10 +19,23 @@ abstract class PrivateActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         locked = Options.on(this, Options.appLock)
-        if (locked) content.visibility = View.INVISIBLE
+        secure()
+        if (locked) { Words.load(this); content.visibility = View.INVISIBLE }
     }
+
+    /** Pages with a password or key on screen now. */
+    private var secrets = 0
+    /** No screenshots, recordings or recent-apps preview while the lock is on or a secret is on the page. */
+    private fun secure() {
+        val flag = WindowManager.LayoutParams.FLAG_SECURE
+        if (secrets > 0 || Options.on(this, Options.appLock)) window.addFlags(flag) else window.clearFlags(flag)
+    }
+    internal val guarded: Boolean get() = secrets > 0 || Options.on(this, Options.appLock)
+    internal fun hideFromScreenshots(view: View) = view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) { secrets++; secure() }
+        override fun onViewDetachedFromWindow(v: View) { secrets--; secure() }
+    })
 
     protected fun afterUnlock(action: () -> Unit) {
         if (locked) pending.add(action) else action()
@@ -46,10 +59,12 @@ abstract class PrivateActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        secure()
         cover() // The lock may have been enabled from another task.
     }
 
     override fun onStop() {
+        secure()
         cover()
         super.onStop()
     }

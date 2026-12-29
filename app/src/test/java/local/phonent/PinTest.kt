@@ -8,6 +8,7 @@ import java.security.KeyStore
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -24,6 +25,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -158,6 +160,35 @@ class PinTest {
         exchange(original, redirect = true) {
             val error = assertThrows(IOException::class.java) { Api.models(config()) }
             assertEquals("The server redirected the request. Check the server address.", error.message)
+        }
+    }
+
+    /** A new code on the computer is not a network problem. */
+    @Test fun replacedCodeAsksForANewScan() {
+        val app = RuntimeEnvironment.getApplication()
+        Api.save(app, config(token = ""))
+        Options.useApi(app, true)
+        val said = CompletableFuture<String>()
+        val listener = object : Brain.Listener {
+            override fun status(text: String) {}
+            override fun reply(text: String) { said.complete(text) }
+            override fun computerOffline() { said.complete("offline") }
+            override fun action(text: String) {}
+            override fun appReady(id: String) {}
+            override fun heard(text: String) {}
+            override fun askSend(person: People.Person, text: String, answer: (Boolean) -> Unit) = answer(false)
+            override fun askWeb(query: String, answer: (Boolean) -> Unit) = answer(false)
+            override fun webDone(query: String) {}
+            override fun offline() {}
+            override fun finished() {}
+            override fun confirm(question: String, yes: String, answer: (Boolean) -> Unit) = answer(false)
+        }
+        // Not Brain.get: that one may still hold the application of an earlier test.
+        val brain = Brain::class.java.getDeclaredConstructor(android.content.Context::class.java)
+            .apply { isAccessible = true }.newInstance(app)
+        exchange(original) {
+            brain.ask("Write a poem about rain", null, listener)
+            assertEquals(Computer.replaced, said.get(20, TimeUnit.SECONDS))
         }
     }
 
