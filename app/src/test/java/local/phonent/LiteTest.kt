@@ -1,7 +1,9 @@
 package local.phonent
 
 import android.app.ActivityManager
+import android.os.Looper
 import java.io.File
+import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
@@ -9,18 +11,30 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class LiteTest {
     private val c get() = RuntimeEnvironment.getApplication()
-    private fun phone(gb: Int, low: Boolean = false) = Brain(c) {
-        ActivityManager.MemoryInfo().apply {
-            totalMem = gb * 1_000_000_000L
-            availMem = totalMem
-            lowMemory = low
-        }
+    private fun info(gb: Int, low: Boolean) = ActivityManager.MemoryInfo().apply {
+        totalMem = gb * 1_000_000_000L
+        availMem = totalMem
+        lowMemory = low
+    }
+    private fun phone(gb: Int, low: Boolean = false) = Brain(c) { info(gb, low) }
+    private fun model() = File(Options.folder(c), "small.litertlm").writeText("test")
+    private fun failures() = ShadowLog.getLogsForTag("Phonent").filter { it.msg == "the model didn't load" }
+    private fun Brain.loading(text: String) = Result().also {
+        ask(text, null, it)
+        assertTrue(text, it.done.await(10, TimeUnit.SECONDS))
+    }
+    private fun connect() {
+        c.getSharedPreferences("api", 0).edit().putString("base", "http://127.0.0.1:1/v1").putString("model", "test").commit()
+        Options.useApi(c, true)
+        assertTrue(Options.useApi(c))
     }
 
     private class Result : Brain.Listener {
@@ -118,5 +132,66 @@ class LiteTest {
         File(Options.folder(c), "small.litertlm").writeText("test")
         assertTrue(brain.request("Explain rain").replies.single().contains("enough free memory"))
         assertEquals("Result: 14", brain.request("2 + 3 × 4").replies.single())
+    }
+
+    @Test fun aConnectedServiceAnswersInsteadOfLite() {
+        connect()
+        val brain = phone(4)
+        brain.testReply = { "From the service" }
+        for (text in listOf("Build a tip calculator", "Make a weather app", "I need a 10 minute timer")) {
+            val result = brain.request(text)
+            assertEquals(text, listOf("From the service"), result.replies)
+            assertNull(text, result.app)
+        }
+        // An app the service asks for is really built, not answered with the list.
+        brain.testReply = { "create_app(name=\"Weather\", description=\"Shows the weather\")" }
+        val result = brain.request("Surprise me")
+        assertTrue(result.statuses.toString(), result.statuses.any { it.startsWith("Building Weather") })
+        assertFalse(result.replies.any { "(Lite)" in it })
+    }
+
+    @Test fun aTimerWithALengthIsSetInsteadOfAnApp() {
+        val brain = phone(4)
+        val calls = mutableListOf<String>()
+        brain.intercept = { tool, args -> calls += "$tool ${args.optDouble("minutes")}"; "Done" }
+        assertNull(brain.request("I need a 10 minute timer").app)
+        assertEquals(listOf("set_timer 10.0"), calls)
+    }
+
+    @Test fun aFailedLoadIsLoggedAndCanBeTriedAgain() {
+        model()
+        assertEquals(listOf(Brain.NOT_STARTED), phone(8).loading("Explain rain").replies)
+        assertNotNull(failures().single().throwable)
+    }
+
+    @Test fun memoryIsCheckedAgainJustAfterTheModelWasFreed() {
+        model()
+        var checks = 0
+        val brain = Brain(c) { info(8, low = ++checks < 4) }
+        brain.freed = System.nanoTime()
+        assertEquals(listOf(Brain.NOT_STARTED), brain.loading("Explain rain").replies)
+        assertTrue("$checks", checks >= 4)
+    }
+
+    @Test fun onlyNormalPhonesPrepareTheModelAndKeepItWhileOpen() {
+        model()
+        phone(4).run {
+            warm()
+            Thread.sleep(500)
+            restIn(60_000)
+        }
+        assertTrue(failures().isEmpty())
+        val main = shadowOf(Looper.getMainLooper())
+        main.idle()
+        assertEquals(Duration.ZERO, main.nextScheduledTaskTime)
+        val brain = phone(8)
+        brain.warm()
+        val end = System.nanoTime() + 10_000_000_000L
+        while (failures().isEmpty() && System.nanoTime() < end) Thread.sleep(20)
+        assertEquals(1, failures().size)
+        brain.restIn(60_000)
+        assertNotEquals(Duration.ZERO, main.nextScheduledTaskTime)
+        brain.stayAwake()
+        assertEquals(Duration.ZERO, main.nextScheduledTaskTime)
     }
 }

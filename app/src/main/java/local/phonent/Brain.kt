@@ -85,7 +85,9 @@ class Brain internal constructor(private val c: Context, private val memory: () 
 
     val tools = Tools(c)
     private val total by lazy { memory().totalMem }
-    private val lite get() = Fit.lite(total)
+    internal val small get() = Fit.lite(total)
+    /** A connected computer or service has room for everything, also when the phone is small. */
+    private val lite get() = small && api == null
     internal var testModel: File? = null
     /** The test build can supply model text, including typed calls, without loading an engine. */
     internal var testReply: ((List<Pair<Ask, String>>) -> String)? = null
@@ -111,6 +113,8 @@ class Brain internal constructor(private val c: Context, private val memory: () 
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val unload = Runnable { trim() }
+    /** When the last engine was closed, in nanoseconds. Its memory comes back a little later. */
+    @Volatile internal var freed: Long? = null
 
     fun ask(text: String, media: Uri?, ui: Listener, quoted: Boolean = false) = task(ui) {
         val kept = media?.let { Shared.keep(c, it) }
@@ -124,7 +128,7 @@ class Brain internal constructor(private val c: Context, private val memory: () 
     }
     /** A single local answer, without replaying tools or changing the preferred model. */
     fun onPhone(question: String, ui: Listener) = task(ui) {
-        val answer = once(rules(), question, ui, near = true) { ui.reply(it) }
+        val answer = once(rules(near = true), question, ui, near = true) { ui.reply(it) }
         if (!stopped) remember(question, answer)
     }
 
@@ -150,9 +154,11 @@ class Brain internal constructor(private val c: Context, private val memory: () 
                 if (!stopped && e is ComputerOffline) ui.computerOffline()
                 else if (!stopped) ui.reply(if (e is java.io.IOException && Options.useApi(c)) e.message ?: "The service can't be reached." else "That didn't work: ${e.message?.take(160)}. Try again with a shorter request.")
             } finally {
-                if (engine != null) main.postDelayed(unload, Fit.idleMs(total))
+                if (small && engine != null) main.postDelayed(unload, Fit.idleMs(total))
                 busy = false
                 ui.finished()
+                // The next chat is prepared after the screen is free again.
+                worker.execute { if (!busy) prepare() }
             }
         }
     }
@@ -173,6 +179,15 @@ class Brain internal constructor(private val c: Context, private val memory: () 
 
     fun stop() { stopped = true; Api.cancel(); waiting?.complete(false); runCatching { active?.cancelProcess() } }
 
+    // Lite loads the model only for a request and frees it soon after. Other phones keep it ready while the app is open.
+    fun restIn(ms: Long) { if (!small) { main.removeCallbacks(unload); main.postDelayed(unload, ms) } }
+    fun stayAwake() { if (!small) main.removeCallbacks(unload) }
+    /** Gets ready while the person is still typing. */
+    fun warm() {
+        if (!small) worker.execute { if (!busy && api == null && chat == null && modelFile.exists()) runCatching { load(false, null); open() } }
+    }
+    private fun prepare() { if (!small && chat == null && engine != null && api == null) runCatching { open() } }
+
     internal fun trim(): Boolean {
         if (busy) return false
         // An answer may have started since the main thread requested the trim.
@@ -181,11 +196,11 @@ class Brain internal constructor(private val c: Context, private val memory: () 
     }
 
     /** Continues a saved conversation, or starts a new one when there is nothing to recall. */
-    fun recall(past: List<Pair<String, String>>) = worker.execute { recent.clear(); recent.addAll(past); outside = past.size.coerceAtMost(4); resetChat() }
+    fun recall(past: List<Pair<String, String>>) = worker.execute { recent.clear(); recent.addAll(past); outside = past.size.coerceAtMost(4); resetChat(); prepare() }
     /** The profile or memories changed. */
-    fun relearn() = worker.execute(::resetChat)
+    fun relearn() = worker.execute { resetChat(); prepare() }
     /** Another model was chosen. */
-    fun switched() = worker.execute(::free)
+    fun switched() { worker.execute(::free); warm() }
     fun newChat() = worker.execute { recent.clear(); outside = 0; resetChat() }
 
     /** How many of the next requests can still see an answer that came from a page, picture, file or server. */
@@ -203,9 +218,17 @@ class Brain internal constructor(private val c: Context, private val memory: () 
     private fun chooseModel(): File {
         val files = (testModel?.let { listOf(it) } ?: Options.models(c)).filter { it.isFile && it.canRead() }
         val models = files.map { Fit.Model(it.name, it.length()) }
-        val info = memory()
-        return when (val choice = Fit.choose(info.totalMem, info.availMem, info.lowMemory, models, Options.preferred(c))) {
-            is Fit.Use -> files.first { it.name == choice.model.name }
+        // Lite may step down to a smaller model. Other phones use the one shown in settings.
+        val wanted = if (small) Options.preferred(c) else modelFile.name
+        fun choose() = memory().let { Fit.choose(it.totalMem, it.availMem, it.lowMemory, models, wanted) }
+        var choice = choose()
+        // Android needs a moment to take back the memory of an engine that was just closed.
+        while (choice is Fit.NotNow && !stopped && freed.let { it != null && System.nanoTime() - it < 2_000_000_000L }) {
+            Thread.sleep(200)
+            choice = choose()
+        }
+        return when (val found = choice) {
+            is Fit.Use -> files.first { it.name == found.model.name }
             is Fit.RulesOnly -> throw NoModel(if (models.none { it.bytes > 0 })
                 "${Words.say("Model on this phone")}: ${Words.say("Not set up")} — ${Words.say("Choose a model file")}."
                 else "This model needs more memory than this phone has; choose a smaller one.")
@@ -214,11 +237,11 @@ class Brain internal constructor(private val c: Context, private val memory: () 
     }
 
     /** Sight and hearing need more memory, so they are only loaded when something is attached. */
-    private fun load(media: Boolean, ui: Listener) {
+    private fun load(media: Boolean, ui: Listener?) {
         if (engine != null && (senses || !media)) return
         free()
         val modelFile = chooseModel()
-        ui.status(if (media) "Opening eyes and ears…" else "Waking up…")
+        ui?.status(if (media) "Opening eyes and ears…" else "Waking up…")
         senses = media
         val start = System.currentTimeMillis()
         fun open(b: Backend) = Engine(EngineConfig(modelPath = modelFile.path, backend = b,
@@ -229,14 +252,17 @@ class Brain internal constructor(private val c: Context, private val memory: () 
         engine = runCatching { open(Backend.GPU()) }.recoverCatching {
             Log.w(TAG, "GPU unavailable, using CPU", it)
             open(Backend.CPU())
-        }.getOrElse { throw NoModel("${Words.say("Model")}: ${Words.say("That didn't work")} — ${Words.say("Choose a model file")}.") }
+        }.getOrElse {
+            Log.w(TAG, "the model didn't load", it)
+            throw NoModel(NOT_STARTED)
+        }
         Log.i(TAG, "loaded in ${System.currentTimeMillis() - start} ms")
     }
 
     private fun free() {
-        main.removeCallbacks(unload)
+        if (small) main.removeCallbacks(unload)
         resetChat()
-        runCatching { engine?.close() }
+        engine?.let { runCatching { it.close() }; freed = System.nanoTime() }
         engine = null
     }
 
@@ -253,7 +279,7 @@ class Brain internal constructor(private val c: Context, private val memory: () 
         prefillPrefaceOnInit = true,
     )).also { chat = it }
 
-    private fun rules() = (if (lite) LITE_RULES else RULES) + Options.style(c) + Memory.forModel(c)
+    private fun rules(near: Boolean = false) = (if (lite || near && small) LITE_RULES else RULES) + Options.style(c) + Memory.forModel(c)
 
     private fun loop(text: String, media: Uri?, ui: Listener, quoted: Boolean = false) {
         val api = api
@@ -267,8 +293,10 @@ class Brain internal constructor(private val c: Context, private val memory: () 
             return remember(text, it.text)
         }
         // Keep timers and other phone commands first. Only the person's own request can select a part.
-        val part = if (direct && instant == null && lite) Parts.pick(text) else null
-        val quick = instant ?: part?.let { (kind, settings) ->
+        val lite = lite
+        val timer = if (direct && instant == null && lite) Parts.timer(text, LocalDateTime.now()) else null
+        val part = if (direct && instant == null && timer == null && lite) Parts.pick(text) else null
+        val quick = instant ?: timer ?: part?.let { (kind, settings) ->
             val title = settings["label"] ?: Parts.titles(settings.getValue("lang")).getValue(kind)
             Instant.Call("create_app", mapOf("name" to title, "description" to text))
         }
@@ -710,6 +738,7 @@ class Brain internal constructor(private val c: Context, private val memory: () 
         private val READS = setOf("phone_status", "read_tasks", "run_code")
         private const val DECLINED = "I skipped that step; you can change the request and ask again."
         private const val NO_CONTACT = "Not sent; try the full contact name or number."
+        internal const val NOT_STARTED = "The model couldn't start. Try again."
         const val NOT_SENT = "Not sent; you can ask me to rewrite the message or send it later."
         private val QUIET = setOf("read_tasks", "run_code")
         private val ASKS = setOf("write_message", "write_email")

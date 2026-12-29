@@ -45,9 +45,14 @@ class PracticeTest {
             val none = tool.isEmpty() && !want.has("reply")
             require(none == (kind == "none")) { id }
 
-            // Follow the same precedence as Brain, without running a tool or loading a model.
-            val call = Instant.read(q, now)
-            val reply = if (call == null) Exact.answer(q, now, Locale.forLanguageTag(lang))?.text else null
+            // Follow the same precedence as Brain, without running a tool or loading a model. The last three steps are Lite's.
+            val instant = Instant.read(q, now)
+            val exact = if (instant == null) Exact.answer(q, now, Locale.forLanguageTag(lang))?.text else null
+            val rest = instant == null && exact == null
+            val call = instant ?: if (rest) Parts.timer(q, now) ?: Parts.pick(q)?.let { Instant.Call("create_app", mapOf("name" to it.first)) } else null
+            val reply = exact ?: if (rest && call == null) Parts.requestedLanguage(q)?.let { "The mini apps in $it" } else null
+            // An ordinary sentence must never reach the small apps, whatever answered it first.
+            if (none && (Parts.timer(q, now) != null || Parts.pick(q) != null || Parts.requestedLanguage(q) != null)) wrong.add("$id: mini apps")
             val right = when {
                 call != null -> call.tool == tool && matches(want, call.args) &&
                     matches(want, Checks.soon(tool, call.args, q, now))

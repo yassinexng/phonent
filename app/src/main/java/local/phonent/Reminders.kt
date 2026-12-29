@@ -23,8 +23,8 @@ object Reminders {
     const val UNAVAILABLE = "Allow alarms and reminders for Phonent in the phone's settings."
     fun warning(c: Context): String? = when {
         Build.VERSION.SDK_INT >= 33 -> null
-        Build.VERSION.SDK_INT >= 31 && !c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms() -> UNAVAILABLE
         !c.getSystemService(NotificationManager::class.java).areNotificationsEnabled() -> BLOCKED
+        Build.VERSION.SDK_INT >= 31 && !c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms() -> UNAVAILABLE
         else -> null
     }
 
@@ -44,39 +44,45 @@ object Reminders {
         var id = (System.currentTimeMillis() / 100 % Int.MAX_VALUE).toInt()
         while (id in taken) id++
         val item = Item(id, if (person.isEmpty()) text.trim().replaceFirstChar { it.uppercase() } else text, at, person, number)
-        warning(c)?.let { error(it) }
-        check(store(c, item, all(c) + item)) { UNAVAILABLE }
+        // Without exact alarms it still rings, only later.
+        warning(c)?.let { if (it != UNAVAILABLE) error(it) }
+        store(c, item, all(c) + item)
         return item
     }
     @Synchronized fun cancel(c: Context, id: Int) {
         c.getSystemService(AlarmManager::class.java).cancel(intent(c, "ring", id))
         save(c, all(c).filterNot { it.id == id })
         approvals(c).edit().remove(id.toString()).commit()
+        rung(c).edit().remove(id.toString()).commit()
     }
-    private fun store(c: Context, item: Item, items: List<Item>): Boolean {
-        // On 12 access can be revoked between checking and scheduling. Don't save a failed request.
-        if (Build.VERSION.SDK_INT in 31..32) {
-            if (!schedule(c, item)) return false
-            save(c, items)
-        } else {
-            save(c, items)
-            schedule(c, item)
-        }
-        return true
+    private fun store(c: Context, item: Item, items: List<Item>) {
+        save(c, items)
+        rung(c).edit().remove(item.id.toString()).commit()
+        if (!schedule(c, item)) late(c)
     }
+    /** False when Android 12 refuses exact alarms, so the reminder may come some minutes late. */
     private fun schedule(c: Context, item: Item): Boolean {
         val alarms = c.getSystemService(AlarmManager::class.java)
-        if (Build.VERSION.SDK_INT >= 31 && Build.VERSION.SDK_INT < 33 && !alarms.canScheduleExactAlarms()) return false
-        try { alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.at, intent(c, "ring", item.id)) }
-        catch (e: SecurityException) { if (Build.VERSION.SDK_INT in 31..32) return false else throw e }
-        return true
+        val ring = intent(c, "ring", item.id)
+        // On 12 access can also be revoked between checking and scheduling.
+        if (Build.VERSION.SDK_INT < 31 || Build.VERSION.SDK_INT >= 33 || alarms.canScheduleExactAlarms()) try {
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.at, ring)
+            return true
+        } catch (e: SecurityException) { if (Build.VERSION.SDK_INT !in 31..32) throw e }
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.at, ring)
+        return false
     }
-    fun restore(c: Context) {
-        for (item in all(c)) if (!schedule(c, item)) {
-            c.mainExecutor.execute { android.widget.Toast.makeText(c, Words.say(UNAVAILABLE), android.widget.Toast.LENGTH_LONG).show() }
-            break
-        }
+    private fun late(c: Context) = c.mainExecutor.execute { android.widget.Toast.makeText(c, Words.say(UNAVAILABLE), android.widget.Toast.LENGTH_LONG).show() }
+    fun restore(c: Context) { if (all(c).map { schedule(c, it) }.any { !it }) late(c) }
+
+    /** Android 12 drops exact alarms without a word when their access is taken back, so they are set again when the app opens. */
+    fun opened(c: Context) {
+        if (Build.VERSION.SDK_INT !in 31..32) return
+        val shown = rung(c)
+        for (item in all(c)) if (item.at > System.currentTimeMillis() || !shown.contains(item.id.toString())) schedule(c, item)
     }
+    /** Reminders that already came, so opening the app doesn't show them again. */
+    private fun rung(c: Context) = c.getSharedPreferences("rung", 0)
 
     private fun intent(c: Context, what: String, id: Int) = PendingIntent.getBroadcast(c, id,
         Intent(c, ReminderReceiver::class.java).setAction(what).putExtra("id", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -96,6 +102,7 @@ object Reminders {
 
     fun ring(c: Context, id: Int) {
         val item = all(c).firstOrNull { it.id == id } ?: return
+        rung(c).edit().putBoolean(id.toString(), true).commit()
         if (item.person.isEmpty() || !useApproval(c, item)) return show(c, item)
         val going = Sender.alone(People.Person(item.person, item.number), item.text) { sent ->
             // The log writes to a file, so it leaves the main thread.
@@ -129,9 +136,9 @@ object Reminders {
             .addAction(Notification.Action.Builder(null, "Done", intent(c, "done", id)).build())
             .addAction(Notification.Action.Builder(null, "In 10 minutes", intent(c, "later", id)).build()).build())
     }
-    @Synchronized fun snooze(c: Context, id: Int): Boolean {
-        val item = all(c).firstOrNull { it.id == id }?.copy(at = System.currentTimeMillis() + 600_000) ?: return true
-        return store(c, item, all(c).filterNot { it.id == id } + item)
+    @Synchronized fun snooze(c: Context, id: Int) {
+        val item = all(c).firstOrNull { it.id == id }?.copy(at = System.currentTimeMillis() + 600_000) ?: return
+        store(c, item, all(c).filterNot { it.id == id } + item)
     }
 
     fun say(at: Long): String {
@@ -147,8 +154,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val shade = c.getSystemService(NotificationManager::class.java)
         when (i.action) {
             "ring" -> Reminders.ring(c, id)
-            "later" -> if (Reminders.snooze(c, id)) shade.cancel(id)
-                else android.widget.Toast.makeText(c, Words.say(Reminders.UNAVAILABLE), android.widget.Toast.LENGTH_LONG).show()
+            "later" -> { Reminders.snooze(c, id); shade.cancel(id) }
             "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" -> if (Build.VERSION.SDK_INT in 31..32) Reminders.restore(c)
             "done" -> { Reminders.cancel(c, id); shade.cancel(id) }
             "decline", "dismiss" -> {
