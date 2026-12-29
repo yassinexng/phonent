@@ -43,7 +43,8 @@ open class Ui(val a: Activity, val look: Look) {
         setLineSpacing(0f, 1.15f)
     }
     /** An answer as people read it: larger models mark bold words and headings with stars and hashes. */
-    fun answer(s: String): CharSequence {
+    fun answer(text: String, writing: Boolean = false): CharSequence {
+        val s = if (writing) closed(text) else text
         if ("**" !in s && !s.contains('#')) return s
         val out = android.text.SpannableStringBuilder(); var at = 0
         for (m in marks.findAll(s)) {
@@ -159,4 +160,15 @@ open class Ui(val a: Activity, val look: Look) {
     }
 
     companion object { val EASE = PathInterpolator(.2f, 0f, 0f, 1f) }
+}
+
+/** An answer still being written, without half a bold or heading mark at its end. */
+internal fun closed(s: String): String {
+    val line = s.substringAfterLast('\n')
+    if (line.isNotEmpty() && line.length <= 5 && line.trimEnd().all { it == '#' }) return s.dropLast(line.length)
+    val cut = if (s.endsWith('*') && !s.endsWith("**")) s.dropLast(1) else s
+    val last = cut.substringAfterLast('\n')
+    if (last.split("**").size % 2 == 1) return cut  // Every bold mark on this line has its partner.
+    if (last.substringAfterLast("**").isBlank()) return cut.substringBeforeLast("**")
+    return cut.trimEnd() + "**" + cut.takeLastWhile { it.isWhitespace() }
 }

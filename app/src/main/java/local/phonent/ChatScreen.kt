@@ -206,7 +206,7 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
         // At most one redraw a frame, however fast the words come.
         if (bubble.tag == line) return
         bubble.tag = line
-        bubble.postOnAnimation { bubble.tag = null; if (bubble.parent === list) { bubble.text = ui.answer(Words.say(line.text)); toEnd() } }
+        bubble.postOnAnimation { bubble.tag = null; if (bubble.parent === list) { bubble.text = ui.answer(Words.say(line.text), writing = true); toEnd() } }
     }
     fun unsay() { streaming?.let { (line, view) -> chat.lines.remove(line); list.removeView(view) }; streaming = null }
     fun note(kind: String, text: String) {
