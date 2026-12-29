@@ -42,7 +42,7 @@ android {
 dependencies {
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("org.robolectric:robolectric:4.18.1")
 }
 
 tasks.matching { it.name == "packageRelease" }.configureEach {
