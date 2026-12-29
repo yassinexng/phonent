@@ -105,7 +105,7 @@ def turned(name, landscape):
     return False
 
 def rotate(landscape):
-    sh(f"settings put system accelerometer_rotation 0; settings put system user_rotation {int(landscape)}", check=True)
+    sh(f"settings put system accelerometer_rotation 0; settings put system user_rotation {int(landscape)}; cmd window user-rotation lock {int(landscape)}", check=True)
 
 def start():
     result = sh(f"am start -W -n {APP}/local.phonent.MainActivity", wait=120)
@@ -149,7 +149,6 @@ def run(args):
     sh(f"wm size {args.size}; wm density {args.density}", check=True)
     # Google's own launcher can freeze on a slow host. Its pop-up must not cover the app; logcat() still finds ours.
     sh("settings put global hide_error_dialogs 1", check=True)
-    rotate(args.landscape)
     check("Display size and density", sh("wm size").split()[-1] == args.size and sh("wm density").split()[-1] == str(args.density))
     check("Installs", "Success" in adb("install", "-r", "-g", args.apk, wait=240))
     adb("logcat", "-c", check=True)
@@ -170,8 +169,10 @@ def run(args):
         left = free_mb()
         check("Almost full storage", 0 < left <= 256, f"{left} MB free")
 
+    rotate(args.landscape)  # Not earlier: Android can forget it when the size changes.
     start()
-    check("Starting orientation", turned("guide", args.landscape))  # The home screen may stay upright.
+    ok = turned("guide", args.landscape)  # The home screen may stay upright.
+    check("Starting orientation", ok, "" if ok else sh("cmd window user-rotation; settings get system user_rotation").replace("\n", " "))
     check("Shows the guide", tap(words["Skip"]))
     check("Opens the home screen", tap(words["Start"]) and home())
     screenshot("home")
