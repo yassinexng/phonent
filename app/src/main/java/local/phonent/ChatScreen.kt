@@ -39,7 +39,7 @@ class ChatScreen(private val main: MainActivity, val chat: Chat) {
     private var pulse: ValueAnimator? = null
     private val input = ui.field("", "Ask or tell me to do something", 5).apply { minLines = 1; gravity = Gravity.CENTER_VERTICAL; background = ui.glass(26) }
     private val go = ui.round(R.drawable.i_mic, "Speak", 52, main = true) { press() }
-    private val attached = ui.tap(ui.plain("", 14f, bold = true).apply { background = ui.glass(18); setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)); visibility = View.GONE; maxLines = 1; ellipsize = TextUtils.TruncateAt.MIDDLE }) { hold(null) }
+    private val attached = ui.tap(ui.plain("", 14f, bold = true).apply { minHeight = ui.dp(48); gravity = Gravity.CENTER_VERTICAL; background = ui.glass(18); setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)); visibility = View.GONE; maxLines = 1; ellipsize = TextUtils.TruncateAt.MIDDLE }) { hold(null) }
     private val latest = ui.round(R.drawable.i_down, "Jump to latest", 48, main = true) { toEnd(true) }.apply { visibility = View.GONE }
     private var file: Uri? = null
     private var streaming: Pair<Chat.Line, TextView>? = null

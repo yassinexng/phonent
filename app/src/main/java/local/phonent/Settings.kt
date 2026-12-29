@@ -273,7 +273,8 @@ object Settings {
             val c = read(); m.hideKeyboard(); m.toast("Connecting…")
             work.execute {
                 val r = runCatching { Api.models(c) }
-                m.runOnUiThread { r.onSuccess { found -> sheet("Choose a model", null, *found.take(80).map { it to { model.setText(it) } }.toTypedArray()) }.onFailure { m.toast(it.message ?: "The service can't be reached.") } }
+                m.runOnUiThread { if (!form.isAttachedToWindow) return@runOnUiThread
+                    r.onSuccess { found -> sheet("Choose a model", null, *found.take(80).map { it to { model.setText(it) } }.toTypedArray()) }.onFailure { m.toast(it.message ?: "The service can't be reached.") } }
             }
         }, size(-1, bottom = 8))
         form.addView(button("Save and use", true) {
@@ -332,7 +333,8 @@ object Settings {
             val s = Mcp.Server(name.text.toString().trim(), url.text.toString().trim(), token.text.toString().trim(), true)
             if (s.name.isEmpty() || all.any { it.name == s.name }) return@button m.toast("Give it a name of its own")
             m.hideKeyboard(); m.toast("Connecting…")
-            work.execute { val r = runCatching { Mcp.connect(s) }; m.runOnUiThread { r.onSuccess { m.goBack(); store(all + s) }.onFailure { m.toast(it.message ?: "That didn't work") } } }
+            work.execute { val r = runCatching { Mcp.connect(s) }; m.runOnUiThread { if (!form.isAttachedToWindow) return@runOnUiThread // The person went back.
+                r.onSuccess { m.goBack(); store(all + s) }.onFailure { m.toast(it.message ?: "That didn't work") } } }
         }, size(-1))
         Screens.page(m, "Add a server", form)
     }

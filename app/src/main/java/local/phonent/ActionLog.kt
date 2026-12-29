@@ -125,6 +125,7 @@ class ActionLog internal constructor(private val file: File, private val state: 
             val outcome = runCatching(action)
             val result = outcome.getOrNull() as? String ?: ""
             val failed = outcome.isFailure || result.startsWith("Failed") || result.startsWith("Not sent") ||
+                result.startsWith("Written for ") && ", but not sent." in result ||
                 (tool == "look_at_latest" && outcome.getOrNull() == null)
             val after = if (before != null) snapshot() else null
             val short = when {

@@ -132,6 +132,8 @@ object Screens {
 
     private fun Ui.remove(m: MainActivity, c: Chat.Entry) = sheet(if (c.title == null) unreadable else "Delete this conversation?",
         c.title ?: java.text.DateFormat.getDateTimeInstance().format(java.util.Date(c.date)), "Delete" to {
+            // A running answer would save the chat again.
+            if (m.brain.busy && m.asked?.chat?.id == c.id) { m.asked = null; m.brain.stop() }
             if (Chat.delete(m, c.id)) m.refresh() else m.toast("Couldn't delete this chat. Try again.")
         }, dismissed = MainActivity.UNCHANGED, decline = "Keep it")
 
@@ -216,8 +218,9 @@ object Screens {
         var turn = 0
         fun look(words: String) {
             val mine = ++turn
+            val lines = only.lines.toList() // A running answer may add to it.
             work.execute {
-                val hits = if (words.length < 2) emptyList() else only.lines.filter { it.kind in listOf("me", "it", "done") && it.text.contains(words, true) }.take(40)
+                val hits = if (words.length < 2) emptyList() else lines.filter { it.kind in listOf("me", "it", "done") && it.text.contains(words, true) }.take(40)
                 m.runOnUiThread {
                     if (mine != turn) return@runOnUiThread
                     found.removeAllViews()

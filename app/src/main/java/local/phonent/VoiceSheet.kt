@@ -24,7 +24,7 @@ class VoiceSheet(private val main: MainActivity, private val onClose: () -> Unit
     private val note = ui.text("Listening", 14f, look.soft)
     private val ring = View(main).apply { background = ui.glass(60, tint = look.tints[0]); alpha = .8f }
     private val send = ui.round(R.drawable.i_send, "Send what I said", 72, main = true) { done() }
-    private val tongue = ui.tap(ui.text("", 14f, bold = true).apply { background = ui.ripple(ui.glass(18)); setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10)) }) { pickLanguage() }
+    private val tongue = ui.tap(ui.text("", 14f, bold = true).apply { minHeight = ui.dp(48); gravity = Gravity.CENTER_VERTICAL; background = ui.ripple(ui.glass(18)); setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10)) }) { pickLanguage() }
     private val panel = ui.column().apply {
         background = ui.glass(32, Glass.Kind.SHEET)
         setPadding(ui.dp(20), ui.dp(16), ui.dp(20), ui.dp(20))
@@ -75,7 +75,7 @@ class VoiceSheet(private val main: MainActivity, private val onClose: () -> Unit
     private fun quiet() { listen?.stop(); listen = null; ring.animate().scaleX(1f).scaleY(1f).setDuration(180); note.text = "Tap the arrow to send" }
 
     private fun pickLanguage() = ui.sheet("Which language do you speak?", null, *Listen.languages.map { (code, name) ->
-        name to { language = code; store.edit().putString("language", code).apply(); listen?.stop(); recorder?.stop(); recorder = null; if (open) start() }
+        name to { language = code; store.edit().putString("language", code).apply(); listen?.stop(); recorder?.cancel(); recorder = null; if (open) start() }
     }.toTypedArray())
 
     private fun done() {

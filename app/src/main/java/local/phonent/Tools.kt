@@ -86,7 +86,8 @@ class Tools(private val c: Context) {
         override fun json() = JSONObject().put("name", t.id).put("description", t.about.take(200)).put("parameters", t.schema)
     }
     /** The tools that are switched on, with at most `lent` from MCP servers. */
-    fun specs(lent: Int): List<Described> = specs.filter { enabled(it.name) } + runCatching { Mcp.tools(c) }.getOrDefault(emptyList()).take(lent).map(::Lent)
+    fun specs(lent: Int): List<Described> = specs.filter { enabled(it.name) } + runCatching { Mcp.tools(c) }.getOrDefault(emptyList())
+        .groupBy { it.id }.values.mapNotNull { it.singleOrNull() }.take(lent).map(::Lent)
     private fun enabled(name: String) = Access.mode(c, name) != Access.Mode.OFF
     fun json() = JSONArray(specs(40).map { JSONObject().put("type", "function").put("function", it.json()) })
 
@@ -203,7 +204,7 @@ class Tools(private val c: Context) {
                     else at(args.getString("time"))
                 Reminders.add(c, args.getString("text"), at).let { "I'll remind you ${Reminders.say(it.at)}: ${it.text}" }
             }
-            "cancel_reminder" -> Reminders.all(c).let { all -> all.firstOrNull { it.text.contains(args.getString("text"), true) } ?: all.singleOrNull() }
+            "cancel_reminder" -> Reminders.all(c).let { all -> all.firstOrNull { it.text.contains(args.getString("text"), true) } ?: all.singleOrNull()?.takeIf { vague(args.getString("text")) } }
                 ?.let { Reminders.cancel(c, it.id); "Reminder deleted: ${it.text}" } ?: "Failed: no reminder like that"
             "remember" -> args.getString("fact").trim().let { Memory.add(c, it); "I'll remember: $it" }
             "forget" -> Memory.find(c, args.getString("fact"))?.let { Memory.remove(c, it); "Forgotten: $it" } ?: "Failed: I don't have that in memory"
@@ -227,6 +228,9 @@ class Tools(private val c: Context) {
         return when (people.size) { 1 -> people[0].number; 0 -> error("there is no contact called $who"); else -> error("several contacts match: ${people.take(5).joinToString { it.name }}") }
     }
 
+    /** "My reminder" means the only one there is, but "the dentist" must match. */
+    private fun vague(text: String) = Regex("[^\\p{L}\\p{N}]+").split(Instant.fold(text)).all { it in setOf("", "the", "my", "a", "this", "that", "last", "it", "reminder",
+        "le", "la", "mon", "ce", "un", "dernier", "rappel", "el", "mi", "este", "ultimo", "recordatorio", "تذكير", "التذكير", "تذكيري", "هذا") }
     private fun open(intent: Intent, result: String): String { opens += intent; return result }
 
     private fun clock(action: String, args: JSONObject) = Intent(action).putExtra(AlarmClock.EXTRA_SKIP_UI, true)

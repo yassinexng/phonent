@@ -456,13 +456,17 @@ object Mcp {
 
     /** Reads events only until the wanted reply, since a server may keep the stream open. */
     private fun readReply(stream: InputStream, wantedId: Long): String {
-        val reader = stream.bufferedReader(Charsets.UTF_8)
+        // Counted while reading, so one endless line can't fill the memory.
+        val capped = object : java.io.FilterInputStream(stream) {
+            var total = 0
+            fun count(n: Int) { if (n > 0) total += n; if (total > MAX_BODY_BYTES) throw IOException("Server reply was too large") }
+            override fun read() = super.read().also { if (it >= 0) count(1) }
+            override fun read(b: ByteArray, off: Int, len: Int) = super.read(b, off, len).also(::count)
+        }
+        val reader = capped.bufferedReader(Charsets.UTF_8)
         val event = StringBuilder()
-        var total = 0
         while (true) {
             val line = reader.readLine() ?: return event.toString()
-            total += line.length + 1
-            if (total > MAX_BODY_BYTES) throw IOException("Server reply was too large")
             if (line.isEmpty()) {
                 if (parseReply(event.toString(), wantedId) != null) return event.toString()
                 event.setLength(0)

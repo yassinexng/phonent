@@ -68,9 +68,22 @@ object Web {
         return "I didn't check online.\n\n$text"
     }
 
+    private val notPlaces = (times.values.flatten() + "weather|forecast|meteo|clima|tiempo|pronostico|طقس|الطقس|today|tomorrow|tonight|now|this week".split('|'))
+        .map { it.split(' ') }.sortedByDescending { it.size }
+
+    /** The place in a weather question, or nothing when it only says when. */
+    internal fun spot(query: String, place: String): String {
+        val said = place.ifBlank { Regex("\\b(?:in|at|à|a|en)\\s+(.+)", RegexOption.IGNORE_CASE).find(query)?.groupValues?.get(1) ?: query }
+        val words = said.split(Regex("[\\s?؟!,]+")).filter { it.isNotEmpty() }.toMutableList()
+        for (phrase in notPlaces) {
+            var at = 0
+            while (at + phrase.size <= words.size) if (words.subList(at, at + phrase.size).map(Instant::fold) == phrase) repeat(phrase.size) { words.removeAt(at) } else at++
+        }
+        return words.joinToString(" ")
+    }
+
     fun search(query: String, kind: String, place: String, home: String = ""): Found {
-        if (kind == "weather") return weather(place.ifBlank { Regex("\\b(?:in|at|à|a)\\s+(.+)", RegexOption.IGNORE_CASE).find(query)?.groupValues?.get(1) ?: query }
-            .replace(Regex("(?i)\\b(weather|météo|forecast|today|tomorrow|tonight|now|this week|demain|aujourd'hui)\\b"), "").trim().ifEmpty { home })
+        if (kind == "weather") return weather(spot(query, place).ifEmpty { home })
         val language = Locale.getDefault().language
         val news = pool.submit<String> { news(query, if (kind == "news") 8 else 4) }
         val facts = if (kind == "news") null else pool.submit<String> { facts(query, "en").ifEmpty { if (language == "en") "" else facts(query, language) } }

@@ -23,6 +23,7 @@
     </queries>
     <!-- Plain http is needed for servers on the home network. The code refuses it for any other address. -->
     <application
+        android:enableOnBackInvokedCallback="true"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/no_extraction"

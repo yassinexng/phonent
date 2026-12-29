@@ -154,6 +154,7 @@ class Brain private constructor(private val c: Context) {
                 else if (!stopped) ui.reply(if (e is java.io.IOException && Options.useApi(c)) e.message ?: "The service can't be reached." else if (modelFile.exists()) "That didn't work: ${e.message?.take(160)}. Try again with a shorter request."
                     else "The model file is missing. Copy it to ${modelFile.path}")
             } finally {
+                if (stopped) tools.opens.clear() // Stop also means not opening what was being prepared.
                 busy = false
                 ui.finished()
                 // The next chat is prepared after the screen is free again.
@@ -293,6 +294,7 @@ class Brain private constructor(private val c: Context) {
         // Only what this request brought in counts as new outside text, so asking ends a few requests later.
         var fromServer = false
         fun fresh() = media != null || quoted || fromServer
+        var last = ""
         repeat(6) { round ->
             val (answer, requested) = next()
             if (stopped) return resetChat()
@@ -388,8 +390,13 @@ class Brain private constructor(private val c: Context) {
             }
             // What a connected server answers is outside text: actions after it ask first.
             if (fromServer) { source.read(Unit); exposed = true }
+            last = results.joinToString("\n") { it.second }
             next = { answered(api, results, ui) }
         }
+        // The model kept asking for tools: show what they found instead of nothing.
+        ui.reply(last)
+        remember(text, last, fresh())
+        resetChat()
     }
 
     /** Answers from the pages that match, and says what was left out. Text in a document can't act, so there are no tools here. */
@@ -451,6 +458,7 @@ class Brain private constructor(private val c: Context) {
     private class ComputerOffline : java.io.IOException()
 
     private fun remote(api: ApiConfig, talk: JSONArray, tools: JSONArray, heat: Double, ui: Listener, progress: (String) -> Unit): Pair<String, List<Ask>> {
+        if (stopped) return "" to emptyList()
         Usage.blocked(c, api)?.let { throw java.io.IOException(it) }
         val a = try { Api.stream(api, talk, tools, heat, 4000, progress) { ui.thinking(it) } }
         catch (e: Api.CutOff) {
@@ -638,6 +646,7 @@ class Brain private constructor(private val c: Context) {
     }
 
     private fun near(talk: Conversation, message: Message, ui: Listener, progress: (String) -> Unit): Pair<String, List<Ask>> {
+        if (stopped) return "" to emptyList() // Stopped while the model was still loading.
         val thought = StringBuilder()
         val before = runCatching { talk.getTokenCount() }.getOrDefault(0)
         val text = StringBuilder()

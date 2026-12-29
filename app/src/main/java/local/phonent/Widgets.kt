@@ -46,7 +46,7 @@ object Tasks {
         List(a.length()) { a.getJSONObject(it).run { Task(getString("list"), getString("text"), getBoolean("done")) } }
     }
     @Synchronized private fun save(c: Context, tasks: List<Task>) {
-        file(c).writeText(JSONArray(tasks.map { JSONObject().put("list", it.list).put("text", it.text).put("done", it.done) }).toString())
+        file(c).swap(JSONArray(tasks.map { JSONObject().put("list", it.list).put("text", it.text).put("done", it.done) }).toString())
         TasksWidget.refresh(c)
     }
     fun current(c: Context) = prefs(c).getInt("tab", 0).coerceIn(lists.indices)
@@ -55,7 +55,7 @@ object Tasks {
         val key = Instant.fold(name.trim())
         return lists.firstOrNull { Instant.fold(it) == key } ?: lists.first()
     }
-    fun add(c: Context, list: String, text: String) = save(c, all(c) + Task(list, text.trim(), false))
+    @Synchronized fun add(c: Context, list: String, text: String) = save(c, all(c) + Task(list, text.trim(), false))
     @Synchronized fun set(c: Context, task: Task, done: Boolean) {
         val tasks = all(c).toMutableList()
         val i = tasks.indexOf(task.copy(done = !done))
@@ -63,7 +63,7 @@ object Tasks {
         tasks[i] = tasks[i].copy(done = done)
         save(c, tasks)
     }
-    fun clearDone(c: Context) = save(c, all(c).filterNot { it.done })
+    @Synchronized fun clearDone(c: Context) = save(c, all(c).filterNot { it.done })
 }
 
 /** Colours a widget for the dark or light vibe. */
@@ -297,6 +297,7 @@ class AddTaskActivity : PrivateActivity() {
         val pad = (20 * resources.displayMetrics.density).toInt()
         val list = Tasks.lists[Tasks.current(this)]
         setContentView(EditText(this).apply {
+            id = android.R.id.edit // Keeps the text when the phone turns.
             hint = "Add a task to $list"
             textSize = 18f
             background = null

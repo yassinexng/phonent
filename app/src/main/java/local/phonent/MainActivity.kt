@@ -32,6 +32,7 @@ class MainActivity : PrivateActivity(), Brain.Listener {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        if (state?.getBoolean("received") == true) intent.action = null // Handled before Android closed the app.
         shot = state?.getString("shot")?.let { java.io.File(it) }
         Words.load(this)
         val look = Look(this)
@@ -77,7 +78,7 @@ class MainActivity : PrivateActivity(), Brain.Listener {
         afterUnlock { visible = true; brain.stayAwake(); brain.warm(); if (!brain.busy) launch() }
     }
     override fun onDestroy() { if (brain.busy && asked != null) brain.stop(); super.onDestroy() }
-    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putString("shot", shot?.path) }
+    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putBoolean("received", intent.action == null); o.putString("shot", shot?.path) }
     override fun onStop() { super.onStop(); visible = false; voice?.close(); if (!brain.busy) brain.restIn(60_000) }
 
     // Moving around
@@ -100,7 +101,7 @@ class MainActivity : PrivateActivity(), Brain.Listener {
     private fun pages() = (0 until stage.childCount).map(stage::getChildAt).filter { it !== voice?.view }
     fun goBack() {
         if (voice != null) return voice!!.close()
-        if (talk === asked && talk?.dismissQuestion() == true) return
+        if (talk != null && talk === asked && pages().lastOrNull() === talk?.view && talk?.dismissQuestion() == true) return
         if (trail.size < 2) return finish()
         trail.removeLast()
         if (trail.size == 1) talk = null
@@ -119,8 +120,13 @@ class MainActivity : PrivateActivity(), Brain.Listener {
             v.animate().alpha(1f).translationX(0f).setDuration(220).setInterpolator(Ui.EASE)
             old.forEach { o -> o.animate().alpha(0f).translationX(-slide / 2).setDuration(140).withEndAction { stage.removeView(o) } }
         }
+        watchBack()
+    }
+
+    /** On the first page Back belongs to Android, unless the microphone is open. */
+    private fun watchBack() {
         onBackInvokedDispatcher.unregisterOnBackInvokedCallback(back)
-        if (trail.size > 1) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back)
+        if (trail.size > 1 || voice != null) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back)
     }
 
     fun hideKeyboard() { window.insetsController?.hide(WindowInsets.Type.ime()) }
@@ -217,13 +223,17 @@ class MainActivity : PrivateActivity(), Brain.Listener {
         go(Sender.chat(app, People.Person(item.person, item.number), item.text))
     }
 
+    /** The open chat, or a new one. */
+    private fun current() = talk ?: run { chat(); talk!! }
+
     fun speak() {
         if (brain.busy || voice != null) return
         if (!allowed(Manifest.permission.RECORD_AUDIO)) { later = ::speak; return requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC) }
         hideKeyboard()
         val under = stage.getChildAt(stage.childCount - 1)
         under.setRenderEffect(RenderEffect.createBlurEffect(ui.dp(14).toFloat(), ui.dp(14).toFloat(), Shader.TileMode.CLAMP))
-        voice = VoiceSheet(this, onClose = { under.setRenderEffect(null); voice = null }, onText = { said -> (talk ?: run { chat(); talk!! }).send(said) }, onSound = { pieces -> (talk ?: run { chat(); talk!! }).hear(pieces) })
+        voice = VoiceSheet(this, onClose = { under.setRenderEffect(null); voice = null; watchBack() }, onText = { current().send(it) }, onSound = { current().hear(it) })
+        watchBack()
         stage.addView(voice!!.view)
         voice!!.begin()
     }
@@ -284,7 +294,7 @@ class MainActivity : PrivateActivity(), Brain.Listener {
         if (request == 4) { shot?.let {
             val uri = Shared.uri(this, it.name)
             revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            if (result == RESULT_OK && it.length() > 0) (talk ?: run { chat(); talk!! }).hold(uri) else it.delete()
+            if (result == RESULT_OK && it.length() > 0) current().hold(uri) else it.delete()
         }; shot = null }
         else if (result == RESULT_OK && data?.data?.let { !Shared.granted(this, it, request == 8) } == true) {
             if (request == 8 || request == 9) Settings.backup(this, null, request == 8)
@@ -293,7 +303,7 @@ class MainActivity : PrivateActivity(), Brain.Listener {
         else if (request == Screens.WALLPAPER_PHOTO) { if (result == RESULT_OK) data?.data?.let { Screens.photo(this, it) } }
         else if (request == 8 || request == 9) Settings.backup(this, if (result == RESULT_OK) data?.data else null, request == 8)
         else if (request == 6) { if (result == RESULT_OK) data?.data?.let(::addModel) }
-        else if (result == RESULT_OK) data?.data?.let { (talk ?: run { chat(); talk!! }).hold(it) }
+        else if (result == RESULT_OK) data?.data?.let { current().hold(it) }
         if (result != RESULT_OK || (request != 4 && data?.data == null)) toast(when (request) {
             1, 4 -> "You can still attach a photo or file directly in the chat."
             6 -> "No model was added; you can choose a model file later in settings."
