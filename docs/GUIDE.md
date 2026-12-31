@@ -128,7 +128,7 @@ A 2.5 GB model makes mistakes. Read what it writes before you rely on it. The fi
 
 ## Everything it does
 
-This page describes version 1.2, which is still being tested. The download is 1.1 until then; the guide, the app lock, the Privacy page and pasting a link are new in 1.2.
+This page describes version 1.1. The first-start guide, the app lock, the Privacy page and pasting a link are already in the code, but not in the 1.1 download yet.
 
 - **Acts on the phone**: opens apps, sets alarms, timers and reminders, controls music, volume and the flashlight, prepares calendar events, calls and texts.
 - **Messages**: finds the closest WhatsApp contact and asks if several fit, shows who and what, and sends when you tap Send message. A planned WhatsApp message can ask again when it is due, or go out by itself if you approve it beforehand with your fingerprint, face or PIN. The approval covers one person, one text and one time. Going out by itself needs the optional accessibility setting and an unlocked phone. Email drafts open in your mail app for you to send.

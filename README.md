@@ -53,10 +53,7 @@ An Android assistant that runs its model on the phone, with no account. It can a
 - **You stay in charge.** Choose what each tool may do.
 - **Private.** Chats and files stay on the phone unless you send them or turn on web search, your computer or an API. [Details](docs/GUIDE.md#privacy)
 
-It chose the right action in [196 of 200 tries](docs/GUIDE.md#how-reliable-is-it). A small model still makes mistakes, so check what matters.
-
-> [!NOTE]
-> This page describes 1.2, which is still being tested. The download is 1.1. [See what is new](docs/GUIDE.md#everything-it-does)
+It chose the right action in [196 of 200 tries](docs/GUIDE.md#how-reliable-is-it). A small model still makes mistakes, so check what matters. [Everything in 1.1](docs/GUIDE.md#everything-it-does)
 
 ## Install
 
