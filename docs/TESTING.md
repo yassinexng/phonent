@@ -122,9 +122,9 @@ The virtual phones have no real model. A virtual phone uses the computer's proce
 show how the app will run on a real phone. These checks don't measure phone
 speed, heat or battery use.
 
-## How the README table is measured
+## How the reliability table is measured
 
-The [reliability table](../README.md#how-reliable-is-it) comes from a separate
+The [reliability table](GUIDE.md#how-reliable-is-it) comes from a separate
 test on a phone with the debug app and a model. [The script](../tools/reliability.py)
 tries each of the [10 requests](../tests/everyday.json) 20 times, for 200 tries.
 
